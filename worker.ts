@@ -9,6 +9,7 @@ import { basemapPath } from './app/maps.ts'
 import { serveBasemap } from './app/data/maps.ts'
 import { rideOnCallback } from './app/data/ride-on.ts'
 export { RideOnStrava } from './app/cloudflare/ride-on.ts'
+export { OwnerStrava } from './app/cloudflare/owner.ts'
 export { AthleteData, BrowserSession } from './app/cloudflare/durable-objects.ts'
 
 export function createRuntime(env: Env, request?: Request): Runtime {
