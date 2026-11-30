@@ -124,6 +124,28 @@ permission and stores no activity/GPS payloads from these reads. Its first relea
 does not import routes or generate speed defaults. See Ride On's `docs/strava.md`
 for the full API contract and coordinated rollout/rollback procedure.
 
+### Owner connection
+
+The exported `OwnerStrava` WorkerEntrypoint is a private, read-only bridge for the
+owner's own tools. A tool binds to it with a Cloudflare service binding using
+`service: strava-stitch` and `entrypoint: OwnerStrava`; nothing is mounted on
+Stitch's public router. It lists activities after a timestamp (30 a page, oldest
+first) and reads one activity with its description. Results are a projection with
+no tokens, GPS, heart rate, photos or athlete details.
+
+The athlete is fixed by the `OWNER_ATHLETE_ID` secret, never by the caller, so no
+other connected athlete can be read through it. Without the secret every call
+returns `NOT_CONFIGURED`:
+
+```sh
+npx wrangler secret put OWNER_ATHLETE_ID --env production
+```
+
+The owner connects to Stitch as usual; tokens stay in the existing per-athlete
+store and refresh through its existing coordination. No new callback domain,
+scope or webhook subscription is required. Reads share Stitch's Strava request
+limits. Deploy Stitch before deploying a tool that binds to `OwnerStrava`.
+
 ### Checks
 
 ```sh
