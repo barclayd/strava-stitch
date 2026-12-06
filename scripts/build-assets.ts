@@ -12,6 +12,7 @@ await build({
   entryPoints: {
     entry: 'app/actions/public/entry.ts',
     analytics: 'app/actions/public/analytics.ts',
+    'recent-stitch': 'app/ui/public/recent-stitch.tsx',
     workspace: 'app/actions/public/workspace.tsx',
     'example-flow': 'app/actions/public/example-flow.tsx',
     'route-map': 'app/ui/public/route-map.tsx',

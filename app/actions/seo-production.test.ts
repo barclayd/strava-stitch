@@ -7,6 +7,7 @@ import { session as sessionMiddleware } from 'remix/middleware/session'
 import { createRouter } from 'remix/router'
 import { createSession, type Session } from 'remix/session'
 import { publicPages, publicOrigin } from '../seo.ts'
+import { recordCompletion } from '../data/recent-stitch.ts'
 import { basemapPath, basemapKey } from '../maps.ts'
 import { guideTopics, guideTopicKeys } from '../guide-topics.ts'
 
@@ -456,4 +457,22 @@ test('focused guides are discoverable and describe their own article and breadcr
     const variant = await get(topic.path + '?source=test')
     assert.match(variant.headers.get('x-robots-tag')!, /noindex/)
   }
+})
+
+test('the public notice reports only the newest completion minute and expires after a day', async () => {
+  const env = await worker.getEnv()
+  const read = async () => {
+    const response = await get('/recent-stitch')
+    assert.equal(response.headers.get('set-cookie'), null)
+    return response.json()
+  }
+  assert.equal(await read(), null)
+  const now = Date.now()
+  await recordCompletion(env.RECENT_STITCHES, now - 25 * 3600000)
+  assert.equal(await read(), null)
+  await recordCompletion(env.RECENT_STITCHES, now - 12 * 60000)
+  await recordCompletion(env.RECENT_STITCHES, now - 50 * 60000)
+  const result = (await read()) as { minutesAgo: number }
+  assert.deepEqual(Object.keys(result), ['minutesAgo'])
+  assert.ok(result.minutesAgo === 12 || result.minutesAgo === 13)
 })

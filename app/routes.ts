@@ -14,6 +14,7 @@ export const routes = route({
   crawl: { robots: get('/robots.txt'), sitemap: get('/sitemap.xml') },
   demo: get('/example'),
   demoDownload: get('/example/download'),
+  community: { recent: get('/recent-stitch') },
   analytics: { receive: post('/analytics') },
   auth: {
     connect: post('/auth/strava'),
