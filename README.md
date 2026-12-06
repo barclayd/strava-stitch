@@ -130,8 +130,9 @@ The exported `OwnerStrava` WorkerEntrypoint is a private, read-only bridge for t
 owner's own tools. A tool binds to it with a Cloudflare service binding using
 `service: strava-stitch` and `entrypoint: OwnerStrava`; nothing is mounted on
 Stitch's public router. It lists activities after a timestamp (30 a page, oldest
-first) and reads one activity with its description. Results are a projection with
-no tokens, GPS, heart rate, photos or athlete details.
+first) and reads one activity with its description. Results are a projection of
+the summary, with its average heart rate, power and cadence, and no tokens, GPS,
+streams, photos or athlete details.
 
 The athlete is fixed by the `OWNER_ATHLETE_ID` secret, never by the caller, so no
 other connected athlete can be read through it. Without the secret every call

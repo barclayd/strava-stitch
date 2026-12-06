@@ -5,7 +5,10 @@ import { runtime } from './runtime.ts'
 // private OwnerStrava entrypoint. The athlete comes from the OWNER_ATHLETE_ID secret,
 // never from the caller, so no other connected athlete can be read through it.
 
-/** The fields the owner's tools read. No GPS, heart rate, photos or athlete details. */
+/**
+ * The fields the owner's tools read: the activity's summary, with its average heart
+ * rate and power. No GPS, streams, photos or athlete details.
+ */
 export type OwnerActivity = {
   id: number
   name: string
@@ -21,6 +24,16 @@ export type OwnerActivity = {
   commute: boolean
   location_city: string | null
   location_state: string | null
+  /** Null when the activity has none. */
+  average_heartrate: number | null
+  max_heartrate: number | null
+  /** Strava's estimate unless device_watts. */
+  average_watts: number | null
+  weighted_average_watts: number | null
+  kilojoules: number | null
+  /** True when the power came from a power meter. */
+  device_watts: boolean
+  average_cadence: number | null
   /** Only on a single activity; Strava's list leaves it out. */
   description?: string | null
 }
@@ -42,6 +55,8 @@ const record = (value: unknown): Record<string, unknown> => {
 }
 const text = (value: unknown) => (typeof value === 'string' ? value : null)
 const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
+const maybe = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null
 
 function project(value: unknown, owner: number, detail: boolean): OwnerActivity {
   const a = record(value)
@@ -67,6 +82,13 @@ function project(value: unknown, owner: number, detail: boolean): OwnerActivity 
     commute: a.commute === true,
     location_city: text(a.location_city),
     location_state: text(a.location_state),
+    average_heartrate: maybe(a.average_heartrate),
+    max_heartrate: maybe(a.max_heartrate),
+    average_watts: maybe(a.average_watts),
+    weighted_average_watts: maybe(a.weighted_average_watts),
+    kilojoules: maybe(a.kilojoules),
+    device_watts: a.device_watts === true,
+    average_cadence: maybe(a.average_cadence),
     ...(detail ? { description: text(a.description) } : {}),
   }
 }
