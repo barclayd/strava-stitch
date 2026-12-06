@@ -245,6 +245,19 @@ async function confirmTestRemoval(c: Client, id: string) {
   }
 }
 
+test('signed-out and signed-in homepages both include the recent stitch notification', async () => {
+  const client = new Client()
+  const signedOut = await client.page()
+  await client.login(88)
+  const signedIn = await client.page()
+  assert.match(signedOut.text, /example-flow\.js/)
+  assert.match(signedIn.text, /Sign out/)
+  for (const { text } of [signedOut, signedIn]) {
+    assert.match(text, /id="stitch-toast"/)
+    assert.match(text, /"moduleUrl":"\/client\/recent-stitch\.js"/)
+  }
+})
+
 test('the final confirmation verifies all three originals and uploads once without another submission', async () => {
   const c = new Client()
   await c.login(12)
