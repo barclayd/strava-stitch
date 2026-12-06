@@ -2827,6 +2827,67 @@ body:has(.photo-viewer[open]) {
     min-width: 0;
   }
 }
+@media (min-width: 781px) {
+  #stitch-toast {
+    /* Follow the content gutter, including the centred layout on wide monitors. */
+    left: max(30px, calc((100vw - 1400px) / 2 + 54px), env(safe-area-inset-left));
+    bottom: max(28px, env(safe-area-inset-bottom));
+    padding: 8px 10px 8px 9px;
+    gap: 14px;
+    color: #fff;
+    background: #2c5045;
+    border-color: #254639;
+    border-radius: 16px;
+    box-shadow:
+      0 8px 24px -6px rgb(28 55 42 / 26%),
+      inset 0 1px rgb(255 255 255 / 12%);
+  }
+  .toast-patch {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: #416856;
+    outline-color: #b7cbb0;
+  }
+  .toast-copy {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+  }
+  .toast-copy strong {
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: #fff;
+  }
+  .toast-time {
+    padding-inline-start: 14px;
+    border-inline-start: 1px dashed #93ad96;
+    color: #dae8d7;
+    font-variant-numeric: tabular-nums;
+  }
+  #toast-dismiss {
+    align-self: center;
+    margin: 0;
+    color: #e2eadd;
+  }
+  #toast-dismiss:hover,
+  #toast-dismiss:focus-visible {
+    background: #416856;
+  }
+}
+@media (min-width: 1101px) {
+  #stitch-toast {
+    left: max(54px, calc((100vw - 1400px) / 2 + 54px), env(safe-area-inset-left));
+  }
+}
+@media (any-pointer: coarse) {
+  #toast-dismiss {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 @media print {
   #stitch-toast {
     display: none !important;
