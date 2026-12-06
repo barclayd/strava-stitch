@@ -265,7 +265,7 @@ export function HomePage(
             </div>
           </section>
         </main>
-        {p.example && <RecentStitch source={routes.community.recent.href()} />}
+        <RecentStitch source={routes.community.recent.href()} />
       </Shell>
     )
   }
