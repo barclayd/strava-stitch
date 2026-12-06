@@ -2,6 +2,7 @@ import type { Handle } from 'remix/ui'
 import { Shell, Alert } from '../ui/shell.tsx'
 import { Workspace } from './public/workspace.tsx'
 import type { ActivitySummary } from './public/format.ts'
+import { RecentStitch } from '../ui/public/recent-stitch.tsx'
 import { routes } from '../routes.ts'
 import { StravaConnect } from '../ui/strava.tsx'
 import type { PageSeo } from '../seo.ts'
@@ -264,6 +265,7 @@ export function HomePage(
             </div>
           </section>
         </main>
+        {p.example && <RecentStitch source={routes.community.recent.href()} />}
       </Shell>
     )
   }

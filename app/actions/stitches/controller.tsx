@@ -4,6 +4,7 @@ import { getCsrfToken } from 'remix/middleware/csrf'
 import { redirect } from 'remix/response/redirect'
 import { strToU8 } from 'fflate'
 import * as s from 'remix/data-schema'
+import { runtime } from '../../data/runtime.ts'
 import { routes } from '../../routes.ts'
 import { account, newJob, job, patchJob, claimUpload, type Job } from '../../data/store.ts'
 import * as strava from '../../data/strava.ts'
@@ -65,7 +66,10 @@ const updateStatus = async (j: Job, result: strava.Upload) => {
     },
     previous,
   )
-  if (saved && saved.state !== previous) trackUploadOutcome(saved.state)
+  if (saved && saved.state !== previous) {
+    trackUploadOutcome(saved.state)
+    if (saved.state === 'complete' && runtime().analytics.enabled) runtime().onUploadComplete?.()
+  }
   if (!saved) {
     const current = await job(j.id, j.owner)
     if (current) Object.assign(j, current)

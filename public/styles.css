@@ -2717,3 +2717,118 @@ body:has(.photo-viewer[open]) {
     background: #3c3c3c;
   }
 }
+
+.toast-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+#stitch-toast {
+  position: fixed;
+  inset: auto auto max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  border: 1px solid #dce4d9;
+  border-radius: 18px;
+  background: #fcfdf8;
+  box-shadow:
+    0 12px 36px -10px #18382b42,
+    0 2px 5px #24362b0c;
+  color: #25372a;
+  padding: 12px 8px 12px 12px;
+  z-index: 9;
+  overflow: visible;
+  align-items: center;
+  gap: 12px;
+  font:
+    500 14px/1.35 'DM Sans',
+    sans-serif;
+}
+#stitch-toast:not([hidden]) {
+  display: flex;
+}
+#stitch-toast[hidden] {
+  display: none;
+}
+.toast-patch {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 43px;
+  height: 43px;
+  border-radius: 13px;
+  background: var(--green);
+  outline: 1px dashed #b9d1b7;
+  outline-offset: -5px;
+  transform: rotate(-5deg);
+}
+.toast-copy strong {
+  display: block;
+  font-weight: 750;
+  color: #345e51;
+}
+.toast-time {
+  display: inline-block;
+  color: #566551;
+  font-size: 12px;
+  font-weight: 480;
+  white-space: nowrap;
+}
+#toast-dismiss {
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin: -4px -1px 0 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #5f6f62;
+  background: transparent;
+}
+#toast-dismiss:hover {
+  background: #eaf0e6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #stitch-toast[data-phase='open'] {
+    animation: stitch-in 380ms cubic-bezier(0.2, 0.86, 0.22, 1) both;
+  }
+  #stitch-toast[data-phase='leaving'] {
+    animation: stitch-out 220ms cubic-bezier(0.4, 0, 0.65, 1) both;
+  }
+  @keyframes stitch-in {
+    from {
+      opacity: 0;
+      transform: translateY(30px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes stitch-out {
+    to {
+      opacity: 0;
+      transform: translateY(15px) scale(0.985);
+    }
+  }
+}
+@media (max-width: 520px) {
+  #stitch-toast {
+    inset-inline: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 24px);
+    gap: 10px;
+  }
+  .toast-copy {
+    min-width: 0;
+  }
+}
+@media print {
+  #stitch-toast {
+    display: none !important;
+  }
+}

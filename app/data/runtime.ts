@@ -10,6 +10,7 @@ export type Runtime = {
   store: Store
   sessions: SessionStorage
   analytics: Analytics
+  onUploadComplete?: () => void
   publishRideOnEvent?: (event: RideOnEvent) => Promise<void>
 }
 const context = new AsyncLocalStorage<Runtime>()

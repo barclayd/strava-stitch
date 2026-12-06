@@ -19,7 +19,10 @@ const server = createTestHarness({
     {
       configPath: './wrangler.jsonc',
       secrets,
-      vars: { STRAVA_CLIENT_ID: '123', STRAVA_WEBHOOK_SUBSCRIPTION_ID: '99' },
+      vars: {
+        STRAVA_CLIENT_ID: '123',
+        STRAVA_WEBHOOK_SUBSCRIPTION_ID: '99',
+      },
     },
   ],
 })
@@ -606,9 +609,13 @@ test('upload is explicitly confirmed, submitted once with matching edits, and po
   assert.equal(saved.description, drafts.find((draft) => draft.title === saved.title)?.description)
   assert.equal(lastUpload?.get('name'), saved.title)
   assert.equal(lastUpload?.get('description'), saved.description)
+  const readNotice = async () => (await c.request(routes.community.recent.href())).json()
+  assert.equal(await readNotice(), null)
   await c.request(routes.stitches.status.href({ id: j.id }))
   assert.equal((await job(j.id, 1))?.state, 'complete')
   assert.equal((await job(j.id, 1))?.activityId, 500)
+  // This local harness disables collection. A completed upload must respect that setting.
+  assert.equal(await readNotice(), null)
   const done = (await c.page(routes.stitches.show.href({ id: j.id }))).text
   const heading = done.match(/<div class="review-heading">(.*?)<\/div>/s)![1]
   assert.match(heading, /class="complete-title"/)

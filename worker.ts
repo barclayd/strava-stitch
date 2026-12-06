@@ -1,3 +1,4 @@
+import { recentStitch, recordCompletion } from './app/data/recent-stitch.ts'
 import { router } from './app/router.ts'
 import { readConfig } from './app/data/config.ts'
 import { withRuntime, type Runtime } from './app/data/runtime.ts'
@@ -12,10 +13,18 @@ export { RideOnStrava } from './app/cloudflare/ride-on.ts'
 export { OwnerStrava } from './app/cloudflare/owner.ts'
 export { AthleteData, BrowserSession } from './app/cloudflare/durable-objects.ts'
 
-export function createRuntime(env: Env, request?: Request): Runtime {
+export function createRuntime(env: Env, request?: Request, ctx?: ExecutionContext): Runtime {
   const athlete = (owner: number) => env.ATHLETES.getByName(String(owner))
   return {
     config: readConfig(env),
+    onUploadComplete: ctx
+      ? () =>
+          ctx.waitUntil(
+            recordCompletion(env.RECENT_STITCHES).catch(() =>
+              console.warn('recent_stitch_write_failed'),
+            ),
+          )
+      : undefined,
     analytics: createAnalytics(env, request),
     publishRideOnEvent:
       String(env.RIDEON_IMPORT_ENABLED) === 'true'
@@ -73,11 +82,22 @@ async function boundedRequest(request: Request): Promise<Request | undefined> {
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     try {
       const url = new URL(request.url),
-        runtime = createRuntime(env, request)
+        runtime = createRuntime(env, request, ctx)
       if (url.origin !== runtime.config.origin) return unindexedError('Unrecognized host.', 403)
+      if (url.pathname === routes.community.recent.href()) {
+        const headers = {
+          'X-Robots-Tag': noIndex,
+          'Cache-Control': 'public, max-age=30',
+          'X-Content-Type-Options': 'nosniff',
+        }
+        if (request.method !== 'GET')
+          return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET' } })
+        const latest = await recentStitch(env.RECENT_STITCHES)
+        return Response.json(latest, { headers })
+      }
       if (url.pathname === '/auth/ride-on/callback') return rideOnCallback(request)
       if (url.pathname === basemapPath) return serveBasemap(request, env.MAPS)
       if (url.pathname === routes.analytics.receive.href())
