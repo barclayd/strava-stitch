@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { seal, unseal } from './encryption.ts'
-import type { Account, Job, JobPatch, JobSummary } from './store.ts'
-import { mergedTitle, mergedDescription, type Merge } from '../actions/stitches/merge.ts'
+import type { Account, Job, JobMetadata, JobPatch, JobSummary } from './store.ts'
+import type { StoredMerge, StoredJob } from './preview-storage.ts'
+import { mergedTitle, mergedDescription } from '../actions/stitches/merge.ts'
 
 export type SqlValue = string | number | null
 export interface SqlDatabase {
@@ -57,24 +58,22 @@ export class AthleteRepository {
       this.db.query('DELETE FROM jobs WHERE created<?', Date.now() - ttl)
     })
   }
-  newJob(owner: number, merge: Merge): Job {
+  newJob(owner: number, merge: StoredMerge): JobMetadata {
     if (this.account()?.id !== owner) throw new Error('Connect Strava to continue.')
     this.expire()
-    const j: Job = {
+    const j: JobMetadata = {
       id: randomUUID(),
       owner,
       created: Date.now(),
       title: mergedTitle(merge),
       description: mergedDescription(merge),
-      merge,
       state: 'ready',
     }
-    const { merge: content, ...metadata } = j
-    const payload = seal(content, this.key)
+    const payload = seal(merge, this.key)
     if (payload.length > 24000000)
       throw new Error('This activity is too large to preview. Try fewer activities.')
     this.db.transaction(() => {
-      this.db.query('INSERT INTO jobs VALUES (?, ?, ?)', j.id, j.created, seal(metadata, this.key))
+      this.db.query('INSERT INTO jobs VALUES (?, ?, ?)', j.id, j.created, seal(j, this.key))
       for (let i = 0; i < payload.length; i += chunkSize)
         this.db.query(
           'INSERT INTO chunks VALUES (?, ?, ?)',
@@ -85,22 +84,22 @@ export class AthleteRepository {
     })
     return j
   }
-  private metadata(id: string): Omit<Job, 'merge'> | undefined {
+  private metadata(id: string): JobMetadata | undefined {
     const row = this.db.query<{ metadata: string }>(
       'SELECT metadata FROM jobs WHERE id=? AND created>=?',
       id,
       Date.now() - ttl,
     )[0]
-    return row ? unseal<Omit<Job, 'merge'>>(row.metadata, this.key) : undefined
+    return row ? unseal<JobMetadata>(row.metadata, this.key) : undefined
   }
-  job(id: string, owner: number): Job | undefined {
+  job(id: string, owner: number): StoredJob | undefined {
     const metadata = this.metadata(id)
     if (!metadata || metadata.owner !== owner || this.account()?.id !== owner) return undefined
     const bytes = this.db
       .query<{ payload: string }>('SELECT payload FROM chunks WHERE job=? ORDER BY part', id)
       .map((r) => r.payload)
       .join('')
-    return { ...metadata, merge: unseal<Merge>(bytes, this.key) }
+    return { ...metadata, merge: unseal<StoredMerge>(bytes, this.key) }
   }
   jobs(owner: number): JobSummary[] {
     if (this.account()?.id !== owner) return []
@@ -108,7 +107,7 @@ export class AthleteRepository {
     return this.db
       .query<{ metadata: string }>('SELECT metadata FROM jobs ORDER BY created DESC LIMIT 12')
       .map((row) => {
-        const { id, title, state } = unseal<Omit<Job, 'merge'>>(row.metadata, this.key)
+        const { id, title, state } = unseal<JobMetadata>(row.metadata, this.key)
         return { id, title, state }
       })
   }
@@ -117,41 +116,36 @@ export class AthleteRepository {
     owner: number,
     patch: JobPatch,
     expectedState?: Job['state'],
-  ): Job | undefined {
+  ): JobMetadata | undefined {
     const metadata = this.metadata(id)
     if (!metadata || metadata.owner !== owner || this.account()?.id !== owner) return undefined
     if (expectedState !== undefined && metadata.state !== expectedState) return undefined
     // Late status polls must never move a completed upload backwards.
-    if (metadata.state === 'complete' && patch.state && patch.state !== 'complete')
-      return this.job(id, owner)
-    this.db.query(
-      'UPDATE jobs SET metadata=? WHERE id=?',
-      seal({ ...metadata, ...patch }, this.key),
-      id,
-    )
-    return this.job(id, owner)
+    if (metadata.state === 'complete' && patch.state && patch.state !== 'complete') return metadata
+    return this.updateMetadata({ ...metadata, ...patch })
   }
-  claimUpload(id: string, owner: number, title: string, description?: string): Job | undefined {
+  private updateMetadata(updated: JobMetadata) {
+    this.db.query('UPDATE jobs SET metadata=? WHERE id=?', seal(updated, this.key), updated.id)
+    return updated
+  }
+  claimUpload(
+    id: string,
+    owner: number,
+    title: string,
+    description?: string,
+  ): JobMetadata | undefined {
     return this.db.transaction(() => {
       const metadata = this.metadata(id)
       if (!metadata || metadata.owner !== owner || this.account()?.id !== owner) return undefined
       if (!['ready', 'duplicate', 'failed'].includes(metadata.state)) return undefined
       if (!metadata.removalConfirmed) return undefined
-      this.db.query(
-        'UPDATE jobs SET metadata=? WHERE id=?',
-        seal(
-          {
-            ...metadata,
-            title,
-            description: description ?? metadata.description,
-            state: 'submitting',
-            error: undefined,
-          },
-          this.key,
-        ),
-        id,
-      )
-      return this.job(id, owner)
+      return this.updateMetadata({
+        ...metadata,
+        title,
+        description: description ?? metadata.description,
+        state: 'submitting',
+        error: undefined,
+      })
     })
   }
 }

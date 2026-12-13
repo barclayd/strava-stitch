@@ -1,3 +1,4 @@
+import { packMerge, unpackMerge } from './app/data/preview-storage.ts'
 import { recentStitch, recordCompletion } from './app/data/recent-stitch.ts'
 import { router } from './app/router.ts'
 import { readConfig } from './app/data/config.ts'
@@ -38,8 +39,11 @@ export function createRuntime(env: Env, request?: Request, ctx?: ExecutionContex
       forgetAccount: (owner) => athlete(owner).forgetAccount(),
       invalidateAccount: (owner, token) => athlete(owner).invalidateAccount(token),
       verifyDeauthorization: (owner) => athlete(owner).verifyDeauthorization(),
-      newJob: (owner, merge) => athlete(owner).newJob(owner, merge),
-      job: (id, owner) => athlete(owner).job(id, owner),
+      newJob: (owner, merge) => athlete(owner).newJob(owner, packMerge(merge)),
+      job: async (id, owner) => {
+        const stored = await athlete(owner).job(id, owner)
+        return stored && { ...stored, merge: unpackMerge(stored.merge) }
+      },
       jobs: (owner) => athlete(owner).jobs(owner),
       patchJob: (id, owner, patch, expectedState) =>
         athlete(owner).patchJob(id, owner, patch, expectedState),

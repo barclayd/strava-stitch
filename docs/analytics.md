@@ -198,14 +198,20 @@ For `preview_failed`, `blob5` contains an optional fixed failure reason: `activi
 `different_sports`, `export_failed`, `save_failed`, `strava_rate_limit`,
 `strava_connection`, or `strava_unavailable`. These distinguish the stage or known
 failure category without recording exception text or private activity details.
-Known recording validation failures now use more specific fixed reasons:
+From 13 December 2026, export preflight distinguishes `fit_sensor`, `fit_timestamp`,
+`fit_duration`, `fit_distance`, `fit_encoding` and `gpx_encoding`. Include these alongside
+`export_failed` when comparing total failures over time. Older events have no field-level
+detail. These categories describe file preparation before the preview is saved. An
+upload error occurs at a different stage.
+
+Known recording validation failures use the following fixed reasons.
 
 | Reason | Meaning |
 | --- | --- |
 | `manual_activity` | A manually entered activity has no recorded samples |
 | `unsupported_sport` | Stitch does not support the activity's sport |
 | `missing_timeline` | The timeline is missing or has fewer than two samples |
-| `sample_limit` | One activity or the combined selection exceeds 100,000 samples; events before the larger-recording change used the previous 50,000-sample cap |
+| `sample_limit` | One activity or the combined selection exceeds 200,000 samples. Previous caps were 100,000 and 50,000 |
 | `misaligned_streams` | Streams are incomplete, have different lengths, or disagree with their original sample count |
 | `missing_start_time` | The original start time is invalid, lacks a timezone, or is unavailable |
 | `incomplete_summary` | Distance, moving time, or elevation gain is missing, invalid, or negative |

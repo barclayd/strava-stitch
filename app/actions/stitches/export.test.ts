@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Decoder, Stream } from '@garmin/fitsdk'
 import { sports, isSport } from '../../data/sports.ts'
-import { activityFile, toFit } from './export.ts'
+import { checkExport, downloadFile, toFit } from './export.ts'
 import { merge, recording, toGpx, maxPoints, type Activity, type Streams } from './merge.ts'
 import { BackupArchive } from './backup.ts'
 import { unzipSync, strFromU8 } from 'fflate'
@@ -40,6 +40,12 @@ const records = (sport = 'Run', streams = indoor) => [
   recording(activity(2, sport), streams),
 ]
 
+async function activityFile(...args: Parameters<typeof downloadFile>) {
+  const file = downloadFile(...args)
+  const data = new Uint8Array(await new Response(file.data).arrayBuffer())
+  return { ...file, data }
+}
+
 function decode(bytes: Uint8Array) {
   const decoder = new Decoder(Stream.fromByteArray(bytes))
   assert.equal(decoder.isFIT(), true)
@@ -49,12 +55,12 @@ function decode(bytes: Uint8Array) {
   return result.messages
 }
 
-test('every documented sport can be stitched with and without GPS and keeps its upload type', () => {
+test('every documented sport can be stitched with and without GPS and keeps its upload type', async () => {
   assert.equal(Object.keys(sports).length, 56)
   for (const sport of Object.keys(sports)) {
     for (const source of [indoor, outdoor]) {
       const m = merge(records(sport, source).reverse()),
-        file = activityFile(m.records, 'Stitched')
+        file = await activityFile(m.records, 'Stitched')
       assert.equal(file.sport, sport)
       assert.equal(m.pointCount, 6)
       if (source === indoor) {
@@ -75,7 +81,7 @@ test('every documented sport can be stitched with and without GPS and keeps its 
 
 test('FIT preserves timestamps, sensors, distance and recording boundaries without inventing GPS', () => {
   const m = merge(records()),
-    messages = decode(activityFile(m.records, 'Indoor run').data)
+    messages = decode(toFit(m.records))
   assert.deepEqual(m.fields, ['timestamps', 'altitude', 'distance', 'temp', 'heartrate', 'cadence'])
   assert.equal(m.joins[0].metres, null)
   assert.equal(m.joins[0].seconds, 290)
@@ -126,7 +132,7 @@ test('FIT preserves timestamps, sensors, distance and recording boundaries witho
   assert.throws(() => toGpx(m.records, 'No GPS'), /FIT/)
 })
 
-test('time-only workouts and mixed GPS availability keep every sample and omit missing fields', () => {
+test('time-only workouts and mixed GPS availability keep every sample and omit missing fields', async () => {
   const timeOnly = { time: indoor.time }
   const workout = decode(toFit(records('Workout', timeOnly)))
   assert.equal(workout.recordMesgs?.length, 6)
@@ -135,7 +141,7 @@ test('time-only workouts and mixed GPS availability keep every sample and omit m
   )
   assert.equal(workout.sessionMesgs?.[0].totalDistance, 40)
   const mixed = merge([recording(activity(1), indoor), recording(activity(2), outdoor)])
-  const file = activityFile(mixed.records, 'Run'),
+  const file = await activityFile(mixed.records, 'Run'),
     samples = decode(file.data).recordMesgs!
   assert.equal(file.format, 'fit')
   assert.equal(samples.filter((p) => p.positionLat !== undefined).length, 3)
@@ -168,6 +174,40 @@ test('manual entries, absent timelines, partial data and different sports cannot
   )
 })
 
+test('FIT encodes fractional measurements and subsecond starts at the supported precision', () => {
+  const streams = {
+    ...indoor,
+    temp: { data: [16.2, -2.6, 12.7] },
+    heartrate: { data: [121.8, 111.25, 100.5] },
+    cadence: { data: [80.999, 85.25, 254.5] },
+  }
+  const source = [1, 2].map((id) => {
+    const detail = activity(id, 'VirtualRide')
+    return recording({ ...detail, start_date: detail.start_date.replace('Z', '.500Z') }, streams)
+  })
+  const before = structuredClone(source)
+  checkExport(source)
+  const samples = decode(toFit(source)).recordMesgs!
+  assert.equal(samples.length, 6)
+  assert.deepEqual(
+    samples.slice(0, 3).map((p) => p.temperature),
+    [16, -3, 13],
+  )
+  assert.deepEqual(
+    samples.slice(0, 3).map((p) => p.heartRate),
+    [122, 111, 101],
+  )
+  assert.deepEqual(
+    samples.slice(0, 3).map((p) => Number(p.cadence) + (p.fractionalCadence ?? 0)),
+    [81, 85.25, 254.5],
+  )
+  assert.deepEqual(
+    samples.map((p) => Number(p.timestamp) / 1000 + (p.time128 ?? 0)),
+    source.flatMap((r) => r.points.map((p) => p.time)),
+  )
+  assert.deepEqual(source, before)
+})
+
 test('FIT rejects out-of-range values before they can wrap or disappear', () => {
   for (const [key, value] of [
     ['heartrate', 255],
@@ -178,7 +218,7 @@ test('FIT rejects out-of-range values before they can wrap or disappear', () => 
   ] as const) {
     const source = records()
     source[0].points[0][key] = value
-    assert.throws(() => activityFile(source, 'Invalid'), /cannot be represented/)
+    assert.throws(() => checkExport(source), /cannot be represented/)
   }
   const source = records()
   source[1].points[2].distance = 42949673
@@ -194,22 +234,22 @@ test('FIT preserves the full sample limit and rejects larger stitches', () => {
   const a = recording(activity(1, 'VirtualRide'), source),
     b = recording({ ...activity(2, 'VirtualRide'), start_date: '2026-09-08T18:00:00Z' }, source),
     m = merge([b, a]),
-    samples = decode(activityFile(m.records, 'Long virtual ride').data).recordMesgs!
+    samples = decode(toFit(m.records)).recordMesgs!
   assert.equal(samples.length, maxPoints)
   assert.equal(Number(samples.at(-1)!.timestamp), b.points.at(-1)!.time * 1000)
   assert.equal(samples.at(-1)!.distance, (maxPoints - 2) * 5)
   b.points.push({ ...b.points.at(-1)!, time: b.points.at(-1)!.time + 1 })
-  assert.throws(() => merge([a, b]), /100,000/)
+  assert.throws(() => merge([a, b]), /200,000/)
 })
 
-test('chunked GPX encoding and ZIP backups preserve Unicode, all sensors and every source', () => {
+test('chunked GPX encoding and ZIP backups preserve Unicode, all sensors and every source', async () => {
   for (const [sport, data] of [
     ['Run', outdoor],
     ['VirtualRide', indoor],
   ] as const) {
     const source = records(sport, data)
     const title = 'Ride ☕ & <home> 日本語'
-    const stitched = activityFile(source, title)
+    const stitched = await activityFile(source, title)
     if (stitched.format === 'gpx') assert.equal(strFromU8(stitched.data), toGpx(source, title))
     const archive = new BackupArchive()
     archive.addActivity('stitched', source, title)
@@ -219,7 +259,7 @@ test('chunked GPX encoding and ZIP backups preserve Unicode, all sensors and eve
     assert.deepEqual(files[`stitched.${stitched.format}`], stitched.data)
     assert.equal(strFromU8(files['notes.txt']), title)
     for (const r of source) {
-      const original = activityFile([r], r.activity.name)
+      const original = await activityFile([r], r.activity.name)
       assert.deepEqual(files[`source-${r.activity.id}.${original.format}`], original.data)
     }
   }

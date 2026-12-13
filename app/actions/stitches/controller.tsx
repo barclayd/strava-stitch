@@ -6,7 +6,15 @@ import { strToU8 } from 'fflate'
 import * as s from 'remix/data-schema'
 import { runtime } from '../../data/runtime.ts'
 import { routes } from '../../routes.ts'
-import { account, newJob, job, patchJob, claimUpload, type Job } from '../../data/store.ts'
+import {
+  account,
+  newJob,
+  job,
+  patchJob,
+  claimUpload,
+  type Job,
+  type JobMetadata,
+} from '../../data/store.ts'
 import * as strava from '../../data/strava.ts'
 import {
   merge,
@@ -17,7 +25,7 @@ import {
   validateRecordingActivity,
   RecordingValidationError,
 } from './merge.ts'
-import { activityFile } from './export.ts'
+import { checkExport, downloadFile, uploadFile, type UploadFile } from './export.ts'
 import { BackupArchive } from './backup.ts'
 import { StitchPage } from './page.tsx'
 import { track } from '../../data/analytics.ts'
@@ -35,7 +43,7 @@ const fail = (session: Session, message: string, target = routes.home.href()) =>
 }
 const problem = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong. Please try again.'
-const updateStatus = async (j: Job, result: strava.Upload) => {
+const updateStatus = async (j: JobMetadata, result: strava.Upload) => {
   const previous = j.state
   if (result.activity_id && Number.isSafeInteger(result.activity_id)) {
     j.state = 'complete'
@@ -129,7 +137,7 @@ export default createController(routes.stitches, {
         stage = 'merge_validation'
         const merged = merge(records)
         stage = 'export_failed'
-        activityFile(merged.records, 'Stitched activity')
+        checkExport(merged.records)
         stage = 'save_failed'
         const j = await newJob(auth.id, merged)
         track('preview_created', 'workspace')
@@ -165,7 +173,7 @@ export default createController(routes.stitches, {
       const auth = await identity(get(Session)),
         j = auth ? await job(params.id, auth.id) : undefined
       if (!j) return new Response('Not found', { status: 404 })
-      const file = activityFile(j.merge.records, j.title)
+      const file = downloadFile(j.merge.records, j.title)
       track('activity_downloaded', 'preview')
       return new Response(file.data, {
         headers: {
@@ -341,15 +349,32 @@ export default createController(routes.stitches, {
           'This upload has already started. Check its status before trying again.',
           target,
         )
+      // A local encoding failure is safe to retry. Once we contact Strava,
+      // a lost response must still leave the upload in the unknown state.
+      let file: UploadFile
+      try {
+        file = await uploadFile(j.merge.records, claimed.title)
+      } catch {
+        const saved = await patchJob(
+          claimed.id,
+          claimed.owner,
+          {
+            state: 'failed',
+            error: 'Stitch could not prepare the file. No upload was sent. Please try again.',
+          },
+          'submitting',
+        )
+        if (saved) trackUploadOutcome(saved.state)
+        return redirect(target, 303)
+      }
       track('upload_started', 'preview')
       try {
-        const file = activityFile(claimed.merge.records, claimed.title)
         const result = await strava.upload(
           auth.id,
           file,
           claimed.title,
           `stitch-${claimed.id}.${file.format}`,
-          claimed.description ?? mergedDescription(claimed.merge),
+          claimed.description ?? mergedDescription(j.merge),
         )
         await updateStatus(claimed, result)
       } catch (error) {

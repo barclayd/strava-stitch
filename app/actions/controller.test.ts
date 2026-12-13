@@ -109,7 +109,7 @@ globalThis.fetch = async (input, init) => {
   if (url.endsWith('/uploads') && method === 'POST') {
     uploads++
     lastUpload = await new Request(url, init).formData()
-    assert.ok(['gpx', 'fit'].includes(String(lastUpload.get('data_type'))))
+    assert.ok(['gpx', 'gpx.gz', 'fit'].includes(String(lastUpload.get('data_type'))))
     assert.ok(isSport(String(lastUpload.get('sport_type'))))
     if (uploadMode === 'timeout') throw new Error('Simulated network interruption')
     if (uploadMode === 'duplicate')
@@ -131,9 +131,12 @@ globalThis.fetch = async (input, init) => {
           ? {
               time: { data: Array.from({ length: sampleCount }, (_, i) => i) },
               latlng: {
-                data: Array.from({ length: sampleCount }, (_, i) => [51 + i / 100000, -1]),
+                data: Array.from({ length: sampleCount }, (_, i) => [
+                  51 + i / 100000,
+                  -1 - i / 100000,
+                ]),
               },
-              distance: { data: Array.from({ length: sampleCount }, (_, i) => i * 5) },
+              distance: { data: Array.from({ length: sampleCount }, (_, i) => i * 5.123) },
               altitude: { data: Array.from({ length: sampleCount }, (_, i) => 100 + i / 100) },
               heartrate: { data: Array.from({ length: sampleCount }, () => 120) },
               cadence: { data: Array.from({ length: sampleCount }, () => 80) },
@@ -162,7 +165,7 @@ globalThis.fetch = async (input, init) => {
           ...(longRide
             ? {
                 start_date: new Date(
-                  Date.UTC(2026, 8, Number(match[1]) === 101 ? 6 : 7, 8),
+                  Date.UTC(2026, 8, Number(match[1]) === 101 ? 6 : 8, 8),
                 ).toISOString(),
               }
             : {}),
@@ -743,6 +746,54 @@ test('Worker serves bundled assets, rejects oversized requests, and keeps privat
   assert.equal(tooLarge.status, 413)
 })
 
+test('unrepresentable FIT values stop before any preview or upload', async () => {
+  const c = new Client()
+  await c.login(55)
+  const before = uploads
+  streamOverrides = { 101: { time: raw.time, heartrate: { data: [90, 255, 126] } } }
+  try {
+    const rejected = await c.post('/stitches', { activities: ['101', '102'] })
+    assert.equal(rejected.headers.get('location'), '/')
+    assert.match((await c.page()).text, /heart rate cannot be represented in FIT/)
+    assert.deepEqual(await repo(55).jobs(55), [])
+    assert.equal(uploads, before)
+  } finally {
+    streamOverrides = {}
+  }
+})
+
+test('a local file preparation failure after confirmation never sends an upload or marks the result unknown', async () => {
+  const c = new Client()
+  await c.login(56)
+  // Simulate an old saved preview that the current encoder cannot represent.
+  const data = { time: raw.time, temp: { data: [111, 127, 111] } }
+  const source = merge([recording(detail(101, 56), data), recording(detail(102, 56), data)])
+  const { id } = await newJob(56, source)
+  await confirmTestRemoval(c, id)
+  const before = uploads
+  const response = await c.post(routes.stitches.upload.href({ id }), confirmation)
+  assert.equal(response.status, 303)
+  assert.equal(uploads, before)
+  const saved = await job(id, 56)
+  assert.equal(saved?.state, 'failed')
+  assert.match(saved?.error ?? '', /No upload was sent/)
+})
+
+test('legacy encrypted previews remain readable and edits do not transfer recordings again', async () => {
+  const c = new Client()
+  await c.login(54)
+  const legacy = await newJob(54, makeMerge())
+  assert.equal('merge' in legacy, false)
+  const edit = await repo(54).patchJob(legacy.id, 54, { title: 'Edited' })
+  assert.ok(edit && !('merge' in edit))
+  const url = routes.stitches.download.href({ id: legacy.id })
+  const file = await c.request(url)
+  assert.equal(file.status, 200)
+  const xml = await file.text()
+  assert.match(xml, /<name>Edited<\/name>/)
+  assert.equal((xml.match(/<trkpt /g) ?? []).length, 6)
+})
+
 test('maximum-size GPS previews survive restarts, downloads, backups and confirmed uploads', async () => {
   const c = new Client()
   await c.login(3)
@@ -752,8 +803,9 @@ test('maximum-size GPS previews survive restarts, downloads, backups and confirm
   const id = response.headers.get('location')!.split('/').at(-1)!
   assert.notEqual(id, '')
   const sql = await server.getWorker().getDurableObjectStorage('ATHLETES', { name: '3' })
-  const chunks = await sql.exec('SELECT part FROM chunks WHERE job=?', id)
+  const chunks = await sql.exec('SELECT length(payload) AS size FROM chunks WHERE job=?', id)
   assert.ok(chunks.length > 1)
+  assert.ok(chunks.reduce((n, row) => n + Number(row.size), 0) < 24_000_000)
   uploadMode = 'success'
   await c.post(routes.stitches.upload.href({ id }), {
     ...confirmation,
@@ -782,12 +834,22 @@ test('maximum-size GPS previews survive restarts, downloads, backups and confirm
   assert.equal(await downloaded.text(), xml)
   const page = await c.page(routes.stitches.show.href({ id }))
   assert.equal(page.response.status, 200)
-  assert.match(page.text, /100,000 recorded samples/)
+  assert.match(page.text, /200,000 recorded samples/)
   deleted = true
   try {
     await c.post(routes.stitches.confirmRemoval.href({ id }), { confirm: 'removed' })
     const uploaded = await c.post(routes.stitches.upload.href({ id }), confirmation)
     assert.equal(uploaded.status, 303)
+    assert.equal(lastUpload?.get('data_type'), 'gpx.gz')
+    const file = lastUpload?.get('file') as File
+    assert.equal(file.name, 'stitched.gpx.gz')
+    assert.equal(file.type, 'application/gzip')
+    const uploadedXml = await new Response(
+      file.stream().pipeThrough(new DecompressionStream('gzip')),
+    ).text()
+    assert.equal((uploadedXml.match(/<trkpt /g) ?? []).length, maxPoints)
+    assert.equal((uploadedXml.match(/<trkseg>/g) ?? []).length, 2)
+    assert.equal(uploadedXml, xml.replaceAll('My edited ride', confirmation.title))
   } finally {
     deleted = false
   }
@@ -809,7 +871,7 @@ test('oversized selections still fail before a preview or upload is created', as
     const response = await c.post('/stitches', { activities: ['101', '102'] })
     assert.equal(response.status, 303)
     assert.equal(response.headers.get('location'), '/')
-    assert.match((await c.page()).text, /up to 100,000 recorded samples/)
+    assert.match((await c.page()).text, /up to 200,000 recorded samples/)
     assert.deepEqual(await repo(17).jobs(17), [])
     assert.equal(uploads, before)
   } finally {
@@ -869,6 +931,9 @@ test('local pages, authenticated previews, downloads, and errors stay out of sea
   }
   const guide = await c.page('/guides/merge-strava-activities')
   assert.equal(guide.response.status, 200)
+  assert.match(guide.text, /up to 200,000 recorded samples/)
+  const garmin = await c.page(routes.garminGuide.href())
+  assert.match(garmin.text, /up to 200,000 recorded samples/)
   assert.doesNotMatch(guide.text, /type="module"|modulepreload/)
   assert.match(guide.text, /href="https:\/\/stravastitch.com\/guides\/merge-strava-activities"/)
   const xml = await c.request('/sitemap.xml')

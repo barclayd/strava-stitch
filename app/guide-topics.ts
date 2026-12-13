@@ -55,7 +55,7 @@ export const guideTopics = {
   },
   garminGuide: {
     ...artwork,
-    updated: '2026-10-24',
+    updated: '2026-12-13',
     path: '/guides/merge-garmin-activities-strava',
     title: 'How to Merge Garmin Activities into One Strava Activity | Stitch',
     heading: 'How to merge Garmin activities into one Strava activity',

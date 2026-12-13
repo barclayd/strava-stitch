@@ -22,6 +22,16 @@ export const recordingFailureReasons = [
 ] as const
 export type RecordingFailureReason = (typeof recordingFailureReasons)[number]
 
+export const exportFailureReasons = [
+  'fit_timestamp',
+  'fit_duration',
+  'fit_distance',
+  'fit_sensor',
+  'fit_encoding',
+  'gpx_encoding',
+] as const
+export type ExportFailureReason = (typeof exportFailureReasons)[number]
+
 export const previewFailureReasons = [
   'activity_load',
   'streams_load',
@@ -31,6 +41,7 @@ export const previewFailureReasons = [
   'overlapping_activities',
   'different_sports',
   'export_failed',
+  ...exportFailureReasons,
   'save_failed',
   'strava_rate_limit',
   'strava_connection',
