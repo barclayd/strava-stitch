@@ -18,62 +18,99 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
           <header class="guide-heading">
             <h1>{guideHeading}</h1>
             <p class="guide-deck">
-              Turn a split run or ride into one new Strava activity for free. Select two to eight
-              recordings of the same sport directly from Strava, without exporting each file first.
-              Preview the join before choosing whether to upload.
+              Already synced both parts of a run or ride to Strava? Open Stitch in your browser to
+              combine two to eight recordings of the same sport for free. You can preview the result
+              without exporting any files first.
             </p>
             <GuideActions csrf={handle.props.csrf} firstname={handle.props.firstname} />
             <p class="article-byline">
               By <a href={routes.privacy.href() + '#support'}>Barksoft Ltd.</a>
               <span aria-hidden="true">·</span>Updated{' '}
-              <time dateTime={guideUpdated}>24 October 2026</time>
+              <time dateTime={guideUpdated}>13 December 2026</time>
             </p>
           </header>
-          <section class="guide-quick-start" aria-labelledby="quick-start-heading">
-            <h2 id="quick-start-heading">The quick version</h2>
+          <section class="merge-walkthrough" id="phone" aria-labelledby="quick-start-heading">
+            <h2 id="quick-start-heading">How to merge on your phone</h2>
             <p>
-              Select recordings directly from Strava. There is no need to export individual files
-              before you start.
+              Open <a href={routes.home.href()}>Stitch</a> in Safari on iPhone or Chrome on Android.
+              Choose <strong>Connect with Strava</strong> and approve access. The same steps work on
+              a computer. These screenshots use two sample rides.
             </p>
             <ol>
               <li>
-                Connect Strava and select two to eight consecutive activities of the same sport.
+                <h3>Choose both recordings</h3>
+                <p>
+                  Tap each part of your outing. Check the dates and the order, then tap
+                  <strong> Preview stitched activity</strong>.
+                </p>
+                <div class="walkthrough-screen">
+                  <img
+                    src="/images/guide-select-activities.webp"
+                    alt="Out into the hills and The way home selected as parts 1 and 2, with Preview stitched activity enabled."
+                    width="728"
+                    height="786"
+                    decoding="async"
+                  />
+                </div>
               </li>
-              <li>Review the route and gaps, then download the merged file.</li>
               <li>
-                Keep the download, or follow the preparation steps and explicitly confirm an upload
-                to Strava.
+                <h3>Check the gap</h3>
+                <p>
+                  Scroll past the map to the timeline. Here the rider stopped for 3 minutes and 8
+                  seconds. The 123 m between the endpoints stays unrecorded.
+                </p>
+                <div class="walkthrough-screen">
+                  <img
+                    src="/images/guide-review-join.webp"
+                    alt="The timeline shows a gap of 3 minutes 8 seconds between the two 35-minute rides."
+                    width="728"
+                    height="526"
+                    decoding="async"
+                    loading="lazy"
+                  />
+                </div>
+              </li>
+              <li>
+                <h3>Save or upload</h3>
+                <p>
+                  Tap <strong>Download GPX</strong> to keep a copy, or FIT if GPS is missing. To
+                  replace the originals on Strava, review both checks and tap
+                  <strong> Continue to upload</strong>.
+                </p>
+                <div class="walkthrough-screen">
+                  <img
+                    src="/images/guide-download-gpx.webp"
+                    alt="Download GPX appears below the combined distance of 26.51 km and moving time of 1 hour 10 minutes."
+                    width="728"
+                    height="360"
+                    decoding="async"
+                    loading="lazy"
+                  />
+                  <img
+                    src="/images/guide-upload-checks.webp"
+                    alt="The gap and default visibility confirmations enable Continue to upload."
+                    width="728"
+                    height="354"
+                    decoding="async"
+                    loading="lazy"
+                  />
+                </div>
               </li>
             </ol>
             <p>
-              Previewing leaves your originals untouched. If you choose to replace them, you delete
-              them yourself in Strava, and Strava can{' '}
-              <a href="https://support.strava.com/en-us/articles/15401877-how-do-i-restore-a-deleted-activity">
-                restore them for 30 days
-              </a>
-              . Kudos and comments do not transfer.{' '}
-              <a href="#join-your-activities">Follow the illustrated steps below.</a>
+              <strong>Before replacing the originals,</strong> save your photos and any files you
+              need. You delete the originals yourself in Strava, then return to Stitch and choose
+              <strong> Verify and upload to Strava</strong>. Kudos and comments won’t transfer. You
+              can also keep both originals and just download the file.
             </p>
+            <a class="inline-link" href="#join-your-activities">
+              See the full upload steps <span aria-hidden="true">↓</span>
+            </a>
           </section>
-          <figure class="guide-figure">
-            <picture>
-              <source srcSet="/images/merge-guide.svg" type="image/svg+xml" />
-              <img
-                src="/images/merge-guide.png"
-                alt="Two activity tracks are placed in time order. The pause between them stays a gap."
-                width="1200"
-                height="675"
-                fetchPriority="high"
-              />
-            </picture>
-            <figcaption>
-              An illustrative join. Stitch keeps the original timestamps and leaves the gap between
-              activities unconnected.
-            </figcaption>
-          </figure>
           <div class="article-layout">
             <nav class="article-toc" aria-label="On this page">
               <strong>IN THIS GUIDE</strong>
+              <a href="#phone">Phone walkthrough</a>
               <a href="#can-you-merge">Can you merge on Strava?</a>
               <a href="#choose-a-method">Choose a merging method</a>
               <a href="#before-you-start">Before you start</a>
@@ -112,11 +149,11 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
                   </a>
                   , an{' '}
                   <a
-                    href={routes.runGuide.href()}
+                    href={routes.runGuide.href() + '#gap-example'}
                     data-funnel="guide_click"
                     data-funnel-placement="guide"
                   >
-                    accidentally ended run
+                    accidentally stopped run
                   </a>
                   , or a restart after changing your route. Combining two devices that recorded the
                   same ride at the same time is a different task; Stitch rejects overlapping
@@ -235,9 +272,9 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
                 </p>
               </section>
               <section id="join-your-activities">
-                <h2>How to join your Strava activities with Stitch</h2>
+                <h2>How to preview and upload your merged activity</h2>
                 <p>
-                  Here is the process, illustrated with two rides from our{' '}
+                  Practise with the two rides in our{' '}
                   <a
                     href={routes.demo.href()}
                     data-funnel="example_click"
@@ -245,8 +282,8 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
                   >
                     public example
                   </a>
-                  . The screenshots use sample recordings. You can try the example without
-                  connecting Strava; it never uploads an activity.
+                  . You can explore the timeline and download a sample GPX without connecting
+                  Strava. The example cannot upload to your account.
                 </p>
                 <ol class="article-steps">
                   <li>
@@ -265,20 +302,6 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
                       date, or sport in your activity list. Stitch orders them by their start times.
                       Check the dates and titles so you select the parts of the same outing.
                     </p>
-                    <figure class="guide-screenshot">
-                      <img
-                        src="/images/guide-select-activities.webp"
-                        alt="Two sample rides selected in Stitch: Out into the hills, 13.53 km, and The way home, 12.98 km."
-                        width="592"
-                        height="518"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <figcaption>
-                        These two ride recordings total 26.51 km in the preview. Choose Review this
-                        join to check how the parts fit together.
-                      </figcaption>
-                    </figure>
                   </li>
                   <li>
                     <h3>Review the route and every join</h3>
@@ -288,20 +311,6 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
                       Stitch does not draw a made-up GPS track between the end of one activity and
                       the start of the next.
                     </p>
-                    <figure class="guide-screenshot">
-                      <img
-                        src="/images/guide-review-join.webp"
-                        alt="The sample ride timeline shows a 3 minute 8 second gap, with the endpoints 123 metres apart and no connecting points added."
-                        width="592"
-                        height="518"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <figcaption>
-                        The pause stays in elapsed time. The 123 metres between endpoints are not
-                        turned into a recorded route or added distance.
-                      </figcaption>
-                    </figure>
                   </li>
                   <li>
                     <h3>Download the merged file</h3>
@@ -419,6 +428,23 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
               </section>
               <section id="pauses-and-gaps">
                 <h2>What happens to pauses and missing sections?</h2>
+                <figure class="guide-figure">
+                  <picture>
+                    <source srcSet="/images/merge-guide.svg" type="image/svg+xml" />
+                    <img
+                      src="/images/merge-guide.png"
+                      alt="Two activity tracks are placed in time order. The pause between them stays a gap."
+                      width="1200"
+                      height="675"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </picture>
+                  <figcaption>
+                    An illustrative join. Stitch keeps the original timestamps and leaves the gap
+                    between activities unconnected.
+                  </figcaption>
+                </figure>
                 <p>
                   Suppose you end the first activity at 10:35 and start the next at 10:38. If you
                   were stopped for those three minutes, that is a real pause. Stitch keeps both
@@ -440,9 +466,14 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
               <section id="duplicates">
                 <h2>What if Strava rejects the upload as a duplicate?</h2>
                 <p>
-                  The combined activity contains data already present in your originals, so Strava
-                  may reject it as a duplicate. Strava’s guidance says the existing activities may
-                  need to be removed before the combined file can be uploaded.
+                  If your upload is still processing,{' '}
+                  <a href={routes.duplicateGuide.href() + '#uploading-activity'}>
+                    check its status
+                  </a>{' '}
+                  before retrying or removing anything. The combined activity contains data already
+                  present in your originals, so Strava may reject it as a duplicate. Strava’s
+                  guidance says the existing activities may need to be removed before the combined
+                  file can be uploaded.
                 </p>
                 <p>
                   Choose Continue to upload to check the originals and open the preparation steps.

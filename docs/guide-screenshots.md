@@ -1,15 +1,14 @@
 # Main guide screenshots
 
-`public/images/guide-select-activities.webp` and
-`public/images/guide-review-join.webp` show the public `/example` flow, captured
-on 21 September 2026. The activities come from the synthetic fixture in
-`app/actions/example.ts`; no connected account or private activity data was used.
+The phone walkthrough uses the synthetic rides in `app/actions/example.ts`. On 13 December 2026 we rendered the signed-in `HomePage` and `StitchPage` locally with those fixtures and a ready preview. No athlete account or Strava request is needed.
 
-The images are cropped browser screenshots of the activity picker and join
-timeline at a 640 px viewport, encoded as WebP at 90% quality. Each is 592 × 518 px.
-They are copied into the asset build from `public/` and loaded lazily in the guide.
+Capture at 390 CSS pixels wide and 2× pixel density. Exclude the fixed corner ribbon and use WebP at 92% quality. The four crops live under `public/images/`.
 
-When those panels change, recapture them from the public example, check the
-captions and alt text against the displayed data, and update both assets. Do not
-use screenshots from a connected athlete’s workspace. The example does not
-upload to Strava; the guide describes the real upload preparation separately.
+| Asset | Region |
+| --- | --- |
+| `guide-select-activities.webp` | Both rides selected through the preview button |
+| `guide-review-join.webp` | Timeline heading through the second ride |
+| `guide-download-gpx.webp` | Preview totals and download link |
+| `guide-upload-checks.webp` | Both confirmations checked through Continue to upload |
+
+Refresh the corresponding screenshots, dimensions and alt text when these controls change. Keep the capture offline and stop before submitting the upload form.

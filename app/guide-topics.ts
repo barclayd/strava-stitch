@@ -8,15 +8,15 @@ const artwork = {
 export const guideTopics = {
   duplicateGuide: {
     ...artwork,
-    updated: '2026-10-24',
+    updated: '2026-12-13',
     path: '/guides/strava-duplicate-upload',
-    title: 'Strava Duplicate Upload Error: Causes and Fixes | Stitch',
-    heading: 'Strava duplicate upload errors: causes and fixes',
+    title: 'How to Fix a Strava Duplicate Upload Error | Stitch',
+    heading: 'How to fix a Strava duplicate upload error',
     label: 'Duplicate upload errors',
     description:
       'Seeing “duplicate of an uploading activity” on Strava? Check pending and completed uploads, understand duplicate errors, and safely retry a merged activity.',
     intro:
-      'A duplicate message can appear when you resend a recording or upload a merged activity containing existing data. Start by checking the original upload and your Strava activity list. What you do next depends on whether the upload is still processing, already complete, or rejected as a duplicate.',
+      'If Strava says “duplicate of an uploading activity”, pause before retrying. Check the upload status and your activity list first. Keep the originals while you work out which recording Strava already has.',
   },
   indoorGuide: {
     ...artwork,
@@ -31,13 +31,13 @@ export const guideTopics = {
   },
   runGuide: {
     ...artwork,
-    updated: '2026-10-24',
+    updated: '2026-12-13',
     path: '/guides/combine-strava-runs',
     title: 'Combine Two Strava Runs into One | Stitch',
     heading: 'Combine two Strava runs after an accidental stop',
     label: 'Split runs',
     description:
-      'Join a split Strava run with Stitch for free. Check the gap, keep original timestamps, combine titles and descriptions, and understand pace after uploading.',
+      'Accidentally stopped your watch? Combine two Strava runs for free. See how a three-minute gap affects a 10 km run, its route, elapsed time and pace.',
     intro:
       'If you ended a run on your watch and recorded the rest as a second activity, Stitch can combine the recorded parts. Select two to eight runs with matching sport types, review the gap, then download the merged file or confirm an upload to Strava.',
   },
