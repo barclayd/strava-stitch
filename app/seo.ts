@@ -1,7 +1,7 @@
 // Public search identity is fixed; never derive canonical URLs from request headers or activity data.
 export const publicOrigin = 'https://stravastitch.com'
-export const guideUpdated = '2026-10-24'
-export const guideHeading = 'How to merge two Strava activities for free'
+export const guideUpdated = '2026-12-13'
+export const guideHeading = 'How to merge Strava activities on your phone or computer'
 export const publicPages = {
   home: {
     path: '/',
@@ -14,9 +14,9 @@ export const publicPages = {
   },
   guide: {
     path: '/guides/merge-strava-activities',
-    title: 'How to Merge Two Strava Activities for Free | Stitch',
+    title: 'How to Merge Strava Activities on Your Phone or Computer | Stitch',
     description:
-      'Merge 2–8 Strava activities of the same sport for free. Select recordings directly from Strava and preview the join—no need to export files first.',
+      'Merge two to eight Strava activities for free on iPhone, Android or desktop. Follow the screenshots to check gaps, download GPX or FIT, or upload to Strava.',
     image: '/images/merge-guide-social.png',
     imageAlt: 'Two separate activities become one, with the pause between them preserved.',
   },
