@@ -1,5 +1,6 @@
 import type { RemixNode } from 'remix/ui'
 import type { GuideTopic } from '../guide-topics.ts'
+import { sampleLimit } from './stitches/merge.ts'
 import { routes } from '../routes.ts'
 
 type Section = { id: string; title: string; body: RemixNode }
@@ -200,9 +201,9 @@ export const guideSections: Record<GuideTopic, Section[]> = {
       body: (
         <>
           <p>
-            Stitch supports two to eight recordings with matching Strava sport types and up to
-            100,000 recorded samples in total. Run and Trail Run are different types, as are Ride
-            and Virtual Ride. A ride followed by a run needs separate stitches.
+            Stitch supports two to eight recordings with matching Strava sport types and up to{' '}
+            {sampleLimit} recorded samples in total. Run and Trail Run are different types, as are
+            Ride and Virtual Ride. A ride followed by a run needs separate stitches.
           </p>
           <p>
             The recordings must not overlap. A Garmin watch and bike computer recording the same

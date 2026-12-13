@@ -1,9 +1,10 @@
 // Synthetic data only. This measures local Node processing, not production latency.
-// Run each size in a fresh process: node --import remix/node-tsx scripts/benchmark-stitches.ts 100000 gpx
+// Run each size in a fresh process: node --import remix/node-tsx scripts/benchmark-stitches.ts 200000 gpx
 import { performance } from 'node:perf_hooks'
 import { randomBytes } from 'node:crypto'
 import { BackupArchive } from '../app/actions/stitches/backup.ts'
-import { activityFile } from '../app/actions/stitches/export.ts'
+import { packMerge, unpackMerge, type StoredMerge } from '../app/data/preview-storage.ts'
+import { checkExport, uploadFile } from '../app/actions/stitches/export.ts'
 import { seal, unseal } from '../app/data/encryption.ts'
 import type { Recording, Merge } from '../app/actions/stitches/merge.ts'
 
@@ -69,11 +70,12 @@ const content: Merge = {
   fields: ['GPS', 'timestamps', 'distance', 'altitude', 'heartrate', 'cadence', 'temp'],
 }
 const key = randomBytes(32)
-const encrypted = measure('encrypt preview', () => seal(content, key))
+const encrypted = measure('pack and encrypt preview', () => seal(packMerge(content), key))
 console.log(JSON.stringify({ encryptedBytes: encrypted.length }))
-measure('decrypt preview', () => unseal<Merge>(encrypted, key))
-const stitched = measure('merged export', () => activityFile(records, 'Synthetic benchmark'))
-console.log(JSON.stringify({ exportBytes: stitched.data.length }))
+measure('decrypt and unpack preview', () => unpackMerge(unseal<StoredMerge>(encrypted, key)))
+measure('check export', () => checkExport(records))
+const stitched = await uploadFile(records, 'Synthetic benchmark')
+console.log(JSON.stringify({ uploadBytes: stitched.data.size, format: stitched.format }))
 const archive = measure('backup generation', () => {
   const zip = new BackupArchive()
   zip.addActivity('stitched', records, 'Synthetic benchmark')

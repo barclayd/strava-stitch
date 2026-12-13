@@ -57,9 +57,11 @@ export type Merge = {
 }
 // Keep headroom for the Worker's 128 MB memory and encrypted preview storage.
 // See scripts/benchmark-stitches.ts and docs/large-recordings.md before raising this.
-export const maxPoints = 100000
-export const sampleLimitMessage = `Choose activities with up to ${maxPoints.toLocaleString('en-GB')} recorded samples in total. No samples have been removed.`
-export function mergedTitle(merge: Merge): string {
+export const maxPoints = 200_000
+export const sampleLimit = maxPoints.toLocaleString('en-GB')
+export const sampleLimitMessage = `Choose activities with up to ${sampleLimit} recorded samples in total. No samples have been removed.`
+type ActivityList = { records: { activity: Activity }[] }
+export function mergedTitle(merge: ActivityList): string {
   const combined =
     merge.records
       .map(({ activity }) => activity.name.trim())
@@ -73,7 +75,7 @@ export function mergedTitle(merge: Merge): string {
   }
   return title.trimEnd()
 }
-export const mergedDescription = (merge: Merge) =>
+export const mergedDescription = (merge: ActivityList) =>
   merge.records
     .map(({ activity }) => activity.description?.trim() ?? '')
     .filter(Boolean)
@@ -298,17 +300,4 @@ export function* gpxChunks(records: Recording[], name: string): Generator<string
 
 export function toGpx(records: Recording[], name: string): string {
   return [...gpxChunks(records, name)].join('')
-}
-
-export function gpxBytes(records: Recording[], name: string): Uint8Array<ArrayBuffer> {
-  const encoder = new TextEncoder()
-  let length = 0
-  // Count UTF-8 bytes first, then fill one buffer. A whole-file string plus its
-  // encoded copy can exceed Worker memory on long recordings.
-  for (const chunk of gpxChunks(records, name)) length += encoder.encode(chunk).length
-  const data = new Uint8Array(length)
-  let offset = 0
-  for (const chunk of gpxChunks(records, name))
-    offset += encoder.encodeInto(chunk, data.subarray(offset)).written
-  return data
 }

@@ -5,7 +5,7 @@ import { readConfig } from '../data/config.ts'
 import { seal, unseal } from '../data/encryption.ts'
 import { exchangeWithConfig, StravaError } from '../data/strava.ts'
 import type { Account, Job, JobPatch } from '../data/store.ts'
-import type { Merge } from '../actions/stitches/merge.ts'
+import type { StoredMerge } from '../data/preview-storage.ts'
 
 export class AthleteData extends DurableObject<Env> {
   private repository: AthleteRepository
@@ -44,7 +44,7 @@ export class AthleteData extends DurableObject<Env> {
     if (response.status === 401) this.invalidateAccount(current.access_token)
     else if (!response.ok) throw new Error('Strava could not verify deauthorization.')
   }
-  async newJob(owner: number, merge: Merge) {
+  async newJob(owner: number, merge: StoredMerge) {
     const result = this.repository.newJob(owner, merge)
     if ((await this.ctx.storage.getAlarm()) === null)
       await this.ctx.storage.setAlarm(Date.now() + 3600000)

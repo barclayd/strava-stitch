@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { checkExport, ExportError } from './export.ts'
 import { previewFailureReason } from './preview-failure.ts'
 import { StravaError } from '../../data/strava.ts'
 import {
@@ -149,7 +150,7 @@ test('the combined sample limit reports its reason and still accepts the exact b
   const pair = (length: number) => [
     recording(activity, { time: { data: Array.from({ length }, (_, i) => i) } }),
     recording(
-      { ...activity, id: 102, start_date: '2026-10-01T08:00:00Z' },
+      { ...activity, id: 102, start_date: '2026-10-02T08:00:00Z' },
       { time: { data: Array.from({ length }, (_, i) => i) } },
     ),
   ]
@@ -174,6 +175,67 @@ test('unexpected errors retain the stage and specific reasons never come from me
   assert.equal(previewFailureReason(error, 'recording_validation'), 'invalid_gps')
   assert.equal(previewFailureReason(error, 'save_failed'), 'save_failed')
   assert.equal(previewFailureReason(error, 'export_failed'), 'export_failed')
+})
+
+test('preflight reports fixed export categories without recording sensor values or messages', () => {
+  const points: AnalyticsEngineDataPoint[] = []
+  const analytics = createAnalytics({
+    ANALYTICS_ENABLED: 'true',
+    FUNNEL: {
+      writeDataPoint(point) {
+        if (point) points.push(point)
+      },
+    },
+  })
+  for (const [field, value, expected] of [
+    ['heartrate', 255, 'fit_sensor'],
+    ['distance', 42949673, 'fit_distance'],
+    ['time', 0, 'fit_timestamp'],
+    ['time', Date.parse(activity.start_date) / 1000 + 5000000, 'fit_duration'],
+  ] as const) {
+    const source = recording(activity, { ...streams, distance: { data: [0, 10] } })
+    source.points[1][field] = value
+    assert.throws(
+      () => checkExport([source]),
+      (error: unknown) => {
+        assert.ok(error instanceof ExportError)
+        const reason = previewFailureReason(error, 'export_failed')
+        assert.equal(reason, expected)
+        analytics.track('preview_failed', 'workspace', 'unknown', reason)
+        return true
+      },
+    )
+    assert.deepEqual(points.pop()?.blobs, [
+      'preview_failed',
+      'workspace',
+      'unknown',
+      'v1',
+      expected,
+      'unknown',
+    ])
+  }
+  const source = recording(activity, {
+    ...streams,
+    latlng: {
+      data: [
+        [0, 1],
+        [1, 1],
+      ],
+    },
+  })
+  source.points[1].time = Number.MAX_VALUE
+  assert.throws(
+    () => checkExport([source]),
+    (error: unknown) => previewFailureReason(error, 'export_failed') === 'gpx_encoding',
+  )
+  assert.equal(
+    previewFailureReason(new Error('private sensor details'), 'export_failed'),
+    'export_failed',
+  )
+  assert.equal(
+    previewFailureReason(new ExportError('fit_encoding', 'private'), 'save_failed'),
+    'save_failed',
+  )
 })
 
 test('preview diagnostics distinguish Strava failures and never return raw messages', () => {

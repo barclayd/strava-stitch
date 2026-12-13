@@ -1,5 +1,6 @@
 import { StravaError } from '../../data/strava.ts'
 import type { PreviewFailureReason } from '../../analytics.ts'
+import { ExportError } from './export.ts'
 import { RecordingValidationError } from './merge.ts'
 
 export type PreviewStage =
@@ -17,6 +18,7 @@ export function previewFailureReason(error: unknown, stage: PreviewStage): Previ
     error instanceof RecordingValidationError
   )
     return error.reason
+  if (stage === 'export_failed' && error instanceof ExportError) return error.reason
   if (error instanceof StravaError) {
     if (error.status === 429) return 'strava_rate_limit'
     if (error.status === 401 || error.status === 403) return 'strava_connection'

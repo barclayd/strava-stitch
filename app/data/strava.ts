@@ -2,7 +2,7 @@ import { getConfig, type AppConfig } from './config.ts'
 import { runtime } from './runtime.ts'
 import { type Account } from './store.ts'
 import type { Activity, Streams } from '../actions/stitches/merge.ts'
-import type { ActivityFile } from '../actions/stitches/export.ts'
+import type { UploadFile } from '../actions/stitches/export.ts'
 
 export class StravaError extends Error {
   constructor(
@@ -20,7 +20,7 @@ type TokenResponse = {
   scope?: string
   athlete?: { id: number; firstname?: string }
 }
-async function readJson<T>(response: Response): Promise<T> {
+async function readJson<T>(response: Response, maxBytes = 8_000_000): Promise<T> {
   if (!response.body) throw new Error('Strava returned an empty response.')
   const reader = response.body.getReader(),
     decoder = new TextDecoder()
@@ -30,7 +30,7 @@ async function readJson<T>(response: Response): Promise<T> {
     const { done, value } = await reader.read()
     if (done) break
     size += value.byteLength
-    if (size > 8000000) {
+    if (size > maxBytes) {
       await reader.cancel()
       throw new Error('This activity is too large for this version of Stitch.')
     }
@@ -104,7 +104,8 @@ export async function get<T>(id: number, path: string): Promise<T> {
             : 'Strava could not load this activity. Please try again.',
     )
   }
-  return readJson<T>(response)
+  // Only full recording streams need more room for long, sensor-rich activities.
+  return readJson<T>(response, path.includes('/streams?keys=time,') ? 16_000_000 : undefined)
 }
 export const listActivities = (id: number, page: number) =>
   get<Activity[]>(id, `/athlete/activities?per_page=30&page=${page}`)
@@ -133,7 +134,7 @@ export type Upload = {
 }
 export async function upload(
   id: number,
-  file: ActivityFile,
+  file: UploadFile,
   name: string,
   externalId: string,
   description: string,
@@ -142,7 +143,7 @@ export async function upload(
   if (!auth.scope.includes('activity:write'))
     throw new StravaError(403, 'Allow uploads in your Strava connection to continue.')
   const body = new FormData()
-  body.set('file', new Blob([file.data], { type: file.contentType }), `stitched.${file.format}`)
+  body.set('file', file.data, `stitched.${file.format}`)
   body.set('name', name)
   body.set('data_type', file.format)
   body.set('sport_type', file.sport)

@@ -25,6 +25,7 @@ export type Job = {
   removalConfirmed?: boolean
   photos?: PhotoManifest
 }
+export type JobMetadata = Omit<Job, 'merge'>
 export type JobPatch = Partial<
   Pick<
     Job,
@@ -45,7 +46,7 @@ export interface Store {
   forgetAccount(id: number): Promise<void>
   invalidateAccount(id: number, accessToken: string): Promise<void>
   verifyDeauthorization(id: number): Promise<void>
-  newJob(owner: number, merge: Merge): Promise<Job>
+  newJob(owner: number, merge: Merge): Promise<JobMetadata>
   job(id: string, owner: number): Promise<Job | undefined>
   jobs(owner: number): Promise<JobSummary[]>
   patchJob(
@@ -53,13 +54,13 @@ export interface Store {
     owner: number,
     patch: JobPatch,
     expectedState?: Job['state'],
-  ): Promise<Job | undefined>
+  ): Promise<JobMetadata | undefined>
   claimUpload(
     id: string,
     owner: number,
     title: string,
     description?: string,
-  ): Promise<Job | undefined>
+  ): Promise<JobMetadata | undefined>
   credentials(id: number): Promise<Account | undefined>
 }
 export const account = (id: number) => runtime().store.account(id)

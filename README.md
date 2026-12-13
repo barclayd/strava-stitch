@@ -163,9 +163,10 @@ generated from Wrangler configuration; do not edit them by hand.
 
 ## Activity handling
 
-- Supports two to eight activities of the same exact sport, up to 100,000 recorded samples
-  in total (about 27 hours 47 minutes at one sample per second). GPX exports use bounded
-  chunks and backups compress one file at a time to limit temporary memory use.
+- Supports two to eight activities of the same exact sport, up to 200,000 recorded samples
+  in total (about 55 hours 33 minutes at one sample per second). Previews use lossless
+  compression before encryption. GPX downloads stream in chunks, large GPX uploads
+  use gzip, and backups compress one file at a time.
   Response-size and encrypted-storage safeguards also apply; see
   [large-recording limits and benchmarks](docs/large-recordings.md).
   All sport types in [Strava's upload API](https://developers.strava.com/docs/uploads/) are
@@ -174,8 +175,9 @@ generated from Wrangler configuration; do not edit them by hand.
   date, or sport and selection operate on a page of 30 activities.
 - GPS is optional. Exports use GPX when every sample has GPS, otherwise FIT encoded with
   Garmin's FIT SDK. Original timestamps and available GPS, elevation, temperature,
-  heart rate, and cadence are preserved at the file format's precision. Invalid or
-  unrepresentable FIT values are rejected before a preview is saved. Recorded distance is
+  heart rate, and cadence are preserved at the file format's precision. FIT rounds heart rate and
+  temperature to whole units and stores fractional cadence and subsecond record times
+  at 1/128 resolution. Out-of-range values are rejected before a preview is saved. Recorded distance is
   normalized across recordings when complete; FIT also includes summary distances.
 - Each recording retains its boundary. FIT timer events stop at the end of each source
   and resume at the start of the next; laps mark source boundaries. Original within-activity
