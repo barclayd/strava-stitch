@@ -35,7 +35,16 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
             <p>
               Open <a href={routes.home.href()}>Stitch</a> in Safari on iPhone or Chrome on Android.
               Choose <strong>Connect with Strava</strong> and approve access. The same steps work on
-              a computer. These screenshots use two sample rides.
+              a computer. These screenshots use two sample rides.{' '}
+              <a
+                data-rmx-document
+                class="inline-link"
+                href={routes.video.href()}
+                data-funnel="video_click"
+                data-funnel-placement="guide"
+              >
+                Watch the video (1:02)
+              </a>
             </p>
             <ol>
               <li>

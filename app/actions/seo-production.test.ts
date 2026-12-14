@@ -120,6 +120,10 @@ test('production pages restrict iframe embedding to danbarclay.dev without confl
       directives.filter((directive) => directive.startsWith('frame-ancestors')),
       ['frame-ancestors https://danbarclay.dev'],
     )
+    assert.deepEqual(
+      directives.filter((directive) => directive.startsWith('frame-src')),
+      path === publicPages.video.path ? ['frame-src https://www.youtube-nocookie.com'] : [],
+    )
     assert.equal(response.headers.get('x-frame-options'), null)
     assert.ok(directives.includes("script-src 'self'"))
     assert.ok(directives.includes("form-action 'self' https://www.strava.com"))
@@ -136,18 +140,16 @@ test('public production pages send complete, consistent SEO in the initial HTML'
     assert.equal((html.match(/rel="canonical"/g) ?? []).length, 1)
     assert.ok(html.includes(`href="${publicOrigin}${page.path}"`))
     assert.match(html, /name="robots" content="index, follow, max-image-preview:large"/)
-    assert.match(html, /property="og:image:width" content="1200"/)
-    assert.match(html, /property="og:image:height" content="630"/)
+    const [width, height] = key === 'video' ? [1920, 1080] : [1200, 630]
+    assert.ok(html.includes(`property="og:image:width" content="${width}"`))
+    assert.ok(html.includes(`property="og:image:height" content="${height}"`))
     assert.match(html, /name="twitter:card" content="summary_large_image"/)
     assert.equal((html.match(/<h1[ >]/g) ?? []).length, 1)
     if (key !== 'privacy') {
       const raw = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]
       const graph = JSON.parse(raw)['@graph']
-      assert.ok(
-        graph.some(
-          (item: { '@type': string }) => item['@type'] === (key === 'home' ? 'WebSite' : 'Article'),
-        ),
-      )
+      const type = key === 'home' ? 'WebSite' : key === 'video' ? 'VideoObject' : 'Article'
+      assert.ok(graph.some((item: { '@type': string }) => item['@type'] === type))
       assert.doesNotMatch(raw, /aggregateRating|FAQPage|private-id|secret-access/)
       const article = graph.find((item: { '@type': string }) => item['@type'] === 'Article')
       if (article) {
@@ -165,11 +167,46 @@ test('public production pages send complete, consistent SEO in the initial HTML'
   }
 })
 
+test('the video page pairs the public advert with a server-rendered transcript', async () => {
+  const path = publicPages.video.path
+  for (const source of ['/', publicPages.guide.path]) {
+    const page = await (await get(source)).text()
+    // A full navigation applies the video page's frame policy, including from a Remix page.
+    assert.match(page, /<a data-rmx-document [^>]*href="\/videos\/merge-strava-activities"/)
+  }
+  const html = await (await get(path)).text()
+  const raw = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]
+  const [video] = JSON.parse(raw)['@graph']
+  assert.equal(video.mainEntityOfPage, publicOrigin + path)
+  assert.equal(video.embedUrl, 'https://www.youtube-nocookie.com/embed/6XGRaPMLKyQ')
+  assert.equal(video.duration, 'PT1M2S')
+  assert.equal(video.uploadDate, '2026-12-13')
+  assert.ok(html.includes('src="' + video.embedUrl + '"'))
+  assert.match(html, /<iframe [^>]*referrerpolicy="strict-origin-when-cross-origin"/i)
+  assert.ok(html.includes(`property="og:image" content="${video.thumbnailUrl}"`))
+  const thumbnail = await worker.fetch(video.thumbnailUrl)
+  assert.equal(thumbnail.status, 200)
+  assert.equal(thumbnail.headers.get('content-type'), 'image/jpeg')
+  assert.equal(thumbnail.headers.get('x-robots-tag'), null)
+  const transcript = html.match(
+    /<details id="transcript"><summary>Read transcript<\/summary>(.*?)<\/details>/s,
+  )![1]
+  const paragraphs = [...transcript.matchAll(/<h2>.*?<\/h2><p>(.*?)<\/p>/gs)].map(
+    (match) => match[1],
+  )
+  assert.equal(paragraphs.join(' '), video.transcript)
+  assert.match(video.transcript, /^You went for one ride\..*Try it free at stravastitch\.com\.$/)
+  assert.match(transcript, /watch\?v=6XGRaPMLKyQ&amp;t=41s/)
+  assert.match(html, /href="\/example"/)
+  assert.ok(html.includes('href="' + publicPages.guide.path + '"'))
+})
+
 test('analytics supports every page without exposing paths, and respects browser opt-outs', async () => {
   for (const [path, page] of [
     ['/', 'home'],
     ['/example', 'example'],
     ['/guides/merge-strava-activities', 'guide'],
+    [publicPages.video.path, 'video'],
     ['/privacy', 'privacy'],
     ...guideTopicKeys.map((key) => [guideTopics[key].path, key]),
   ]) {

@@ -6,6 +6,7 @@ export const routes = route({
   privacy: get(publicPages.privacy.path),
   analyticsPreference: post('/privacy/analytics'),
   guide: get(publicPages.guide.path),
+  video: get(publicPages.video.path),
   duplicateGuide: get(publicPages.duplicateGuide.path),
   indoorGuide: get(publicPages.indoorGuide.path),
   runGuide: get(publicPages.runGuide.path),

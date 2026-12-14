@@ -124,7 +124,16 @@ export function HomePage(
                 Strava activities into one
               </h2>
               <p>
-                From separate activities to one continuous story, with you in control of every step.
+                From separate activities to one continuous story, with you in control of every step.{' '}
+                <a
+                  data-rmx-document
+                  class="inline-link"
+                  href={routes.video.href()}
+                  data-funnel="video_click"
+                  data-funnel-placement="home"
+                >
+                  Watch the video (1:02)
+                </a>
               </p>
             </div>
             <ol>
