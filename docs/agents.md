@@ -30,6 +30,52 @@ Keep the [synthetic pilot demo](../scripts/agent-demo/README.md) separate. Any
 future live use of Strava data with assistants needs written agreement with
 Strava under its [API Policy](https://www.strava.com/legal/api_policy).
 
+## Account connector
+
+`https://stravastitch.com/mcp` is a separate, optional server for athletes who
+have connected Strava to Stitch. It uses Streamable HTTP with OAuth 2.1. Clients
+discover the rest from its `401` response.
+
+- The [protected resource metadata](https://stravastitch.com/.well-known/oauth-protected-resource/mcp)
+  names the resource and its only scope, `stitches`.
+- The [authorisation server metadata](https://stravastitch.com/.well-known/oauth-authorization-server)
+  lists `/oauth/authorize`, `/oauth/token` and dynamic client registration at
+  `/oauth/register`. Clients use PKCE with S256. Public clients need no secret.
+- The athlete connects Strava on Stitch if asked, then allows or denies the
+  client on the consent page. The grant belongs to that Strava connection.
+- Access tokens last an hour. A grant ends after two weeks without use. It also
+  ends straight away when the athlete removes their Stitch connection, and on
+  the next call if they reconnect a different Strava account.
+
+| Tool | Input | Result |
+| --- | --- | --- |
+| `preview_stitch` | `activity_ids`: two to eight IDs or strava.com activity links | A private 24-hour preview with `review_url`, totals and the gap at each join |
+| `stitch_status` | `preview_id` | Waiting, uploading or complete with the new Strava activity |
+| `list_stitches` | Empty object | Previews from the last 24 hours |
+
+The connector cannot upload, edit or delete anything on Strava. It returns no
+GPS points, files, photos or tokens. The athlete opens the review link
+themselves, keeps the backup, deletes the originals in Strava and confirms the
+upload on Stitch, as on the website. See [privacy](https://stravastitch.com/privacy#assistants).
+
+### With the Strava MCP
+
+Strava's own MCP server is read-only and finds the activities. Connect both and ask
+
+> Find my two rides from this morning and stitch them into one. Give me the review link.
+
+1. The assistant calls `list_activities` or `search_activities` on the Strava MCP.
+2. It passes the two activity IDs to `preview_stitch` and shares `review_url`.
+3. The athlete checks the joins, deletes the originals in Strava and confirms the upload.
+4. The assistant calls `stitch_status` until it is `complete`. It can then read
+   the merged activity with the Strava MCP.
+
+E2E_RECORD
+
+This connector is live use of Strava data with assistants. Confirm it with
+Strava under its [API Policy](https://www.strava.com/legal/api_policy) before
+promoting it.
+
 ## Local GPX server
 
 The [in-browser merger](https://stravastitch.com/merge-gpx) is the simplest
