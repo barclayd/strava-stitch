@@ -85,6 +85,7 @@ export const analyticsPages = [
   'stopGuide',
   'compareGuide',
   'privacy',
+  'terms',
 ] as const
 export type AnalyticsPage = (typeof analyticsPages)[number]
 export const analyticsPlacements = [

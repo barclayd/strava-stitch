@@ -147,7 +147,7 @@ test('public production pages send complete, consistent SEO in the initial HTML'
     assert.ok(html.includes(`property="og:image:height" content="${height}"`))
     assert.match(html, /name="twitter:card" content="summary_large_image"/)
     assert.equal((html.match(/<h1[ >]/g) ?? []).length, 1)
-    if (key !== 'privacy') {
+    if (key !== 'privacy' && key !== 'terms') {
       const raw = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]
       const graph = JSON.parse(raw)['@graph']
       const type =
@@ -219,6 +219,7 @@ test('analytics supports every page without exposing paths, and respects browser
     [publicPages.agents.path, 'agents'],
     [publicPages.files.path, 'files'],
     ['/privacy', 'privacy'],
+    ['/terms', 'terms'],
     ...guideTopicKeys.map((key) => [guideTopics[key].path, key]),
   ]) {
     const html = await (await get(path + '?private-query=never-collect')).text()
@@ -667,4 +668,25 @@ test('anonymous calculations reject extra fields and overlarge bodies before rea
   const res = await send('{"endSeconds":5,"startSeconds":25}')
   assert.equal(res.status, 200)
   assert.equal(((await res.json()) as { seconds: number }).seconds, 20)
+})
+
+test('visitors and directory reviewers can reach the terms without signing in', async () => {
+  const response = await get('/terms')
+  assert.equal(response.status, 200)
+  assert.equal((await get('/terms', 'HEAD')).status, 200)
+  const html = await response.text()
+  assert.match(html, /<h1>Terms of service<\/h1>/)
+  assert.match(html, /Barksoft Ltd/)
+  assert.ok(html.includes(publicPages.terms.updated))
+  assert.ok(html.includes('href="/privacy#disconnect"'))
+  assert.match(await (await get('/privacy')).text(), /id="disconnect"/)
+  for (const link of ['backups', 'assistants', 'contact']) {
+    assert.ok(html.includes('href="#' + link + '"'))
+    assert.ok(html.includes('<h2 id="' + link + '"'))
+  }
+  for (const path of ['/', '/privacy', '/agents', '/merge-gpx']) {
+    assert.ok((await (await get(path)).text()).includes('href="/terms"'), path)
+  }
+  const api = (await (await get('/openapi.json')).json()) as { info: { termsOfService: string } }
+  assert.equal(api.info.termsOfService, publicOrigin + '/terms')
 })

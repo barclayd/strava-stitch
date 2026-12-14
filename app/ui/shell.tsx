@@ -96,6 +96,7 @@ export function Shell(
             <img src="/strava-powered-by.svg" alt="Powered by Strava" width="132" />
           </a>
           <a href={routes.privacy.href()}>Privacy & your data</a>
+          <a href={routes.terms.href()}>Terms of service</a>
           <a href={routes.guide.href()} data-funnel="guide_click" data-funnel-placement="footer">
             How to merge activities
           </a>

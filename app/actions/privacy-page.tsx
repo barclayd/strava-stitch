@@ -157,7 +157,7 @@ export function PrivacyPage(
           You” through Strava’s documented upload API. Review your default privacy setting before
           uploading.
         </p>
-        <h2>Disconnect whenever you like</h2>
+        <h2 id="disconnect">Disconnect whenever you like</h2>
         <p>
           Remove your connection data and previews from Stitch below. You will see a confirmation
           when removal completes. To revoke Strava authorization as well, visit{' '}

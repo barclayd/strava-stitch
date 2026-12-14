@@ -188,7 +188,12 @@ const json = (response: object) => ({
 export function openapi() {
   return {
     openapi: '3.1.0',
-    info: { title: 'Stitch activity merge guide', version, description: privacy },
+    info: {
+      title: 'Stitch activity merge guide',
+      version,
+      description: privacy,
+      termsOfService: publicOrigin + publicPages.terms.path,
+    },
     externalDocs: { url: docs },
     servers: [{ url: publicOrigin }],
     security: [],
