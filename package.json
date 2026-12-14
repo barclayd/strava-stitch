@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "types": "wrangler types --env-interface Env --include-runtime false && prettier --write worker-configuration.d.ts",
     "format": "prettier --check app scripts worker.ts worker-configuration.d.ts wrangler.jsonc tsconfig.json public/styles.css package.json",
-    "demo:agent": "node --import remix/node-tsx scripts/agent-demo/client.ts"
+    "demo:agent": "node --import remix/node-tsx scripts/agent-demo/client.ts",
+    "visibility": "node --import remix/node-tsx scripts/visibility/run.ts"
   },
   "engines": {
     "node": ">=24.3.0"
