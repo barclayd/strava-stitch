@@ -48,7 +48,8 @@ export function oauthOptions(
     scopesSupported: [assistantScope],
     requiredScopes: [assistantScope],
     accessTokenTTL: 3600,
-    refreshTokenTTL: 30 * 86400,
+    // A grant ends after two weeks without use, as the privacy page says. Each refresh restarts it.
+    refreshTokenTTL: 14 * 86400,
     refreshTokenIdleTTL: 14 * 86400,
     clientRegistrationTTL: 90 * 86400,
     resourceMetadata: {

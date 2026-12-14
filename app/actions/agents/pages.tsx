@@ -5,6 +5,10 @@ import { Shell } from '../../ui/shell.tsx'
 import { endpoint, prompts, service } from './guide.ts'
 import { FileMerger } from './public/gpx-files.tsx'
 import { sampleLimit } from '../stitches/merge.ts'
+import { mcpPath } from '../../data/oauth.ts'
+import { publicOrigin } from '../../seo.ts'
+
+const accountEndpoint = publicOrigin + mcpPath
 
 type Props = { csrf: string; seo: PageSeo; firstname?: string }
 export function AgentsPage(handle: Handle<Props>) {
@@ -147,6 +151,40 @@ export function AgentsPage(handle: Handle<Props>) {
               .
             </p>
           </div>
+        </section>
+        <section class="agent-section" aria-labelledby="agent-account">
+          <div>
+            <h2 id="agent-account">Let it prepare your stitch</h2>
+            <p>
+              Optional. Add a second connector and approve it on Stitch. Your assistant can then
+              preview a stitch from your own activities. It can’t upload, edit or delete anything on
+              Strava.
+            </p>
+            <code class="agent-endpoint">{accountEndpoint}</code>
+            <p>
+              Removing your Stitch connection disconnects every assistant.{' '}
+              <a class="inline-link" href={routes.privacy.href() + '#assistants'}>
+                What it can see
+              </a>
+            </p>
+          </div>
+          <ol class="agent-steps">
+            <li>
+              Add the server as a custom connector, or in Claude Code run
+              <code>claude mcp add --transport http stitch-account {accountEndpoint}</code>
+            </li>
+            <li>
+              Your assistant opens Stitch in your browser. Connect Strava if asked, then allow it.
+            </li>
+            <li>
+              Ask it to merge your split ride. It can find the activities with the Strava connector,
+              or you can paste their links.
+            </li>
+            <li>
+              Open the review link yourself. Check the joins, keep the backup, delete the originals
+              in Strava and confirm the upload.
+            </li>
+          </ol>
         </section>
         <section class="agent-section" aria-labelledby="agent-api">
           <div>

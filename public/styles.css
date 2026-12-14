@@ -3401,6 +3401,19 @@ body:has(.photo-viewer[open]) {
   border-top: 1px solid #cad4c8;
   padding-top: 16px;
 }
+.agent-steps {
+  margin: 0;
+  padding-left: 22px;
+  color: #515d51;
+}
+.agent-steps li {
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.agent-steps li::marker {
+  color: var(--green);
+  font-weight: 600;
+}
 .file-result p {
   margin: 6px 0;
 }
