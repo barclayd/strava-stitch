@@ -1,8 +1,9 @@
+import { SampleRide } from './public/sample-ride.tsx'
 import type { Handle } from 'remix/ui'
 import { routes } from '../../routes.ts'
 import type { PageSeo } from '../../seo.ts'
 import { Shell } from '../../ui/shell.tsx'
-import { endpoint, prompts, service } from './guide.ts'
+import { endpoint, service } from './guide.ts'
 import { FileMerger } from './public/gpx-files.tsx'
 import { sampleLimit } from '../stitches/merge.ts'
 import { mcpPath } from '../../data/oauth.ts'
@@ -13,7 +14,7 @@ const accountEndpoint = publicOrigin + mcpPath
 type Props = { csrf: string; seo: PageSeo; firstname?: string }
 export function AgentsPage(handle: Handle<Props>) {
   return () => (
-    <Shell {...handle.props} analyticsPage="agents">
+    <Shell {...handle.props} analyticsPage="agents" clientFeatures="agents">
       <main id="main" class="guide-page agent-page">
         <nav class="breadcrumbs" aria-label="Breadcrumb">
           <a href="/">Stitch</a>
@@ -23,7 +24,7 @@ export function AgentsPage(handle: Handle<Props>) {
         <div class="agent-intro">
           <header>
             <h1>
-              One run.
+              One ride.
               <br />
               Two recordings?
             </h1>
@@ -47,32 +48,21 @@ export function AgentsPage(handle: Handle<Props>) {
               </a>
             </div>
           </header>
-          <aside class="agent-example" aria-label="Example conversation">
-            <div class="agent-caption">
-              <span class="agent-dot"></span>Example conversation
-            </div>
-            <p class="agent-query">{prompts[0]}</p>
-            <p>
-              Open Stitch, connect Strava and select both runs. Check the pause in the preview. Both
-              runs must have the same sport type and their times can’t overlap.
-            </p>
-            <p>
-              Save a backup before replacing the originals. You can also keep both and download a
-              merged file.
-            </p>
-            <a class="inline-link" data-rmx-document href={routes.runGuide.href()}>
-              See a worked example ↗
-            </a>
-          </aside>
+          <SampleRide />
         </div>
         <section class="agent-section" aria-labelledby="agent-setup">
           <div>
             <h2 id="agent-setup">Connect your assistant</h2>
             <p>
-              Use Stitch’s free, read-only MCP server for merge advice and sample rides. No API key
-              or Strava sign-in is needed here.
+              Use Stitch’s free, read-only MCP server to check compatibility, calculate a gap,
+              choose an export, troubleshoot an upload or try a sample ride. No API key or Strava
+              sign-in is needed here.
             </p>
             <code class="agent-endpoint">{endpoint}</code>
+            <p>
+              Once connected, try “Show me a sample ride split in two” or “Can I combine a Run and a
+              Trail Run?”
+            </p>
             <p>
               Keep files, GPS, activity links and passwords out of chat. These tools can’t access
               your account, delete originals or upload to Strava.
@@ -190,8 +180,9 @@ export function AgentsPage(handle: Handle<Props>) {
           <div>
             <h2 id="agent-api">Build with Stitch</h2>
             <p>
-              Use the public API for the same guidance without MCP. The tools accept a situation or
-              use sample data. Each returns links you can open on any device.
+              Use the public API for the same guidance without MCP. Use a category, a count or a
+              relative time. No tool needs a recording. Each returns links you can open on any
+              device.
             </p>
           </div>
           <div class="agent-resources">
@@ -200,6 +191,12 @@ export function AgentsPage(handle: Handle<Props>) {
             </a>
             <a href={service.sample.href()}>
               Preview two sample rides <span>JSON ↗</span>
+            </a>
+            <a href={service.requirements.href()}>
+              Sports and merge limits <span>JSON ↗</span>
+            </a>
+            <a href={routes.compareGuide.href()}>
+              Compare merge methods <span>Guide ↗</span>
             </a>
             <a href={service.openapi.href()}>
               API reference <span>OpenAPI 3.1 ↗</span>

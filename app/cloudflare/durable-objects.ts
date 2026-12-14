@@ -44,8 +44,8 @@ export class AthleteData extends DurableObject<Env> {
     if (response.status === 401) this.invalidateAccount(current.access_token)
     else if (!response.ok) throw new Error('Strava could not verify deauthorization.')
   }
-  async newJob(owner: number, merge: StoredMerge) {
-    const result = this.repository.newJob(owner, merge)
+  async newJob(owner: number, merge: StoredMerge, assistant?: boolean) {
+    const result = this.repository.newJob(owner, merge, assistant)
     if ((await this.ctx.storage.getAlarm()) === null)
       await this.ctx.storage.setAlarm(Date.now() + 3600000)
     return result

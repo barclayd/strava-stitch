@@ -1,0 +1,131 @@
+.ride-sample {
+  background: #f1f5ed;
+  color: #242923;
+  border: 1px solid #dae5d5;
+  border-radius: 24px;
+  padding: clamp(16px, 4%, 32px);
+  box-sizing: border-box;
+  line-height: 1.45;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  scroll-margin-top: 20px;
+}
+.ride-sample * {
+  box-sizing: border-box;
+}
+.ride-top,
+.ride-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.84rem;
+  color: #4d5c4c;
+}
+.ride-mark,
+.ride-label span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.ride-mark::before,
+.ride-label span::before {
+  content: '';
+  display: inline-block;
+  inline-size: 9px;
+  block-size: 9px;
+  background: #345e51;
+  border-radius: 50%;
+}
+.ride-mark::before,
+.ride-label span:last-child::before {
+  background: #cc501c;
+}
+.ride-sample h2 {
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  margin: 16px 0;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.ride-sample svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  margin-block: 6px 18px;
+}
+.ride-sample fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.ride-sample legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.ride-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ride-sample button,
+.ride-sample a {
+  min-block-size: 48px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.ride-options button {
+  flex: 1 0 auto;
+  background: white;
+  color: #345e51;
+  border: 1px solid #cad7c8;
+  padding: 6px 10px;
+  border-radius: 12px;
+}
+.ride-options button[aria-pressed='true'] {
+  background: #345e51;
+  color: #fff;
+  border-color: #345e51;
+  box-shadow:
+    inset 0 0 0 2px #345e51,
+    inset 0 0 0 3px #d0e9db;
+}
+.ride-sample :focus-visible {
+  outline: 3px solid #8a3003;
+  outline-offset: 2px;
+}
+.ride-feedback {
+  margin-top: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.ride-sample p {
+  font-size: 0.94rem;
+  margin: 4px 0 0;
+  color: #425242;
+  text-wrap: pretty;
+}
+.ride-sample .ride-link {
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: #285747;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  margin-top: 6px;
+}
+@media (forced-colors: active) {
+  .ride-options button[aria-pressed='true'] {
+    outline: 3px solid Highlight;
+    outline-offset: -5px;
+  }
+}

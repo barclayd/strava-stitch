@@ -120,7 +120,7 @@ export function Document(handle: Handle<DocumentProps>) {
               ></script>
             </>
           )}
-          {clientFeatures && clientFeatures !== 'files' && (
+          {clientFeatures && clientFeatures !== 'files' && clientFeatures !== 'agents' && (
             <link data-rmx-key="map-styles" rel="stylesheet" href="/maps/maplibre.css" />
           )}
           {/* Keep this keyed stylesheet last so frame reconciliation neither replaces nor moves it. */}

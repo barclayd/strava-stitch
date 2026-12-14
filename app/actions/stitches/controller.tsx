@@ -272,10 +272,10 @@ export default createController(routes.stitches, {
           },
           'submitting',
         )
-        if (saved) trackUploadOutcome(saved.state)
+        if (saved) trackUploadOutcome(saved.state, saved.assistant)
         return redirect(target, 303)
       }
-      track('upload_started', 'preview')
+      track('upload_started', 'preview', claimed.assistant ? 'assistant' : undefined)
       try {
         const result = await strava.upload(
           auth.id,
@@ -307,7 +307,7 @@ export default createController(routes.stitches, {
           },
           'submitting',
         )
-        if (saved) trackUploadOutcome(saved.state)
+        if (saved) trackUploadOutcome(saved.state, saved.assistant)
       }
       return redirect(target, 303)
     },

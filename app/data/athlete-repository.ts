@@ -58,10 +58,11 @@ export class AthleteRepository {
       this.db.query('DELETE FROM jobs WHERE created<?', Date.now() - ttl)
     })
   }
-  newJob(owner: number, merge: StoredMerge): JobMetadata {
+  newJob(owner: number, merge: StoredMerge, assistant?: boolean): JobMetadata {
     if (this.account()?.id !== owner) throw new Error('Connect Strava to continue.')
     this.expire()
     const j: JobMetadata = {
+      ...(assistant ? { assistant: true as const } : {}),
       id: randomUUID(),
       owner,
       created: Date.now(),

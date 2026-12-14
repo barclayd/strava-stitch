@@ -48,9 +48,14 @@ export function analyticsDeviceSummary(rows: AnalyticsRow[]) {
 }
 
 export function analyticsSummary(rows: AnalyticsRow[]) {
-  const count = (event: string, page?: string) =>
+  const count = (event: string, page?: string, placement?: string) =>
     rows
-      .filter((row) => row.event === event && (!page || row.page === page))
+      .filter(
+        (row) =>
+          row.event === event &&
+          (!page || row.page === page) &&
+          (!placement || row.placement === placement),
+      )
       .reduce((total, row) => total + Number(row.total), 0)
   return {
     outcomes: [
@@ -63,10 +68,17 @@ export function analyticsSummary(rows: AnalyticsRow[]) {
       { step: 'Assistant guide views', events: count('page_view', 'agents') },
       { step: 'Stitch clicks from assistant guide', events: count('stitch_click', 'agents') },
       { step: 'Local GPX page views', events: count('page_view', 'files') },
-      ...['mcp_plan', 'mcp_sample', 'api_plan', 'api_sample'].map((event) => ({
-        step: event,
-        events: count(event, 'agents'),
-      })),
+      ...['mcp_plan', 'mcp_sample', 'api_plan', 'api_sample', 'api_check', 'mcp_check'].map(
+        (event) => ({
+          step: event,
+          events: count(event, 'agents'),
+        }),
+      ),
+    ],
+    assisted: [
+      { step: 'Previews created', events: count('preview_created', 'workspace', 'assistant') },
+      { step: 'Uploads started', events: count('upload_started', 'preview', 'assistant') },
+      { step: 'Uploads completed', events: count('upload_completed', 'preview', 'assistant') },
     ],
     acquisition: [
       { step: 'Homepage views', events: count('page_view', 'home') },

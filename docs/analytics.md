@@ -268,3 +268,16 @@ ORDER BY day, event
 
 Check Cloudflare's current [Analytics Engine pricing](https://developers.cloudflare.com/analytics/analytics-engine/pricing/)
 as traffic grows. The application does not provision a paid plan.
+
+## Assistant usage
+
+The public API and MCP counters include automated requests. The weekly visibility
+check sets DNT and GPC to exclude itself. Sample views and tool calls never count
+as previews or completed uploads.
+
+The account connector sets a single flag on the encrypted preview for its existing
+24-hour lifetime. Upload events for that preview use the fixed placement
+`assistant`. The athlete still confirms every upload on the site. The weekly
+ratio divides completed uploads by created previews with this placement. Retries,
+opt-outs and reporting boundaries affect the result. It measures events across
+all clients and cannot attribute an upload to a particular assistant or prompt.

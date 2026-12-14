@@ -1,3 +1,4 @@
+import { checks } from './checks.ts'
 import { noIndex } from '../../seo.ts'
 import type { Analytics } from '../../data/analytics.ts'
 import { exampleMerge } from '../example.ts'
@@ -46,12 +47,17 @@ export function isService(path: string) {
     path === service.mcp.href() ||
     path === service.plan.href() ||
     path === service.sample.href() ||
+    checks.some((check) => check.path === path) ||
     resources.has(path)
   )
 }
 
 // Deliberately no session middleware, OAuth scopes, user files or Strava calls on this surface.
-export async function serveAgent(request: Request, analytics: Analytics) {
+export async function serveAgent(
+  request: Request,
+  analytics: Analytics,
+  loadCard?: () => Promise<string>,
+) {
   const url = new URL(request.url),
     path = url.pathname
   const headers = {
@@ -60,17 +66,48 @@ export async function serveAgent(request: Request, analytics: Analytics) {
     'Cache-Control': 'no-store',
     Link: links,
   }
-  const invalid = () =>
+  const invalid = (responseHeaders = headers) =>
     Response.json(
       { error: 'Use only the documented parameters. Never include private data.' },
-      { status: 400, headers },
+      { status: 400, headers: responseHeaders },
     )
   if (path === service.mcp.href()) {
     if (url.search) return invalid()
-    const result = await handleMcp(request, analytics)
+    const result = await handleMcp(request, analytics, loadCard)
     const response = new Response(result.body, result)
     for (const [key, value] of Object.entries(headers)) response.headers.set(key, value)
     return response
+  }
+  const check = checks.find((item) => item.path === path)
+  if (check) {
+    if (url.search) return invalid()
+    const readonly = path === service.requirements.href()
+    const allow = readonly ? ['GET', 'HEAD'] : ['POST']
+    const options = { ...headers, 'Access-Control-Allow-Origin': '*' }
+    if (request.method === 'OPTIONS')
+      return new Response(null, {
+        status: 204,
+        headers: {
+          ...options,
+          'Access-Control-Allow-Methods': allow.join(', '),
+          'Access-Control-Allow-Headers': 'Content-Type',
+        },
+      })
+    if (!allow.includes(request.method))
+      return new Response(null, { status: 405, headers: { ...options, Allow: allow.join(', ') } })
+    let input: unknown = {}
+    if (!readonly) {
+      if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json')
+        return new Response(null, { status: 415, headers: options })
+      // Checks receive only the Worker's bounded request body.
+      input = await request.json().catch(() => null)
+    }
+    const parsed = check.input.safeParse(input)
+    if (!parsed.success) return invalid(options)
+    if (request.method !== 'HEAD') analytics.track('api_check', 'agents')
+    return new Response(request.method === 'HEAD' ? null : JSON.stringify(check.run(parsed.data)), {
+      headers: { ...options, 'Content-Type': 'application/json' },
+    })
   }
   if (!['GET', 'HEAD'].includes(request.method))
     return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD' } })

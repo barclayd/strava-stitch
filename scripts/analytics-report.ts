@@ -61,6 +61,13 @@ FORMAT JSON`,
     console.table(summary.acquisition)
     console.log('Assistant guides and public tools (includes automated calls)')
     console.table(summary.agents)
+    console.log('Account connector previews and athlete-confirmed uploads')
+    console.table(summary.assisted)
+    const [created, , completed] = summary.assisted
+    console.log(
+      'Completions per preview',
+      created.events ? ((100 * completed.events) / created.events).toFixed(1) + '%' : 'n/a',
+    )
     console.log('Demo exploration (separate from real outcomes):')
     console.table(summary.demo)
     console.log('Device event counts (not_recorded = historical events without a device category):')

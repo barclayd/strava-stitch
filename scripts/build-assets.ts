@@ -20,6 +20,7 @@ cpSync('node_modules/maplibre-gl/dist/maplibre-gl.css', 'dist/assets/maps/maplib
 await build({
   entryPoints: {
     entry: 'app/actions/public/entry.ts',
+    'sample-ride': 'app/actions/agents/public/sample-ride.tsx',
     'gpx-files': 'app/actions/agents/public/gpx-files.tsx',
     analytics: 'app/actions/public/analytics.ts',
     'recent-stitch': 'app/ui/public/recent-stitch.tsx',
@@ -41,6 +42,28 @@ await build({
   define: { 'process.env.NODE_ENV': '"production"', 'import.meta.hot': 'undefined' },
   jsx: 'automatic',
   jsxImportSource: 'remix/ui',
+})
+// The MCP host loads one self-contained sandbox document, with no network dependencies.
+const cardStyles = readFileSync('app/actions/agents/public/ride.css', 'utf8')
+writeFileSync(
+  'dist/assets/styles.css',
+  readFileSync('public/styles.css', 'utf8') + '\n' + cardStyles,
+)
+await build({
+  entryPoints: ['app/actions/agents/public/ride-card.tsx'],
+  outfile: 'dist/assets/client/ride-card.js',
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: 'es2022',
+  minify: true,
+  jsx: 'automatic',
+  jsxImportSource: 'remix/ui',
+  define: {
+    'process.env.NODE_ENV': '"production"',
+    'import.meta.hot': 'undefined',
+    STITCH_CARD_CSS: JSON.stringify(cardStyles),
+  },
 })
 writeFileSync(
   'dist/assets/_headers',

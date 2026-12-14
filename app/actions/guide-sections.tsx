@@ -1,3 +1,4 @@
+import { recordingGuides } from './recording-guides.tsx'
 import type { RemixNode } from 'remix/ui'
 import type { GuideTopic } from '../guide-topics.ts'
 import { sampleLimit } from './stitches/merge.ts'
@@ -6,6 +7,7 @@ import { routes } from '../routes.ts'
 type Section = { id: string; title: string; body: RemixNode }
 
 export const guideSections: Record<GuideTopic, Section[]> = {
+  ...recordingGuides,
   garminGuide: [
     {
       id: 'separate-recordings',

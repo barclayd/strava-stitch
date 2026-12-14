@@ -65,7 +65,7 @@ export async function createPreview(
     stage = 'export_failed'
     checkExport(merged.records)
     stage = 'save_failed'
-    const saved = await newJob(owner, merged)
+    const saved = await newJob(owner, merged, source === 'assistant')
     track('preview_created', 'workspace', source)
     return { job: saved, merge: merged }
   } catch (error) {
@@ -107,7 +107,7 @@ export async function updateStatus(j: JobMetadata, result: strava.Upload) {
     previous,
   )
   if (saved && saved.state !== previous) {
-    trackUploadOutcome(saved.state)
+    trackUploadOutcome(saved.state, saved.assistant)
     if (saved.state === 'complete' && runtime().analytics.enabled) runtime().onUploadComplete?.()
   }
   if (!saved) {
@@ -122,7 +122,7 @@ export async function refreshUpload(j: JobMetadata) {
     await updateStatus(j, await strava.get<strava.Upload>(j.owner, `/uploads/${j.uploadId}`))
 }
 
-export function trackUploadOutcome(state: Job['state']) {
+export function trackUploadOutcome(state: Job['state'], assistant?: boolean) {
   const events: Partial<Record<Job['state'], ServerEvent>> = {
     processing: 'upload_accepted',
     complete: 'upload_completed',
@@ -131,5 +131,5 @@ export function trackUploadOutcome(state: Job['state']) {
     unknown: 'upload_unknown',
   }
   const event = events[state]
-  if (event) track(event, 'preview')
+  if (event) track(event, 'preview', assistant ? 'assistant' : undefined)
 }
