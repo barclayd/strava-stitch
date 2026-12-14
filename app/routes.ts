@@ -3,6 +3,7 @@ import { publicPages } from './seo.ts'
 
 export const routes = route({
   home: publicPages.home.path,
+  terms: get(publicPages.terms.path),
   privacy: get(publicPages.privacy.path),
   analyticsPreference: post('/privacy/analytics'),
   guide: get(publicPages.guide.path),

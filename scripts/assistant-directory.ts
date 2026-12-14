@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util'
 import assert from 'node:assert/strict'
 import { publicToolNames } from '../app/actions/agents/checks.ts'
 import { endpoint, version, docs, prompts } from '../app/actions/agents/guide.ts'
-import { publicOrigin } from '../app/seo.ts'
+import { publicOrigin, publicPages } from '../app/seo.ts'
 
 const { values } = parseArgs({ options: { terms: { type: 'string' }, video: { type: 'string' } } })
 function publicUrl(input: string) {
@@ -35,7 +35,7 @@ const listing = {
   websiteURL: docs,
   supportURL: publicOrigin + '/privacy#support',
   privacyPolicyURL: publicOrigin + '/privacy',
-  ...(values.terms ? { termsOfServiceURL: publicUrl(values.terms) } : {}),
+  termsOfServiceURL: values.terms ? publicUrl(values.terms) : publicOrigin + publicPages.terms.path,
   defaultPrompt: [prompts[0], prompts[1], prompts[3]],
   brandColor: '#345E51',
   composerIcon: './assets/icon.png',
@@ -123,7 +123,7 @@ const openai = compress({
 const kit = compress({
   'README.md': readFileSync('docs/assistant-directories.md'),
   'stitch-plugin.zip': portable,
-  'openai-draft.zip': openai,
+  [values.video ? 'openai-stitch.zip' : 'openai-draft.zip']: openai,
   'listing.json': json(listing),
   'review.json': json(review),
   'icon.png': icon,
@@ -134,7 +134,5 @@ mkdirSync('tmp', { recursive: true })
 const out = 'tmp/stitch-directory-kit-' + version + '.zip'
 writeFileSync(out, kit)
 console.log(out)
-if (!values.terms || !values.video)
-  console.log(
-    'Draft only. Supply the approved terms URL and public review video before submitting to OpenAI.',
-  )
+if (!values.video)
+  console.log('Draft only. Supply a public review video URL before submitting to OpenAI.')

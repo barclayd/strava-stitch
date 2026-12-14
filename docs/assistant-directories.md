@@ -1,7 +1,6 @@
 # Stitch directory submissions
 
-These materials cover the public, read-only Stitch service. No application has been
-submitted to a platform directory. The official MCP Registry is managed separately.
+These materials cover the public, read-only Stitch service. The official MCP Registry is managed separately from the three platform directories.
 
 ## Listing copy
 
@@ -18,6 +17,7 @@ guide cannot access accounts, retrieve files or change activities.
 | Publisher | Barksoft Ltd. |
 | Website | [Stitch for assistants](https://stravastitch.com/agents) |
 | Support | [Support and data requests](https://stravastitch.com/privacy#support) |
+| Terms | [Terms of service](https://stravastitch.com/terms) |
 | Privacy | [Privacy notice](https://stravastitch.com/privacy) |
 | Transport | Streamable HTTP, no authentication or scopes |
 | Server | `https://stravastitch.com/api/mcp` |
@@ -34,7 +34,7 @@ Do not include the separate account connector or give reviewers real activity da
 
 ## Platform handoff
 
-1. **ChatGPT and Codex** — Use the Codex-format `openai-draft.zip` in the [OpenAI dashboard](https://platform.openai.com/plugins). The package contains the public MCP configuration, skill, icon, listing and five positive and three negative review cases. Before upload, add a publisher-approved public terms URL and a reviewer-accessible demonstration URL as described below. Confirm the developer identity, category, domain challenge, scan results and review details in the [submission guide](https://developers.openai.com/plugins/deploy/submission). Keep publication manual.
+1. **ChatGPT and Codex** — Use the Codex-format `openai-stitch.zip` in the [OpenAI dashboard](https://platform.openai.com/plugins). The package contains the public MCP configuration, skill, icon, listing and five positive and three negative review cases. Check the terms and reviewer video links before upload. Confirm the developer identity, category, domain challenge, scan results and review details in the [submission guide](https://developers.openai.com/plugins/deploy/submission). Keep publication manual.
 2. **Claude** — Use the [remote MCP submission form](https://claude.ai/directory/manage/new/plugin) on an eligible paid plan. Provide the server address, listing, icon and privacy link. Use the public connection and check all seven tools. The [submission portal](https://claude.com/changelog/claude-directory-submission-portal) tracks validation and review. The included `claude.json` is an example client configuration.
 3. **Gemini** — [Request preview access](https://connected.google.com/console/help/?apply=) and confirm eligibility for a public, unauthenticated service in the [Connected Apps Platform](https://developers.google.com/connected-apps). Use the same listing and endpoint. Inspect tool discovery and run the cases in [Developer Mode](https://developers.google.com/connected-apps/mcp/dev-mode). If the programme requires account access, leave it pending. The included `gemini.json` is a Gemini CLI settings fragment.
 
@@ -61,10 +61,10 @@ also available [directly from Stitch](https://stravastitch.com/stitch-plugin.zip
 The OpenAI-specific archive is separate because its transport extensions are
 outside the portable schema.
 
-To include the two external review fields, rebuild with the approved public URLs.
+The default terms link is taken from Stitch’s public routes. Supply the public video URL to produce the OpenAI upload package. Without the video, the archive contains only an OpenAI draft.
 
 ```sh
-npm run directory -- --terms "$STITCH_TERMS_URL" --video "$STITCH_DEMO_URL"
+npm run directory -- --video "$STITCH_DEMO_URL"
 ```
 
 This command builds a local archive. It makes no submission, contractual

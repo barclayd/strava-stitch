@@ -1662,6 +1662,7 @@ svg {
   padding-top: 48px;
 }
 /* A permission decision should never sit under marketing. */
+.terms-page ~ .free-forever-ribbon,
 .consent-page ~ .free-forever-ribbon {
   display: none;
 }
@@ -3440,4 +3441,53 @@ body:has(.photo-viewer[open]) {
   .file-picker {
     border-radius: 16px;
   }
+}
+
+.terms-page {
+  overflow-wrap: anywhere;
+}
+.terms-page h1 {
+  text-wrap: balance;
+  margin-block-end: 0.75rem;
+}
+.terms-page .terms-date {
+  color: #53634d;
+  font-size: 0.875rem;
+}
+.terms-page p {
+  font-size: 1rem;
+  color: #414e40;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.terms-page .lead {
+  font-size: 1.17rem;
+  color: #2b4235;
+}
+.terms-page p + p {
+  margin-block-start: 1rem;
+}
+.terms-page h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  scroll-margin-block-start: 1.5rem;
+}
+.terms-page nav {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.5rem;
+  margin-block-start: 1.5rem;
+  padding-block: 0.3rem;
+  border-block: 1px solid var(--line);
+}
+.terms-page nav a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  font-size: 0.92rem;
+  font-weight: 550;
+  color: #345e51;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
 }

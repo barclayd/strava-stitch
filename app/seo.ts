@@ -46,6 +46,15 @@ export const publicPages = {
     image: '/images/merge-guide-social.png',
     imageAlt: 'Two track segments with a gap between them.',
   },
+  terms: {
+    path: '/terms',
+    title: 'Terms of Service | Stitch',
+    description:
+      'Read the terms for using Stitch, including how to review a merge, protect your originals, work with an assistant and contact Barksoft Ltd.',
+    image: '/images/stitch-social.png',
+    imageAlt: 'Stitch combines two activities with the pause preserved.',
+    updated: '2026-12-14',
+  },
   privacy: {
     path: '/privacy',
     title: 'Privacy, Your Data & Support | Stitch',

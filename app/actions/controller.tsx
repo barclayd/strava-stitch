@@ -14,6 +14,7 @@ import { unavailableReason } from '../data/sports.ts'
 import { decodePolyline, type ActivitySummary } from './public/format.ts'
 import { exampleRecords, exampleMerge, examplePreview } from './example.ts'
 import { ExamplePage } from './example-page.tsx'
+import { TermsPage } from './terms-page.tsx'
 import { PrivacyPage } from './privacy-page.tsx'
 import { AgentsPage, FilesPage } from './agents/pages.tsx'
 import { VideoPage } from './video-page.tsx'
@@ -88,6 +89,16 @@ export default createController(routes, {
               ? (await jobs(auth.id)).map((j) => ({ id: j.id, title: j.title, state: j.state }))
               : []
           }
+        />,
+      )
+    },
+    async terms(context) {
+      const session = context.get(Session)
+      return context.render(
+        <TermsPage
+          firstname={await guideFirstname(session)}
+          csrf={getCsrfToken(context)}
+          seo={pageSeo('terms', context.url, typeof session.get('athleteId') === 'number')}
         />,
       )
     },
