@@ -70,7 +70,20 @@ Strava's own MCP server is read-only and finds the activities. Connect both and 
 4. The assistant calls `stitch_status` until it is `complete`. It can then read
    the merged activity with the Strava MCP.
 
-E2E_RECORD
+### End-to-end check
+
+Run against production on 14 December 2026:
+
+- A test client registered itself, signed in with PKCE and checked the issuer
+  in the redirect (RFC 9207).
+- Two synthetic rides, split from the public sample GPX, were uploaded to a
+  real Strava account as Only You.
+- The Strava MCP found both rides. `preview_stitch` returned 26.51 km with one
+  join: 3 min 8 s and 123 m apart.
+- The athlete downloaded the backup, deleted the originals and confirmed. Then
+  `stitch_status` reported `complete` with the new activity ID.
+- The Strava MCP read back one 26.51 km Ride, still Only You. The test rides
+  were then deleted and the grant revoked.
 
 This connector is live use of Strava data with assistants. Confirm it with
 Strava under its [API Policy](https://www.strava.com/legal/api_policy) before
