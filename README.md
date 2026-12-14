@@ -6,6 +6,9 @@ A TypeScript / Remix 3 application for combining Strava activities into one
 activity of the same sport. Preview the recordings and gaps, download GPX or FIT and backups, then explicitly confirm
 an upload. Production: [stravastitch.com](https://stravastitch.com).
 
+Try the [local MCP demo](scripts/agent-demo/README.md) to merge two synthetic rides,
+review the join and simulate an upload without a Strava account.
+
 ## Development
 
 Use Node 24.3+ and run commands from the repository root:
