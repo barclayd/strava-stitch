@@ -2,7 +2,7 @@ import { mergeVideo } from './merge-video.ts'
 
 // Public search identity is fixed; never derive canonical URLs from request headers or activity data.
 export const publicOrigin = 'https://stravastitch.com'
-export const guideUpdated = '2026-12-13'
+export const guideUpdated = '2026-12-14'
 export const guideHeading = 'How to merge Strava activities on your phone or computer'
 export const publicPages = {
   home: {
@@ -29,6 +29,22 @@ export const publicPages = {
       'Watch two recordings become one 26.5 km ride on Strava. See how to preview the gap, back up the originals and upload the merged activity with Stitch.',
     image: '/images/merge-video.jpg',
     imageAlt: 'One ride, two saves? A phone shows two recordings of 13.53 km and 12.98 km.',
+  },
+  agents: {
+    path: '/agents',
+    title: 'Merge Strava Activities with an AI Assistant | Stitch MCP',
+    description:
+      'Ask Claude, Codex, ChatGPT or Gemini how to combine split runs and rides with Stitch. Check the merge rules, try a sample and finish privately on your phone.',
+    image: '/images/merge-guide-social.png',
+    imageAlt: 'Two separate activities become one, with the pause between them preserved.',
+  },
+  files: {
+    path: '/merge-gpx',
+    title: 'Merge GPX Files Privately on Your Phone or Computer | Stitch',
+    description:
+      'Combine two to eight consecutive GPX recordings into one file for free. Check the gaps and download the result. Your original files stay in this browser.',
+    image: '/images/merge-guide-social.png',
+    imageAlt: 'Two track segments with a gap between them.',
   },
   privacy: {
     path: '/privacy',
@@ -79,9 +95,11 @@ export function pageSeo(page: PublicPage, url: URL, personalized = false): PageS
         ? homeSchema()
         : page === 'video'
           ? videoSchema()
-          : article
-            ? guideSchema(page as 'guide' | GuideTopic)
-            : undefined,
+          : page === 'agents' || page === 'files'
+            ? toolSchema(page)
+            : article
+              ? guideSchema(page as 'guide' | GuideTopic)
+              : undefined,
   }
 }
 // JSON-LD is raw text inside a script element, so a literal closing tag must never be possible.
@@ -102,14 +120,72 @@ function homeSchema(): Record<string, unknown> {
     '@context': 'https://schema.org',
     '@graph': [
       publisher,
+      application(),
       {
         '@type': 'WebSite',
         '@id': publicOrigin + '/#website',
+        mainEntity: { '@id': publicOrigin + '/#app' },
         name: 'Stitch',
         url: publicOrigin + '/',
         description: publicPages.home.description,
         publisher: { '@id': publisher['@id'] },
         inLanguage: 'en-GB',
+      },
+    ],
+  }
+}
+function application() {
+  return {
+    '@type': 'WebApplication',
+    '@id': publicOrigin + '/#app',
+    name: 'Stitch',
+    url: publicOrigin + '/',
+    description: publicPages.home.description,
+    applicationCategory: 'SportsApplication',
+    operatingSystem: 'Web browser',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' },
+    publisher: { '@id': publisher['@id'] },
+    featureList: [
+      'Merge two to eight activities of the same sport',
+      'Preview time gaps',
+      'GPX and FIT export',
+      'Merge local GPX files',
+    ],
+    subjectOf: [publicPages.guide, publicPages.agents, publicPages.video].map((page) => ({
+      '@id': publicOrigin + page.path,
+    })),
+  }
+}
+function toolSchema(key: 'agents' | 'files') {
+  const page = publicPages[key],
+    url = publicOrigin + page.path
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      publisher,
+      application(),
+      {
+        '@type': 'WebPage',
+        '@id': url,
+        url,
+        name: page.title,
+        description: page.description,
+        inLanguage: 'en-GB',
+        about: { '@id': publicOrigin + '/#app' },
+        isPartOf: { '@id': publicOrigin + '/#website' },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Stitch', item: publicOrigin + '/' },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: key === 'agents' ? 'AI assistants' : 'Merge GPX files',
+            item: url,
+          },
+        ],
       },
     ],
   }

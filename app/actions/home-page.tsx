@@ -265,6 +265,20 @@ export function HomePage(
                 </p>
               </details>
               <details>
+                <summary>Can an AI assistant help merge my Strava activities?</summary>
+                <p>
+                  Yes.{' '}
+                  <a data-rmx-document href={routes.agents.href()}>
+                    Ask an assistant to plan the merge
+                  </a>
+                  , then select and review the recordings yourself in Stitch. You can also{' '}
+                  <a data-rmx-document href={routes.files.href()}>
+                    merge GPX files on your device
+                  </a>{' '}
+                  without sending them to a chat.
+                </p>
+              </details>
+              <details>
                 <summary>Is it free?</summary>
                 <p>
                   Yes. Previewing, downloading, and uploading through Stitch are all free to use,

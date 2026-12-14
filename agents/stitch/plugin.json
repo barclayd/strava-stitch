@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "stitch",
+  "version": "1.0.0",
+  "description": "Find the right way to merge a split run or ride on Strava. Check gaps with sample data and combine original GPX tracks privately in your browser.",
+  "author": {
+    "name": "Barksoft Ltd.",
+    "url": "https://stravastitch.com/privacy#support"
+  },
+  "homepage": "https://stravastitch.com/agents",
+  "repository": "https://github.com/barclayd/strava-stitch",
+  "keywords": [
+    "strava",
+    "merge",
+    "gpx",
+    "running",
+    "cycling"
+  ]
+}

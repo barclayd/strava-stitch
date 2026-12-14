@@ -59,6 +59,8 @@ FORMAT JSON`,
     console.table(summary.outcomes)
     console.log('Acquisition and upload attempts:')
     console.table(summary.acquisition)
+    console.log('Assistant guides and public tools (includes automated calls)')
+    console.table(summary.agents)
     console.log('Demo exploration (separate from real outcomes):')
     console.table(summary.demo)
     console.log('Device event counts (not_recorded = historical events without a device category):')

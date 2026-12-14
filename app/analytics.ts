@@ -71,6 +71,8 @@ export const analyticsPages = [
   'preview',
   'guide',
   'video',
+  'agents',
+  'files',
   'duplicateGuide',
   'indoorGuide',
   'runGuide',
@@ -87,6 +89,7 @@ export const analyticsPlacements = [
   'guide',
   'guide_intro',
   'video',
+  'agents',
   'footer',
   'unknown',
 ] as const
@@ -107,6 +110,10 @@ export const clientEvents = [
 ] as const
 export type ClientEvent = (typeof clientEvents)[number]
 export type ServerEvent =
+  | 'mcp_plan'
+  | 'mcp_sample'
+  | 'api_plan'
+  | 'api_sample'
   | 'strava_connect_started'
   | 'strava_connected'
   | 'strava_connect_cancelled'

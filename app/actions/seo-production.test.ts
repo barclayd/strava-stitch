@@ -1,3 +1,5 @@
+import { unzipSync } from 'fflate'
+import { readFileSync } from 'node:fs'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
@@ -148,7 +150,14 @@ test('public production pages send complete, consistent SEO in the initial HTML'
     if (key !== 'privacy') {
       const raw = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]
       const graph = JSON.parse(raw)['@graph']
-      const type = key === 'home' ? 'WebSite' : key === 'video' ? 'VideoObject' : 'Article'
+      const type =
+        key === 'home'
+          ? 'WebSite'
+          : key === 'video'
+            ? 'VideoObject'
+            : ['files', 'agents'].includes(key)
+              ? 'WebPage'
+              : 'Article'
       assert.ok(graph.some((item: { '@type': string }) => item['@type'] === type))
       assert.doesNotMatch(raw, /aggregateRating|FAQPage|private-id|secret-access/)
       const article = graph.find((item: { '@type': string }) => item['@type'] === 'Article')
@@ -159,7 +168,7 @@ test('public production pages send complete, consistent SEO in the initial HTML'
         assert.equal(visibleDate, modified.slice(0, 10), `${page.path}: visible date agrees`)
       }
     }
-    if (key === 'home') assert.match(html, /modulepreload/)
+    if (key === 'home' || key === 'files') assert.match(html, /modulepreload/)
     else {
       assert.doesNotMatch(html, /modulepreload|src="\/client\/entry.js"/)
       assert.match(html, /src="\/client\/analytics.js"/)
@@ -207,6 +216,8 @@ test('analytics supports every page without exposing paths, and respects browser
     ['/example', 'example'],
     ['/guides/merge-strava-activities', 'guide'],
     [publicPages.video.path, 'video'],
+    [publicPages.agents.path, 'agents'],
+    [publicPages.files.path, 'files'],
     ['/privacy', 'privacy'],
     ...guideTopicKeys.map((key) => [guideTopics[key].path, key]),
   ]) {
@@ -512,4 +523,118 @@ test('the public notice reports only the newest completion minute and expires af
   const result = (await read()) as { minutesAgo: number }
   assert.deepEqual(Object.keys(result), ['minutesAgo'])
   assert.ok(result.minutesAgo === 12 || result.minutesAgo === 13)
+})
+
+test('the plugin download contains only the public manifests and matching skill', async () => {
+  const response = await get('/stitch-plugin.zip')
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('set-cookie'), null)
+  const files = unzipSync(new Uint8Array(await response.arrayBuffer()))
+  assert.deepEqual(Object.keys(files).sort(), [
+    'mcp.json',
+    'plugin.json',
+    'skills/merge-activities/SKILL.md',
+  ])
+  for (const [name, bytes] of Object.entries(files))
+    assert.equal(new TextDecoder().decode(bytes), readFileSync('agents/stitch/' + name, 'utf8'))
+})
+test('assistant links and schema are visible to web search and contain no private context', async () => {
+  for (const bot of [
+    'OAI-SearchBot',
+    'Claude-SearchBot',
+    'Googlebot',
+    'ChatGPT-User',
+    'Claude-User',
+  ]) {
+    const response = await worker.fetch(publicOrigin + '/', { headers: { 'User-Agent': bot } })
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('link')!, /api-catalog/)
+    const html = await response.text()
+    assert.match(html, /"@type":"WebApplication"/)
+    assert.match(html, /href="\/agents"/)
+    assert.match(html, /href="\/merge-gpx"/)
+  }
+  const page = await (await get('/agents')).text()
+  for (const name of ['Claude', 'Codex', 'ChatGPT', 'Gemini'])
+    assert.ok(page.includes('<summary>' + name + '</summary>'))
+  assert.match(page, /https:\/\/stravastitch.com\/api\/mcp/)
+  assert.doesNotMatch(page, /\/client\/entry\.js/)
+})
+test('public services have no session, no user context and reject private or duplicate parameters', async () => {
+  const headers = {
+    Cookie: 'stitch_session=private-marker',
+    Authorization: 'Bearer private-marker',
+  }
+  for (const path of [
+    '/llms.txt',
+    '/openapi.json',
+    '/server.json',
+    '/.well-known/ard.json',
+    '/.well-known/api-catalog',
+    '/.well-known/agent-skills/index.json',
+    '/.well-known/agent-skills/merge-activities/SKILL.md',
+    '/api/v1/capabilities',
+    '/api/v1/merge-plan?scenario=local_gpx',
+    '/api/v1/sample-merge',
+    '/api/v1/sample.gpx',
+  ]) {
+    const response = await worker.fetch(publicOrigin + path, { headers })
+    assert.equal(response.status, 200, path)
+    assert.equal(response.headers.get('set-cookie'), null)
+    assert.equal(response.headers.get('access-control-allow-origin'), '*')
+    assert.equal(response.headers.get('access-control-allow-credentials'), null)
+    assert.match(response.headers.get('x-robots-tag')!, /noindex/)
+    const body = await response.text()
+    assert.doesNotMatch(body, /private-marker|client_secret|stitch_session|localhost|staging\./)
+    if (path.endsWith('.gpx')) assert.equal(body.match(/<trkseg>/g)?.length, 2)
+    if (path.includes('merge-plan'))
+      assert.equal(JSON.parse(body).nextUrl, publicOrigin + '/merge-gpx')
+    if (path.includes('sample-merge')) assert.equal(JSON.parse(body).gapSeconds, 188)
+    const head = await get(path, 'HEAD')
+    assert.equal(head.status, 200)
+    assert.equal(await head.text(), '')
+    assert.equal((await get(path, 'POST')).status, 405)
+  }
+  for (const path of [
+    '/api/v1/merge-plan',
+    '/api/v1/merge-plan?scenario=running&scenario=indoor',
+    '/api/v1/merge-plan?scenario=private-marker',
+    '/api/v1/merge-plan?scenario=general&id=private-marker',
+    '/api/v1/sample-merge?token=private-marker',
+    '/api/mcp?id=private-marker',
+  ]) {
+    const response = await get(path)
+    assert.equal(response.status, 400)
+    assert.doesNotMatch(await response.text(), /private-marker/)
+  }
+})
+test('Worker serves real MCP without account credentials and enforces method, origin and size limits', async () => {
+  const send = (body: string, origin = publicOrigin, mime = 'application/json') =>
+    worker.fetch(publicOrigin + '/api/mcp', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'Content-Type': mime,
+        Accept: 'application/json, text/event-stream',
+      },
+      body,
+    })
+  assert.equal((await get('/api/mcp')).status, 405)
+  assert.equal((await send('{}', 'https://untrusted.example')).status, 403)
+  assert.equal((await send('{}', publicOrigin, 'text/plain')).status, 415)
+  assert.equal((await send('1'.repeat(16385))).status, 413)
+  const response = await send(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'preview_sample_merge', arguments: {} },
+    }),
+  )
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('set-cookie'), null)
+  const result = await response.text()
+  assert.match(result, /"synthetic":true/)
+  assert.match(result, /"gapSeconds":188/)
+  assert.doesNotMatch(result, /coordinates|latlng|stitch_session|access_token/)
 })

@@ -13,6 +13,7 @@ import { decodePolyline, type ActivitySummary } from './public/format.ts'
 import { exampleRecords, exampleMerge, examplePreview } from './example.ts'
 import { ExamplePage } from './example-page.tsx'
 import { PrivacyPage } from './privacy-page.tsx'
+import { AgentsPage, FilesPage } from './agents/pages.tsx'
 import { VideoPage } from './video-page.tsx'
 import { GuidePage } from './guide-page.tsx'
 import { TopicGuidePage } from './topic-guide-page.tsx'
@@ -103,6 +104,26 @@ export default createController(routes, {
         },
       })
       return new Response(null, { status: 303, headers })
+    },
+    async agents(context) {
+      const session = context.get(Session)
+      return context.render(
+        <AgentsPage
+          firstname={await guideFirstname(session)}
+          csrf={getCsrfToken(context)}
+          seo={pageSeo('agents', context.url, typeof session.get('athleteId') === 'number')}
+        />,
+      )
+    },
+    async files(context) {
+      const session = context.get(Session)
+      return context.render(
+        <FilesPage
+          firstname={await guideFirstname(session)}
+          csrf={getCsrfToken(context)}
+          seo={pageSeo('files', context.url, typeof session.get('athleteId') === 'number')}
+        />,
+      )
     },
     async video(context) {
       const session = context.get(Session)

@@ -59,6 +59,15 @@ export function analyticsSummary(rows: AnalyticsRow[]) {
       { step: 'Real backup bundles served', events: count('backup_downloaded') },
       { step: 'Uploads completed', events: count('upload_completed') },
     ],
+    agents: [
+      { step: 'Assistant guide views', events: count('page_view', 'agents') },
+      { step: 'Stitch clicks from assistant guide', events: count('stitch_click', 'agents') },
+      { step: 'Local GPX page views', events: count('page_view', 'files') },
+      ...['mcp_plan', 'mcp_sample', 'api_plan', 'api_sample'].map((event) => ({
+        step: event,
+        events: count(event, 'agents'),
+      })),
+    ],
     acquisition: [
       { step: 'Homepage views', events: count('page_view', 'home') },
       { step: 'Connect CTA clicks', events: count('connect_click') },
