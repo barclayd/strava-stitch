@@ -21,6 +21,10 @@ const resources = new Map<string, () => unknown>([
   [service.catalog.href(), () => catalog],
   [service.manifest.href(), () => manifest],
   [service.registry.href(), () => registry],
+  [
+    service.registryAuth.href(),
+    () => 'v=MCPv1; k=ed25519; p=qSm+m4XeFgnO1xalH3IrY7DEj31jXlVEd57jILFr0FE=',
+  ],
   [service.capabilities.href(), () => capabilities],
   [service.skill.href(), skill],
   [service.llms.href(), readingList],
@@ -35,6 +39,7 @@ const types = new Map([
   [service.gpx.href(), 'application/gpx+xml'],
   [service.skill.href(), 'text/markdown; charset=utf-8'],
   [service.llms.href(), 'text/plain; charset=utf-8'],
+  [service.registryAuth.href(), 'text/plain; charset=utf-8'],
 ])
 export function isService(path: string) {
   return (

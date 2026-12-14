@@ -85,7 +85,8 @@ Reviewed 14 December 2026. Use the following public resources to check each rout
 - The [server manifest](https://stravastitch.com/server.json) follows the
   [MCP Registry remote server schema](https://modelcontextprotocol.io/registry/remote-servers).
   The plugin uses [portable plugin manifests](https://developers.openai.com/plugins/build/plugins).
-  Publishing on the site is distinct from [registry publication](https://modelcontextprotocol.io/registry/faq) and individual vendor reviews.
+  Look up [`com.stravastitch/stitch`](https://registry.modelcontextprotocol.io/v0.1/servers/com.stravastitch%2Fstitch/versions/latest)
+  in the official registry. Platform directory reviews are separate.
 - Validate the setup on [Claude](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp),
   [Codex](https://developers.openai.com/codex/mcp/),
   [ChatGPT](https://developers.openai.com/plugins/deploy/connect-chatgpt) and
@@ -112,3 +113,22 @@ Count a wrong recommendation on a negative example as a failure.
 Use `npm run analytics -- 7` to review the separate assistant counters.
 These counters measure tool calls and guide use. They cannot establish
 organic ranking or attribution. See [analytics](analytics.md).
+
+## Publishing a registry update
+
+The public listing targets only `/api/mcp`. Bump the version in the guide and plugin
+before a new release. [Published versions are immutable](https://modelcontextprotocol.io/registry/faq).
+After deployment, check the live manifest and endpoint. Use the official
+[`mcp-publisher` CLI](https://modelcontextprotocol.io/registry/quickstart) and
+[HTTP domain verification](https://modelcontextprotocol.io/registry/authentication).
+Only the public Ed25519 key belongs at `/.well-known/mcp-registry-auth`.
+Keep the signing key outside the checkout and pass its file path via `MCP_KEY_FILE`.
+
+```sh
+mkdir -p tmp
+curl -fsS https://stravastitch.com/server.json -o tmp/server.json
+mcp-publisher validate tmp/server.json
+mcp-publisher login http --domain stravastitch.com --private-key-file "$MCP_KEY_FILE"
+mcp-publisher publish tmp/server.json
+mcp-publisher logout
+```

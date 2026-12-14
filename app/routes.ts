@@ -14,6 +14,7 @@ export const routes = route({
     catalog: get('/.well-known/api-catalog'),
     manifest: get('/.well-known/ard.json'),
     registry: get('/server.json'),
+    registryAuth: get('/.well-known/mcp-registry-auth'),
     plugin: get('/stitch-plugin.zip'),
     llms: get('/llms.txt'),
     index: get('/.well-known/agent-skills/index.json'),
