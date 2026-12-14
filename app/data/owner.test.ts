@@ -4,7 +4,7 @@ import { ownerActivities, ownerActivity } from './owner.ts'
 import { withRuntime, type Runtime } from './runtime.ts'
 import type { Account } from './store.ts'
 
-test('private owner bridge reads only the configured athlete and exposes no credentials or GPS', async () => {
+test('private owner bridge reads only the configured athlete and exposes no credentials, GPS or streams', async () => {
   let account: Account | undefined = {
     id: 123,
     firstname: 'Test',
@@ -64,7 +64,12 @@ test('private owner bridge reads only the configured athlete and exposes no cred
     commute: true,
     location_city: null,
     map: { summary_polyline: 'private-gps' },
-    heartrate: 150,
+    heartrate: [150, 151],
+    average_heartrate: 141.5,
+    max_heartrate: 170,
+    average_watts: 180.4,
+    device_watts: true,
+    average_cadence: 'not a number',
     ...extra,
   })
   const original = globalThis.fetch
@@ -99,7 +104,7 @@ test('private owner bridge reads only the configured athlete and exposes no cred
 
     const listed = await run(() => ownerActivities('123', 1700000000, 2))
     const text = JSON.stringify(listed)
-    assert.doesNotMatch(text, /private-|token|heartrate|polyline|description/)
+    assert.doesNotMatch(text, /private-|token|"heartrate"|polyline|description/)
     assert.ok(listed.ok)
     assert.deepEqual(
       listed.value.map((a) => [a.id, a.sport_type, a.gear_id, a.commute, a.trainer]),
@@ -109,12 +114,25 @@ test('private owner bridge reads only the configured athlete and exposes no cred
       ],
     )
     assert.equal(listed.value[0].start_date_local, '2026-10-17T10:00:00Z')
+    // The summary's heart rate and power, with null for what's missing or not a number.
+    assert.deepEqual(
+      [
+        listed.value[0].average_heartrate,
+        listed.value[0].max_heartrate,
+        listed.value[0].average_watts,
+      ],
+      [141.5, 170, 180.4],
+    )
+    assert.equal(listed.value[0].device_watts, true)
+    assert.equal(listed.value[0].weighted_average_watts, null)
+    assert.equal(listed.value[0].kilojoules, null)
+    assert.equal(listed.value[0].average_cadence, null)
 
     body = synthetic(1)
     const one = await run(() => ownerActivity('123', 1))
     assert.ok(one.ok)
     assert.equal(one.value.description, 'Synthetic description')
-    assert.doesNotMatch(JSON.stringify(one), /private-|polyline|heartrate/)
+    assert.doesNotMatch(JSON.stringify(one), /private-|polyline|"heartrate"/)
 
     body = [synthetic(3, { athlete: { id: 999 } })]
     assert.deepEqual(await run(() => ownerActivities('123', 0, 1)), {
