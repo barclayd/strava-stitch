@@ -569,6 +569,7 @@ test('public services have no session, no user context and reject private or dup
     '/llms.txt',
     '/openapi.json',
     '/server.json',
+    '/.well-known/mcp-registry-auth',
     '/.well-known/ard.json',
     '/.well-known/api-catalog',
     '/.well-known/agent-skills/index.json',
@@ -586,6 +587,10 @@ test('public services have no session, no user context and reject private or dup
     assert.match(response.headers.get('x-robots-tag')!, /noindex/)
     const body = await response.text()
     assert.doesNotMatch(body, /private-marker|client_secret|stitch_session|localhost|staging\./)
+    if (path.endsWith('/mcp-registry-auth')) {
+      assert.match(response.headers.get('content-type')!, /^text\/plain/)
+      assert.match(body, /^v=MCPv1; k=ed25519; p=[A-Za-z0-9+/]{43}=$/)
+    }
     if (path.endsWith('.gpx')) assert.equal(body.match(/<trkseg>/g)?.length, 2)
     if (path.includes('merge-plan'))
       assert.equal(JSON.parse(body).nextUrl, publicOrigin + '/merge-gpx')
