@@ -53,4 +53,5 @@ export const routes = route({
     status: get('/stitches/:id/status'),
   },
   webhooks: { verify: get('/webhooks/strava'), receive: post('/webhooks/strava') },
+  oauth: { authorize: get('/oauth/authorize'), decide: post('/oauth/authorize') },
 })

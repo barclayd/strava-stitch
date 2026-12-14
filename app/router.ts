@@ -13,6 +13,8 @@ import { videoHost } from './merge-video.ts'
 import { routes } from './routes.ts'
 import { Session } from 'remix/session'
 import { canIndex, indexRobots, noIndex } from './seo.ts'
+import { contentSecurityPolicy } from './csp.ts'
+import oauthController from './actions/oauth/controller.tsx'
 
 const renderMiddleware = render()
 const formMiddleware = formData({ maxFiles: 0, maxParts: 32, maxTotalSize: 65536 })
@@ -38,11 +40,14 @@ export const router = createRouter<AppContext>({
       response.headers.set('Cache-Control', 'private, no-store')
       response.headers.set('Referrer-Policy', 'same-origin')
       response.headers.set('X-Content-Type-Options', 'nosniff')
-      response.headers.set(
-        'Content-Security-Policy',
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors https://danbarclay.dev; base-uri 'none'; form-action 'self' https://www.strava.com" +
-          (context.url.pathname === routes.video.href() ? `; frame-src ${videoHost}` : ''),
-      )
+      // A page that sets its own policy, such as assistant consent, keeps it.
+      if (!response.headers.has('Content-Security-Policy'))
+        response.headers.set(
+          'Content-Security-Policy',
+          contentSecurityPolicy({
+            frameSrc: context.url.pathname === routes.video.href() ? videoHost : undefined,
+          }),
+        )
       return response
     },
     sessionMiddleware,
@@ -75,3 +80,4 @@ router.map(routes, controller)
 router.map(routes.auth, authController)
 router.map(routes.stitches, stitchesController)
 router.map(routes.webhooks, webhookController)
+router.map(routes.oauth, oauthController)

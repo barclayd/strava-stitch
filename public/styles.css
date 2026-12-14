@@ -1658,6 +1658,57 @@ svg {
 .prose-page form {
   margin-top: 25px;
 }
+.prose-page.consent-page {
+  padding-top: 48px;
+}
+/* A permission decision should never sit under marketing. */
+.consent-page ~ .free-forever-ribbon {
+  display: none;
+}
+.consent-client {
+  display: grid;
+  gap: 10px;
+  margin: 28px 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 14px;
+}
+.consent-client div {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 12px;
+}
+.consent-client dt {
+  color: var(--muted);
+}
+.consent-client dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.consent-client span {
+  color: var(--muted);
+}
+.consent-scope {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.consent-scope h2 {
+  margin-top: 10px;
+}
+.consent-scope ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.9;
+  color: #637356;
+}
+.prose-page .consent-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 35px;
+}
 @media (hover: hover) and (pointer: fine) {
   .button-dark:hover {
     background: #46543e;
@@ -2021,6 +2072,16 @@ svg {
   .prose-page {
     padding-left: 22px;
     padding-right: 22px;
+  }
+  .prose-page.consent-page {
+    padding-top: 28px;
+  }
+  .consent-scope,
+  .consent-client div {
+    grid-template-columns: 1fr;
+  }
+  .consent-client div {
+    gap: 2px;
   }
   .review-visual .route-map {
     height: 310px;

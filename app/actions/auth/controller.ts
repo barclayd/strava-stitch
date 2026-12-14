@@ -9,6 +9,8 @@ import { saveAccount, forgetAccount } from '../../data/store.ts'
 import { placement, type AnalyticsPlacement } from '../../analytics.ts'
 import { track } from '../../data/analytics.ts'
 import { connectionFailureReason, type ConnectionStage } from './connection-failure.ts'
+import { revokeAssistantGrants } from '../../data/oauth.ts'
+import { safeReturn, takeReturn } from './return-to.ts'
 
 export default createController(routes.auth, {
   actions: {
@@ -16,7 +18,12 @@ export default createController(routes.auth, {
       const session = get(Session),
         state = Buffer.from(randomBytes(32)).toString('hex'),
         source = placement(get(FormData).get('source'))
-      session.set('oauth', { state, expires: Date.now() + 600000, source })
+      session.set('oauth', {
+        state,
+        expires: Date.now() + 600000,
+        source,
+        returnTo: takeReturn(session),
+      })
       track('strava_connect_started', 'home', source)
       const params = new URLSearchParams({
         client_id: getConfig().clientId,
@@ -31,7 +38,8 @@ export default createController(routes.auth, {
     async callback({ get, url }) {
       const session = get(Session)
       const pending = session.get('oauth') as
-        { state: string; expires: number; source?: AnalyticsPlacement } | undefined
+        | { state: string; expires: number; source?: AnalyticsPlacement; returnTo?: string }
+        | undefined
       session.unset('oauth')
       const state = url.searchParams.get('state') ?? ''
       if (
@@ -81,7 +89,7 @@ export default createController(routes.auth, {
         session.regenerateId(true)
         session.set('athleteId', data.athlete.id)
         track('strava_connected', 'workspace', pending.source)
-        return redirect(routes.home.href(), 303)
+        return redirect(safeReturn(pending.returnTo) ?? routes.home.href(), 303)
       } catch (error) {
         track(
           'strava_connect_failed',
@@ -103,7 +111,10 @@ export default createController(routes.auth, {
     async disconnect({ get }) {
       const session = get(Session),
         id = session.get('athleteId')
-      if (typeof id === 'number') await forgetAccount(id)
+      if (typeof id === 'number') {
+        await forgetAccount(id)
+        await revokeAssistantGrants(id)
+      }
       session.unset('athleteId')
       session.unset('oauth')
       session.regenerateId(true)
