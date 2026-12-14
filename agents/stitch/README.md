@@ -1,6 +1,6 @@
 # Stitch for assistants
 
-Use [Stitch](https://stravastitch.com/agents) to plan an activity merge, see a synthetic example or help an athlete combine GPX tracks on their own device. No login is needed for the public MCP server.
+Use [Stitch](https://stravastitch.com/agents) to plan a merge, check compatibility, calculate a gap, choose a format, troubleshoot an issue or look up limits. The seventh tool shows a synthetic ride with an interactive gap selector in compatible hosts. No login is needed for the public MCP server.
 
 For a host that accepts [portable plugins](https://developers.openai.com/plugins/build/plugins), use this folder as the plugin root. The included skill also works independently. Review the skill text and the server address before enabling it. No code or credentials need to be installed with this package.
 

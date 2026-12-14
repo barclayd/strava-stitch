@@ -6,12 +6,26 @@
 
 Use Streamable HTTP at `https://stravastitch.com/api/mcp` without authentication.
 The MCP SDK accepts the July 2026 protocol and older handshake clients. The
-server is stateless. The two public tools have strict inputs and structured outputs.
+server is stateless. The seven public tools have strict inputs and structured outputs.
 
 | Tool | Input | HTTP equivalent |
 | --- | --- | --- |
 | `plan_activity_merge` | One `scenario` label | [Example for a run](https://stravastitch.com/api/v1/merge-plan?scenario=running) |
 | `preview_sample_merge` | Empty object | [Two synthetic rides](https://stravastitch.com/api/v1/sample-merge) |
+| `check_merge_compatibility` | Recording count, same sport, timed samples, consecutive times and optional sample count | POST `/api/v1/compatibility` |
+| `calculate_merge_gap` | Whole seconds from a common start, up to 31 days | POST `/api/v1/gap` |
+| `explain_merge_issue` | One issue category such as `pending` | POST `/api/v1/issue` |
+| `recommend_export_format` | Recording source and GPS coverage | POST `/api/v1/export-format` |
+| `get_merge_requirements` | Empty object | GET `/api/v1/requirements` |
+
+Send POST inputs as JSON. Unexpected fields are rejected. The sample tool
+offers an optional [MCP App](https://modelcontextprotocol.io/docs/extensions/apps)
+for compatible hosts. Its self-contained view uses generated data and compares
+different breaks between the same two recordings. Text and structured output
+are available in every client. Try the [browser version](https://stravastitch.com/agents#sample-ride).
+
+See the [platform submission kit](assistant-directories.md) and
+[weekly visibility benchmark](assistant-visibility.md).
 
 Read the [capabilities](https://stravastitch.com/api/v1/capabilities) for the
 supported labels and the [OpenAPI description](https://stravastitch.com/openapi.json)
