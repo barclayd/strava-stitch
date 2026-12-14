@@ -27,7 +27,7 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
             <p class="article-byline">
               By <a href={routes.privacy.href() + '#support'}>Barksoft Ltd.</a>
               <span aria-hidden="true">·</span>Updated{' '}
-              <time dateTime={guideUpdated}>13 December 2026</time>
+              <time dateTime={guideUpdated}>14 December 2026</time>
             </p>
           </header>
           <section class="merge-walkthrough" id="phone" aria-labelledby="quick-start-heading">
@@ -213,8 +213,11 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
                       <tr>
                         <th scope="row">GPX, FIT, or TCX files on your device</th>
                         <td>
-                          Use a file merging tool such as GOTOES, or sync the separate recordings to
-                          Strava first and then use Stitch. Stitch does not import local files.
+                          <a data-rmx-document href={routes.files.href()}>
+                            Merge original GPX files in your browser
+                          </a>
+                          . For FIT or TCX, sync the individual recordings to Strava first or use a
+                          file merging tool such as GOTOES.
                         </td>
                       </tr>
                       <tr>
@@ -536,9 +539,16 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
                 </p>
                 <h3>Can I merge GPX, FIT, or TCX files directly?</h3>
                 <p>
-                  Stitch currently reads activities from your connected Strava account and exports
-                  GPX or FIT. It does not offer local file import. If your activity is still on your
-                  device, first sync the individual activities to Strava.
+                  You can{' '}
+                  <a data-rmx-document href={routes.files.href()}>
+                    merge original GPX tracks locally
+                  </a>{' '}
+                  with timestamps and coordinates. For FIT or TCX, sync each recording to Strava
+                  first. If you are using an{' '}
+                  <a data-rmx-document href={routes.agents.href()}>
+                    AI assistant
+                  </a>
+                  , keep files and activity links out of the conversation.
                 </p>
                 <h3>Can I combine a ride and a run?</h3>
                 <p>

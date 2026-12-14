@@ -1,16 +1,26 @@
 import { build } from 'esbuild'
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { zipSync } from 'fflate'
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { buildImages } from './build-images.ts'
 
 rmSync('dist/assets', { recursive: true, force: true })
 mkdirSync('dist/assets', { recursive: true })
 cpSync('public', 'dist/assets', { recursive: true })
 await buildImages('dist/assets')
+// Only these reviewed text files belong in the portable plugin.
+const plugin = ['plugin.json', 'mcp.json', 'skills/merge-activities/SKILL.md']
+writeFileSync(
+  'dist/assets/stitch-plugin.zip',
+  zipSync(Object.fromEntries(plugin.map((name) => [name, readFileSync('agents/stitch/' + name)])), {
+    mtime: new Date(2026, 11, 14),
+  }),
+)
 mkdirSync('dist/assets/maps', { recursive: true })
 cpSync('node_modules/maplibre-gl/dist/maplibre-gl.css', 'dist/assets/maps/maplibre.css')
 await build({
   entryPoints: {
     entry: 'app/actions/public/entry.ts',
+    'gpx-files': 'app/actions/agents/public/gpx-files.tsx',
     analytics: 'app/actions/public/analytics.ts',
     'recent-stitch': 'app/ui/public/recent-stitch.tsx',
     workspace: 'app/actions/public/workspace.tsx',

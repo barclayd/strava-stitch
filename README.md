@@ -9,6 +9,14 @@ an upload. Production: [stravastitch.com](https://stravastitch.com).
 Try the [local MCP demo](scripts/agent-demo/README.md) to merge two synthetic rides,
 review the join and simulate an upload without a Strava account.
 
+## Using Stitch with an assistant
+
+See [the setup guide](https://stravastitch.com/agents), [portable plugin](agents/stitch)
+and [developer documentation](docs/agents.md). The public API and MCP tools
+provide guidance and synthetic examples. The [GPX merger](https://stravastitch.com/merge-gpx)
+runs on the athlete's device. A separate local MCP server can prepare original
+GPX files from a dedicated folder for review.
+
 ## Development
 
 Use Node 24.3+ and run commands from the repository root:
@@ -246,7 +254,7 @@ and privacy page load no client JavaScript. Edit the guide in
 the content materially changes. `scripts/build-images.ts` generates the share cards
 and icons during the asset build; no athlete data is used in the artwork.
 
-Only the production homepage, public guides, and privacy page appear in `/sitemap.xml`.
+The production sitemap lists the homepage, guides, video, privacy page, assistant setup and local GPX merger.
 Focused guide metadata lives in `app/guide-topics.ts`, with article sections in
 `app/actions/guide-sections.tsx`. Keep each topic useful on its own, with distinct
 examples, accurate limitations, and links from the main guide. Merge, combine,

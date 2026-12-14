@@ -1,5 +1,7 @@
 import { packMerge, unpackMerge } from './app/data/preview-storage.ts'
 import { recentStitch, recordCompletion } from './app/data/recent-stitch.ts'
+import { isService, serveAgent } from './app/actions/agents/http.ts'
+import { links } from './app/actions/agents/discovery.ts'
 import { router } from './app/router.ts'
 import { readConfig } from './app/data/config.ts'
 import { withRuntime, type Runtime } from './app/data/runtime.ts'
@@ -91,6 +93,20 @@ export default {
       const url = new URL(request.url),
         runtime = createRuntime(env, request, ctx)
       if (url.origin !== runtime.config.origin) return unindexedError('Unrecognized host.', 403)
+      if (url.pathname === routes.services.plugin.href()) {
+        if (!['GET', 'HEAD'].includes(request.method))
+          return unindexedError('Method not allowed.', 405)
+        const file = await env.ASSETS.fetch(
+          new Request(url.origin + url.pathname, { method: request.method }),
+        )
+        const headers = new Headers(file.headers)
+        headers.set('X-Robots-Tag', noIndex)
+        headers.set('Content-Disposition', 'attachment; filename="stitch-plugin.zip"')
+        headers.set('Content-Type', 'application/zip')
+        headers.set('Access-Control-Allow-Origin', '*')
+        return new Response(file.body, { status: file.status, headers })
+      }
+      if (isService(url.pathname)) return await serveAgent(request, runtime.analytics)
       if (url.pathname === routes.community.recent.href()) {
         const headers = {
           'X-Robots-Tag': noIndex,
@@ -159,6 +175,8 @@ export default {
       const bounded = await boundedRequest(request)
       if (!bounded) return unindexedError('Request too large.', 413)
       const response = await withRuntime(runtime, () => router.fetch(bounded))
+      if (response.headers.get('X-Robots-Tag')?.startsWith('index,'))
+        response.headers.set('Link', links)
       if (!response.headers.has('X-Robots-Tag')) response.headers.set('X-Robots-Tag', noIndex)
       return response
     } catch (error) {

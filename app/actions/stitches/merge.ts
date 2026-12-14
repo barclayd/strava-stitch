@@ -90,7 +90,8 @@ const escape = (s: string) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!,
   )
-export const timestamp = (n: number) => new Date(n * 1000).toISOString().replace('.000Z', 'Z')
+export const timestamp = (n: number) =>
+  new Date(Math.round(n * 1000)).toISOString().replace('.000Z', 'Z')
 
 export function separation(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
   const rad = Math.PI / 180

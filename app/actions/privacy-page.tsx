@@ -26,6 +26,23 @@ export function PrivacyPage(
           Stitch is operated by Barksoft Ltd. and is free to use, always. It is an independent
           application and is not developed or endorsed by Strava.
         </p>
+        <h2>AI assistants and local files</h2>
+        <p>
+          The public Stitch API and MCP server provide guidance and synthetic examples. They cannot
+          read your Strava account, upload activities or delete them. Keep private files, activity
+          links and credentials out of chat. Your assistant provider applies its own privacy terms.
+          We count successful tool calls using fixed labels without recording prompts or arguments
+          in analytics.
+        </p>
+        <p>
+          When you{' '}
+          <a data-rmx-document href={routes.files.href()}>
+            merge GPX files locally
+          </a>
+          , the browser reads the files and creates the download on this device. Stitch receives no
+          file contents, filenames or coordinates from this tool. The downloaded file contains
+          location data.
+        </p>
         <h2>What we access</h2>
         <p>
           With your permission, Stitch uses Strava’s API to read your profile and activities,

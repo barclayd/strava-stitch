@@ -161,6 +161,16 @@ server conversion events. Server events are emitted after successful application
 failed CSRF, ownership, and upload-claim checks cannot generate success events.
 An anonymous click endpoint cannot establish that every accepted event came from a real person.
 
+## Assistants and the GPX merger
+
+The `agents` and `files` page labels identify the assistant guide and in-browser
+GPX page. `stitch_click` on `agents` counts clicks through to Stitch. Server
+events `mcp_plan`, `mcp_sample`, `api_plan` and `api_sample` count successfully
+handled requests, including retries and automation. These totals do not
+identify an assistant, a unique user, a recommendation or an upload. The report
+keeps them apart from real account outcomes. No tool arguments, prompts, GPX
+contents, file names or local preview events are collected.
+
 ## Data and privacy
 
 Each row contains `blob1 = event`, `blob2 = page`, `blob3 = placement`,

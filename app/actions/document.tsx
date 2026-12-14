@@ -29,6 +29,21 @@ export function Document(handle: Handle<DocumentProps>) {
             <>
               <meta name="description" content={seo.description} />
               <link rel="canonical" href={seo.canonical} />
+              {seo.indexable && (
+                <>
+                  <link
+                    rel="api-catalog"
+                    href="/.well-known/api-catalog"
+                    type="application/linkset+json"
+                  />
+                  <link
+                    rel="service-desc"
+                    href="/openapi.json"
+                    type="application/vnd.oai.openapi+json"
+                  />
+                  <link rel="service-doc" href="/agents" type="text/html" />
+                </>
+              )}
               <meta property="og:title" content={seo.title} />
               <meta property="og:description" content={seo.description} />
               <meta property="og:type" content={seo.type} />
@@ -105,7 +120,7 @@ export function Document(handle: Handle<DocumentProps>) {
               ></script>
             </>
           )}
-          {clientFeatures && (
+          {clientFeatures && clientFeatures !== 'files' && (
             <link data-rmx-key="map-styles" rel="stylesheet" href="/maps/maplibre.css" />
           )}
           {/* Keep this keyed stylesheet last so frame reconciliation neither replaces nor moves it. */}

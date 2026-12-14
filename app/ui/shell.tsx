@@ -57,6 +57,8 @@ export function Shell(
                 [
                   'guide',
                   'video',
+                  'agents',
+                  'files',
                   'duplicateGuide',
                   'indoorGuide',
                   'runGuide',
@@ -103,6 +105,9 @@ export function Shell(
           <a href={routes.privacy.href()}>Privacy & your data</a>
           <a href={routes.guide.href()} data-funnel="guide_click" data-funnel-placement="footer">
             How to merge activities
+          </a>
+          <a data-rmx-document href={routes.agents.href()}>
+            AI assistants
           </a>
           <a href={routes.privacy.href() + '#support'}>Support</a>
         </div>
