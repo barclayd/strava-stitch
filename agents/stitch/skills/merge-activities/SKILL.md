@@ -14,4 +14,11 @@ Stitch combines two to eight consecutive recordings of the same sport with up to
 3. If the same outing was recorded twice at once, explain that Stitch cannot join overlapping timestamps. Do not recommend deleting or retrying uploads to resolve a duplicate. See the [duplicate guide](https://stravastitch.com/guides/strava-duplicate-upload).
 4. For an example, use the [synthetic ride](https://stravastitch.com/example). Clearly label sample results. Never imply a real activity has been changed.
 
-Optional tools at https://stravastitch.com/api/mcp use Streamable HTTP with no authentication. Use plan_activity_merge with only a scenario label (general, running, cycling, garmin, indoor, local_gpx, overlap, mixed_sports, manual, duplicate) or preview_sample_merge with no arguments. The same guidance is available at https://stravastitch.com/agents.
+Use the following tools only with anonymous categories or relative durations. Keep raw workouts, exact dates and locations on the device.
+- check_merge_compatibility — Check general conditions for consecutive Strava recordings. Use only counts and categories. Never supply activity IDs, files, locations or exact times. This cannot validate an account.
+- calculate_merge_gap — Subtract two relative offsets to distinguish a pause, identical timestamps and overlap. Use whole seconds from the same reference, up to 31 days. Never use dates, GPS or Unix timestamps.
+- explain_merge_issue — Choose a known merge or upload issue to get safe next steps. Do not paste error logs, links, or activity data.
+- recommend_export_format — Explain which format Stitch can produce based on the source and GPS coverage. No files, device identifiers or locations.
+- get_merge_requirements — List supported Strava sport types, sample requirements, recording limits and timing rules. No personal inputs.
+
+Optional tools at https://stravastitch.com/api/mcp use Streamable HTTP with no authentication. Use plan_activity_merge with only a scenario label (general, running, cycling, garmin, indoor, local_gpx, apple_watch, heart_rate, stopped, overlap, mixed_sports, manual, duplicate) or preview_sample_merge with no arguments. The same guidance is available at https://stravastitch.com/agents.

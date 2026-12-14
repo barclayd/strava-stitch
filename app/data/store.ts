@@ -12,6 +12,7 @@ export type Account = {
   expires_at: number
 }
 export type Job = {
+  assistant?: true
   id: string
   owner: number
   created: number
@@ -46,7 +47,7 @@ export interface Store {
   forgetAccount(id: number): Promise<void>
   invalidateAccount(id: number, accessToken: string): Promise<void>
   verifyDeauthorization(id: number): Promise<void>
-  newJob(owner: number, merge: Merge): Promise<JobMetadata>
+  newJob(owner: number, merge: Merge, assistant?: boolean): Promise<JobMetadata>
   job(id: string, owner: number): Promise<Job | undefined>
   jobs(owner: number): Promise<JobSummary[]>
   patchJob(
@@ -66,7 +67,8 @@ export interface Store {
 export const account = (id: number) => runtime().store.account(id)
 export const saveAccount = (value: Account) => runtime().store.saveAccount(value)
 export const forgetAccount = (id: number) => runtime().store.forgetAccount(id)
-export const newJob = (owner: number, merge: Merge) => runtime().store.newJob(owner, merge)
+export const newJob = (owner: number, merge: Merge, assistant?: boolean) =>
+  runtime().store.newJob(owner, merge, assistant)
 export const job = (id: string, owner: number) => runtime().store.job(id, owner)
 export const jobs = (owner: number) => runtime().store.jobs(owner)
 export const patchJob = (

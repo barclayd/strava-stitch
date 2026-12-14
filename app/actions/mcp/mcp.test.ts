@@ -350,6 +350,8 @@ test('an approved assistant previews owned activities and reads status, but neve
     summary.activities.map((a: { id: number }) => a.id),
     [101, 102],
   )
+  assert.equal((await env.ATHLETES.getByName('1').job(summary.preview_id, 1))?.assistant, true)
+  assert.equal('assistant' in summary, false)
   assert.equal(summary.totals.distance_metres, 40)
   assert.equal(summary.joins.length, 1)
   assert.equal(summary.review_url, origin + routes.stitches.show.href({ id: summary.preview_id }))

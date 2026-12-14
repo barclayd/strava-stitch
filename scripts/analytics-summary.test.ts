@@ -129,3 +129,19 @@ test('empty denominators stay unavailable and delayed outcomes are never clamped
   rows.push({ ...rows[0], event: 'upload_started', total: 1 })
   assert.equal(analyticsDeviceSummary(rows).rates[0].uploadCompletion, 200)
 })
+
+test('only real account connector previews and their uploads count towards completion', () => {
+  const summary = analyticsSummary([
+    { event: 'mcp_sample', page: 'agents', placement: 'unknown', total: 11 },
+    { event: 'mcp_check', page: 'agents', placement: 'unknown', total: 23 },
+    { event: 'preview_created', page: 'workspace', placement: 'assistant', total: 4 },
+    { event: 'upload_started', page: 'preview', placement: 'assistant', total: 2 },
+    { event: 'upload_completed', page: 'preview', placement: 'assistant', total: 1 },
+    { event: 'upload_completed', page: 'preview', placement: 'unknown', total: 51 },
+  ])
+  assert.deepEqual(
+    summary.assisted.map((row) => row.events),
+    [4, 2, 1],
+  )
+  assert.equal(summary.agents.find((row) => row.step === 'mcp_check')?.events, 23)
+})

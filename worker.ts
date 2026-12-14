@@ -46,7 +46,8 @@ export function createRuntime(env: Env, request?: Request, ctx?: ExecutionContex
       forgetAccount: (owner) => athlete(owner).forgetAccount(),
       invalidateAccount: (owner, token) => athlete(owner).invalidateAccount(token),
       verifyDeauthorization: (owner) => athlete(owner).verifyDeauthorization(),
-      newJob: (owner, merge) => athlete(owner).newJob(owner, packMerge(merge)),
+      newJob: (owner, merge, assistant) =>
+        athlete(owner).newJob(owner, packMerge(merge), assistant),
       job: async (id, owner) => {
         const stored = await athlete(owner).job(id, owner)
         return stored && { ...stored, merge: unpackMerge(stored.merge) }
@@ -129,7 +130,15 @@ export default {
         headers.set('Access-Control-Allow-Origin', '*')
         return new Response(file.body, { status: file.status, headers })
       }
-      if (isService(url.pathname)) return await serveAgent(request, runtime.analytics)
+      if (isService(url.pathname)) {
+        const bounded = await boundedRequest(request)
+        if (!bounded) return unindexedError('Request too large.', 413)
+        return await serveAgent(bounded, runtime.analytics, async () => {
+          const asset = await env.ASSETS.fetch(new Request(url.origin + '/client/ride-card.js'))
+          if (!asset.ok) throw Error('Missing sample viewer')
+          return asset.text()
+        })
+      }
       if (isProviderPath(url.pathname)) {
         const bounded = await boundedRequest(request)
         if (!bounded) return unindexedError('Request too large.', 413)

@@ -1,10 +1,11 @@
+import { publicToolNames } from './checks.ts'
 import { z } from 'zod'
 import { publicOrigin, publicPages } from '../../seo.ts'
 import { routes } from '../../routes.ts'
 import { exampleMerge } from '../example.ts'
 import { maxPoints, sampleLimit } from '../stitches/merge.ts'
 
-export const version = '1.0.0'
+export const version = '1.1.0'
 export const service = routes.services
 export const endpoint = publicOrigin + service.mcp.href()
 export const docs = publicOrigin + publicPages.agents.path
@@ -21,7 +22,7 @@ const scenarios = {
   running: ['runGuide', 'Run and Trail Run are separate sport types. The gap adds elapsed time.'],
   cycling: ['rideGuide', 'A gap between two rides stays a gap. No distance is invented across it.'],
   garmin: [
-    'garminGuide',
+    'batteryGuide',
     'Sync each part from Garmin to Strava first. For original GPX tracks use the local file tool.',
   ],
   indoor: [
@@ -31,6 +32,15 @@ const scenarios = {
   local_gpx: [
     'files',
     'Choose two to eight original GPX tracks on your device. The browser checks timestamps and creates a local GPX download.',
+  ],
+  apple_watch: ['appleGuide', 'Check both workouts have synced to Strava before selecting them.'],
+  heart_rate: [
+    'heartGuide',
+    'Available sensor samples can be retained in exports from synced activities. The local GPX tool drops sensor extensions.',
+  ],
+  stopped: [
+    'stopGuide',
+    'Check which parts were saved and whether their times overlap. Missing time stays a gap.',
   ],
   overlap: [
     'guide',
@@ -129,6 +139,7 @@ export const capabilities = {
   mcp: endpoint,
   openapi: publicOrigin + service.openapi.href(),
   scenarios: topics,
+  tools: publicToolNames,
   limits: { minRecordings: 2, maxRecordings: 8, maxPoints, overlap: false, sameSport: true },
   accountAccess: false,
   uploads: false,

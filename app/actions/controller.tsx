@@ -1,3 +1,5 @@
+import type { GuideTopic } from '../guide-topics.ts'
+import type { Action } from 'remix/router'
 import { createController } from 'remix/router'
 import { SuperHeaders } from 'remix/headers'
 
@@ -24,6 +26,20 @@ import { analyticsOptedOut, analyticsOptOutCookie } from '../analytics.ts'
 async function guideFirstname(session: Session) {
   const id = session.get('athleteId')
   return typeof id === 'number' ? (await account(id))?.firstname : undefined
+}
+
+function guideAction(topic: GuideTopic): Action<(typeof routes)[GuideTopic]> {
+  return async (context) => {
+    const session = context.get(Session)
+    return context.render(
+      <TopicGuidePage
+        topic={topic}
+        firstname={await guideFirstname(session)}
+        csrf={getCsrfToken(context)}
+        seo={pageSeo(topic, context.url, typeof session.get('athleteId') === 'number')}
+      />,
+    )
+  }
 }
 
 export default createController(routes, {
@@ -148,76 +164,17 @@ export default createController(routes, {
         />,
       )
     },
-    async duplicateGuide(context) {
-      return context.render(
-        <TopicGuidePage
-          topic="duplicateGuide"
-          firstname={await guideFirstname(context.get(Session))}
-          csrf={getCsrfToken(context)}
-          seo={pageSeo(
-            'duplicateGuide',
-            context.url,
-            typeof context.get(Session).get('athleteId') === 'number',
-          )}
-        />,
-      )
-    },
-    async indoorGuide(context) {
-      return context.render(
-        <TopicGuidePage
-          topic="indoorGuide"
-          firstname={await guideFirstname(context.get(Session))}
-          csrf={getCsrfToken(context)}
-          seo={pageSeo(
-            'indoorGuide',
-            context.url,
-            typeof context.get(Session).get('athleteId') === 'number',
-          )}
-        />,
-      )
-    },
-    async runGuide(context) {
-      return context.render(
-        <TopicGuidePage
-          topic="runGuide"
-          firstname={await guideFirstname(context.get(Session))}
-          csrf={getCsrfToken(context)}
-          seo={pageSeo(
-            'runGuide',
-            context.url,
-            typeof context.get(Session).get('athleteId') === 'number',
-          )}
-        />,
-      )
-    },
-    async rideGuide(context) {
-      return context.render(
-        <TopicGuidePage
-          topic="rideGuide"
-          firstname={await guideFirstname(context.get(Session))}
-          csrf={getCsrfToken(context)}
-          seo={pageSeo(
-            'rideGuide',
-            context.url,
-            typeof context.get(Session).get('athleteId') === 'number',
-          )}
-        />,
-      )
-    },
-    async garminGuide(context) {
-      return context.render(
-        <TopicGuidePage
-          topic="garminGuide"
-          firstname={await guideFirstname(context.get(Session))}
-          csrf={getCsrfToken(context)}
-          seo={pageSeo(
-            'garminGuide',
-            context.url,
-            typeof context.get(Session).get('athleteId') === 'number',
-          )}
-        />,
-      )
-    },
+    duplicateGuide: guideAction('duplicateGuide'),
+    indoorGuide: guideAction('indoorGuide'),
+    runGuide: guideAction('runGuide'),
+    rideGuide: guideAction('rideGuide'),
+    garminGuide: guideAction('garminGuide'),
+    batteryGuide: guideAction('batteryGuide'),
+    appleGuide: guideAction('appleGuide'),
+    heartGuide: guideAction('heartGuide'),
+    fitGuide: guideAction('fitGuide'),
+    stopGuide: guideAction('stopGuide'),
+    compareGuide: guideAction('compareGuide'),
     demo(context) {
       return context.render(<ExamplePage example={examplePreview} csrf={getCsrfToken(context)} />)
     },

@@ -1,3 +1,4 @@
+import { guideTopicKeys } from '../guide-topics.ts'
 import type { Handle, RemixNode } from 'remix/ui'
 import { routes } from '../routes.ts'
 import { Document } from '../actions/document.tsx'
@@ -54,17 +55,9 @@ export function Shell(
           {handle.props.firstname ? (
             <>
               {handle.props.analyticsPage &&
-                [
-                  'guide',
-                  'video',
-                  'agents',
-                  'files',
-                  'duplicateGuide',
-                  'indoorGuide',
-                  'runGuide',
-                  'rideGuide',
-                  'garminGuide',
-                ].includes(handle.props.analyticsPage) && (
+                ['guide', 'video', 'agents', 'files', ...guideTopicKeys].includes(
+                  handle.props.analyticsPage,
+                ) && (
                   <a
                     class="nav-link"
                     href={routes.home.href()}

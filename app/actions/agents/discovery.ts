@@ -1,3 +1,4 @@
+import { checks, publicToolNames } from './checks.ts'
 import { z } from 'zod'
 import { publicOrigin, publicPages } from '../../seo.ts'
 import {
@@ -24,7 +25,7 @@ export const registry = {
   title: 'Stitch · Activity merging',
   version,
   description:
-    'Plan a split run or ride merge, find the private GPX tool and preview a sample ride.',
+    'Check Strava merge compatibility, calculate gaps, choose GPX or FIT and preview a sample ride.',
   websiteUrl: docs,
   repository: { url: 'https://github.com/barclayd/strava-stitch', source: 'github' },
   remotes: [{ type: 'streamable-http', url: endpoint }],
@@ -38,7 +39,7 @@ export const manifest = {
       type: 'application/mcp-server-card+json',
       url: publicOrigin + service.registry.href(),
       description: registry.description,
-      capabilities: ['plan_activity_merge', 'preview_sample_merge'],
+      capabilities: publicToolNames,
       representativeQueries: prompts,
     },
     {
@@ -118,6 +119,9 @@ export function skill() {
       publicOrigin +
       '/example). Clearly label sample results. Never imply a real activity has been changed.',
     '',
+    'Use the following tools only with anonymous categories or relative durations. Keep raw workouts, exact dates and locations on the device.',
+    ...checks.map((check) => '- ' + check.name + ' — ' + check.description),
+    '',
     'Optional tools at ' +
       endpoint +
       ' use Streamable HTTP with no authentication. Use plan_activity_merge with only a scenario label (' +
@@ -189,6 +193,27 @@ export function openapi() {
     servers: [{ url: publicOrigin }],
     security: [],
     paths: {
+      ...Object.fromEntries(
+        checks.map((check) => [
+          check.path,
+          {
+            [check.path === service.requirements.href() ? 'get' : 'post']: {
+              operationId: check.name,
+              summary: check.title,
+              description: check.description,
+              ...(check.path === service.requirements.href()
+                ? {}
+                : {
+                    requestBody: {
+                      required: true,
+                      content: { 'application/json': { schema: schema(check.input) } },
+                    },
+                  }),
+              responses: json(schema(check.output)),
+            },
+          },
+        ]),
+      ),
       [service.capabilities.href()]: {
         get: {
           operationId: 'get_merge_capabilities',

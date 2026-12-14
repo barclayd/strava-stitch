@@ -78,6 +78,12 @@ export const analyticsPages = [
   'runGuide',
   'rideGuide',
   'garminGuide',
+  'batteryGuide',
+  'appleGuide',
+  'heartGuide',
+  'fitGuide',
+  'stopGuide',
+  'compareGuide',
   'privacy',
 ] as const
 export type AnalyticsPage = (typeof analyticsPages)[number]
@@ -115,6 +121,8 @@ export type ServerEvent =
   | 'mcp_sample'
   | 'api_plan'
   | 'api_sample'
+  | 'api_check'
+  | 'mcp_check'
   | 'strava_connect_started'
   | 'strava_connected'
   | 'strava_connect_cancelled'

@@ -168,7 +168,7 @@ test('public production pages send complete, consistent SEO in the initial HTML'
         assert.equal(visibleDate, modified.slice(0, 10), `${page.path}: visible date agrees`)
       }
     }
-    if (key === 'home' || key === 'files') assert.match(html, /modulepreload/)
+    if (key === 'home' || key === 'files' || key === 'agents') assert.match(html, /modulepreload/)
     else {
       assert.doesNotMatch(html, /modulepreload|src="\/client\/entry.js"/)
       assert.match(html, /src="\/client\/analytics.js"/)
@@ -558,7 +558,8 @@ test('assistant links and schema are visible to web search and contain no privat
   for (const name of ['Claude', 'Codex', 'ChatGPT', 'Gemini'])
     assert.ok(page.includes('<summary>' + name + '</summary>'))
   assert.match(page, /https:\/\/stravastitch.com\/api\/mcp/)
-  assert.doesNotMatch(page, /\/client\/entry\.js/)
+  assert.match(page, /\/client\/sample-ride\.js/)
+  assert.match(page, /Sample ride/)
 })
 test('public services have no session, no user context and reject private or duplicate parameters', async () => {
   const headers = {
@@ -575,6 +576,7 @@ test('public services have no session, no user context and reject private or dup
     '/.well-known/agent-skills/index.json',
     '/.well-known/agent-skills/merge-activities/SKILL.md',
     '/api/v1/capabilities',
+    '/api/v1/requirements',
     '/api/v1/merge-plan?scenario=local_gpx',
     '/api/v1/sample-merge',
     '/api/v1/sample.gpx',
@@ -642,4 +644,27 @@ test('Worker serves real MCP without account credentials and enforces method, or
   assert.match(result, /"synthetic":true/)
   assert.match(result, /"gapSeconds":188/)
   assert.doesNotMatch(result, /coordinates|latlng|stitch_session|access_token/)
+})
+
+test('anonymous calculations reject extra fields and overlarge bodies before reading account data', async () => {
+  const url = publicOrigin + '/api/v1/gap'
+  const send = (body: string, type = 'application/json') =>
+    worker.fetch(url, { method: 'POST', headers: { 'Content-Type': type }, body })
+  assert.equal((await worker.fetch(url, { method: 'OPTIONS' })).status, 204)
+  assert.equal((await worker.fetch(url)).status, 405)
+  assert.equal((await send('{}', 'text/plain')).status, 415)
+  assert.equal((await send(' '.repeat(65537))).status, 413)
+  for (const body of [
+    '{',
+    '{"endSeconds":12,"startSeconds":15,"url":"private-marker"}',
+    '{"endSeconds":1,"startSeconds":"private-marker"}',
+  ]) {
+    const res = await send(body)
+    assert.equal(res.status, 400)
+    assert.equal(res.headers.get('set-cookie'), null)
+    assert.doesNotMatch(await res.text(), /private-marker/)
+  }
+  const res = await send('{"endSeconds":5,"startSeconds":25}')
+  assert.equal(res.status, 200)
+  assert.equal(((await res.json()) as { seconds: number }).seconds, 20)
 })
