@@ -17,6 +17,11 @@ provide guidance and synthetic examples. The [GPX merger](https://stravastitch.c
 runs on the athlete's device. A separate local MCP server can prepare original
 GPX files from a dedicated folder for review.
 
+Connected athletes can also approve the [account connector](docs/agents.md#account-connector)
+at `https://stravastitch.com/mcp`. With Strava's own MCP server finding the
+activities, an assistant can prepare a stitch preview. The athlete still reviews
+the joins, deletes the originals and confirms the upload on Stitch.
+
 ## Development
 
 Use Node 24.3+ and run commands from the repository root:

@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { SessionStorage } from 'remix/session'
+import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider'
 import type { AppConfig } from './config.ts'
 import type { Store } from './store.ts'
 import type { Analytics } from './analytics.ts'
@@ -12,6 +13,8 @@ export type Runtime = {
   analytics: Analytics
   onUploadComplete?: () => void
   publishRideOnEvent?: (event: RideOnEvent) => Promise<void>
+  /** Assistant grants and consent. Absent where no OAuth storage is bound. */
+  oauth?: () => OAuthHelpers
 }
 const context = new AsyncLocalStorage<Runtime>()
 export function runtime() {

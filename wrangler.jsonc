@@ -32,7 +32,7 @@
   },
   "queues": { "producers": [{ "binding": "RIDEON_EVENTS", "queue": "ride-monitoring" }] },
   "r2_buckets": [{ "binding": "MAPS", "bucket_name": "strava-stitch-maps" }],
-  "kv_namespaces": [{ "binding": "RECENT_STITCHES" }],
+  "kv_namespaces": [{ "binding": "RECENT_STITCHES" }, { "binding": "OAUTH_KV" }],
   "analytics_engine_datasets": [{ "binding": "FUNNEL", "dataset": "strava_stitch_funnel_local" }],
   "durable_objects": {
     "bindings": [
@@ -62,7 +62,7 @@
   "env": {
     "staging": {
       "name": "strava-stitch-staging",
-      "kv_namespaces": [{ "binding": "RECENT_STITCHES" }],
+      "kv_namespaces": [{ "binding": "RECENT_STITCHES" }, { "binding": "OAUTH_KV" }],
       "vars": {
         "ANALYTICS_ENABLED": "false",
         "APP_ORIGIN": "https://staging.stravastitch.com",
@@ -107,7 +107,10 @@
     },
     "production": {
       "name": "strava-stitch",
-      "kv_namespaces": [{ "binding": "RECENT_STITCHES", "id": "705b535914034fa29557ae3eadcb0ee6" }],
+      "kv_namespaces": [
+        { "binding": "RECENT_STITCHES", "id": "705b535914034fa29557ae3eadcb0ee6" },
+        { "binding": "OAUTH_KV", "id": "98d03d3af714490eab58db6dfe6775e5" },
+      ],
       "vars": {
         "ANALYTICS_ENABLED": "true",
         "APP_ORIGIN": "https://stravastitch.com",

@@ -70,11 +70,22 @@ export function PrivacyPage(
           before removing originals. Photos must be added to the new activity manually.
         </p>
         <p>
-          Stitch has no advertising or AI features. Strava may collect and use API usage information
-          for its business purposes, including improving its services, support, and checking
-          compliance. See the{' '}
+          Stitch has no advertising and no built-in AI. Strava may collect and use API usage
+          information for its business purposes, including improving its services, support, and
+          checking compliance. See the{' '}
           <a href="https://www.strava.com/legal/privacy">Strava Privacy Policy</a> for Strava’s own
           processing of your information.
+        </p>
+        <h2 id="assistants">Connecting an assistant</h2>
+        <p>
+          You can choose to connect an AI assistant, such as Claude, to Stitch. You approve each
+          assistant on Stitch, and it can only create previews from the activities it names and
+          check their progress. It cannot upload, edit, or delete anything on Strava. For each
+          preview, Stitch gives the assistant the activities’ names, start times, distances and
+          moving times, the combined totals, the gaps between them, and a link to the preview. It
+          never sends GPS routes, sensor samples, photos, backups, or your Strava tokens. The
+          assistant’s provider handles what it receives under its own terms. An approval ends after
+          two weeks without use, or straight away when you remove your Stitch connection.
         </p>
         <h2 id="analytics">Understanding how Stitch is used</h2>
         <p>

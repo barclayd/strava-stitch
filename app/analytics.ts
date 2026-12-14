@@ -91,6 +91,7 @@ export const analyticsPlacements = [
   'video',
   'agents',
   'footer',
+  'assistant',
   'unknown',
 ] as const
 export type AnalyticsPlacement = (typeof analyticsPlacements)[number]

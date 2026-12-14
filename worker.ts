@@ -12,14 +12,19 @@ import { createAnalytics, receiveAnalytics } from './app/data/analytics.ts'
 import { basemapPath } from './app/maps.ts'
 import { serveBasemap } from './app/data/maps.ts'
 import { rideOnCallback } from './app/data/ride-on.ts'
+import { OAuthProvider, getOAuthApi } from '@cloudflare/workers-oauth-provider'
+import { isGrantProps, isProviderPath, oauthOptions } from './app/data/oauth.ts'
+import { serveMcp } from './app/actions/mcp/server.ts'
 export { RideOnStrava } from './app/cloudflare/ride-on.ts'
 export { OwnerStrava } from './app/cloudflare/owner.ts'
 export { AthleteData, BrowserSession } from './app/cloudflare/durable-objects.ts'
 
 export function createRuntime(env: Env, request?: Request, ctx?: ExecutionContext): Runtime {
   const athlete = (owner: number) => env.ATHLETES.getByName(String(owner))
+  const config = readConfig(env)
   return {
-    config: readConfig(env),
+    config,
+    oauth: () => getOAuthApi(oauthOptions(config.origin), env),
     onUploadComplete: ctx
       ? () =>
           ctx.waitUntil(
@@ -59,6 +64,24 @@ export function createRuntime(env: Env, request?: Request, ctx?: ExecutionContex
       revoke: (id) => env.SESSIONS.getByName(id).revoke(),
     }),
   }
+}
+
+// Assistants reach Stitch through MCP. The provider checks each bearer token before this runs.
+const mcpApi = {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const { props, auth } = ctx as ExecutionContext & { props?: unknown; auth?: { token?: string } }
+    if (!isGrantProps(props)) return new Response('Unauthorized', { status: 401 })
+    return withRuntime(createRuntime(env, request, ctx), () =>
+      serveMcp(request, props, auth?.token),
+    )
+  },
+}
+// Configuration only: one provider per origin, holding no athlete data.
+const providers = new Map<string, OAuthProvider<Env>>()
+function oauthProvider(origin: string) {
+  let provider = providers.get(origin)
+  if (!provider) providers.set(origin, (provider = new OAuthProvider(oauthOptions(origin, mcpApi))))
+  return provider
 }
 
 async function boundedRequest(request: Request): Promise<Request | undefined> {
@@ -107,6 +130,14 @@ export default {
         return new Response(file.body, { status: file.status, headers })
       }
       if (isService(url.pathname)) return await serveAgent(request, runtime.analytics)
+      if (isProviderPath(url.pathname)) {
+        const bounded = await boundedRequest(request)
+        if (!bounded) return unindexedError('Request too large.', 413)
+        const response = await oauthProvider(url.origin).fetch(bounded, env, ctx)
+        const headers = new Headers(response.headers)
+        headers.set('X-Robots-Tag', noIndex)
+        return new Response(response.body, { status: response.status, headers })
+      }
       if (url.pathname === routes.community.recent.href()) {
         const headers = {
           'X-Robots-Tag': noIndex,

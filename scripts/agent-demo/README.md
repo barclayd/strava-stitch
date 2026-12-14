@@ -63,7 +63,7 @@ interaction and does not authenticate a real athlete.
 ## Scope
 
 This demo runs separately from the [public Stitch tools](https://stravastitch.com/agents). It does not implement or test
-Strava's own MCP interface. A live integration would require agreement with
-Strava under its [API Policy](https://www.strava.com/legal/api_policy)
-and a supported way to transfer selected recordings. Keep real athlete data,
-tokens and private links out of the demo.
+Strava's own MCP interface. The live version is the [account connector](../../docs/agents.md#account-connector),
+which works alongside Strava's MCP server and needs agreement with Strava under
+its [API Policy](https://www.strava.com/legal/api_policy) before it is promoted.
+Keep real athlete data, tokens and private links out of the demo.

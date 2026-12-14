@@ -6,32 +6,23 @@ import { strToU8 } from 'fflate'
 import * as s from 'remix/data-schema'
 import { runtime } from '../../data/runtime.ts'
 import { routes } from '../../routes.ts'
-import {
-  account,
-  newJob,
-  job,
-  patchJob,
-  claimUpload,
-  type Job,
-  type JobMetadata,
-} from '../../data/store.ts'
+import { account, job, patchJob, claimUpload } from '../../data/store.ts'
 import * as strava from '../../data/strava.ts'
-import {
-  merge,
-  recording,
-  maxPoints,
-  sampleLimitMessage,
-  mergedDescription,
-  validateRecordingActivity,
-  RecordingValidationError,
-} from './merge.ts'
-import { checkExport, downloadFile, uploadFile, type UploadFile } from './export.ts'
+import { mergedDescription } from './merge.ts'
+import { downloadFile, uploadFile, type UploadFile } from './export.ts'
 import { BackupArchive } from './backup.ts'
 import { StitchPage } from './page.tsx'
 import { track } from '../../data/analytics.ts'
-import type { ServerEvent } from '../../analytics.ts'
-import { previewFailureReason, type PreviewStage } from './preview-failure.ts'
 import { collectPhotos, readPhoto } from '../../data/photos.ts'
+import {
+  activityIds,
+  createPreview,
+  refreshUpload,
+  selectionMessage,
+  trackUploadOutcome,
+  updateStatus,
+} from './preview.ts'
+import { rememberReturn } from '../auth/return-to.ts'
 
 function identity(session: Session) {
   const id = session.get('athleteId')
@@ -43,114 +34,31 @@ const fail = (session: Session, message: string, target = routes.home.href()) =>
 }
 const problem = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong. Please try again.'
-const updateStatus = async (j: JobMetadata, result: strava.Upload) => {
-  const previous = j.state
-  if (result.activity_id && Number.isSafeInteger(result.activity_id)) {
-    j.state = 'complete'
-    j.activityId = result.activity_id
-    j.error = undefined
-  } else if (result.error) {
-    j.state = /duplicate/i.test(result.error) ? 'duplicate' : 'failed'
-    j.error = String(result.error).slice(0, 500)
-  } else {
-    j.state = 'processing'
-    const id = Number(result.id_str ?? result.id)
-    if (Number.isSafeInteger(id) && id > 0) j.uploadId = id
-    else {
-      j.state = 'unknown'
-      j.error =
-        'Strava did not return an upload identifier. Check your account before trying again.'
-    }
-  }
-  const saved = await patchJob(
-    j.id,
-    j.owner,
-    {
-      state: j.state,
-      error: j.error ?? '',
-      uploadId: j.uploadId,
-      activityId: j.activityId,
-      ...(j.state === 'duplicate' ? { removalConfirmed: false } : {}),
-    },
-    previous,
-  )
-  if (saved && saved.state !== previous) {
-    trackUploadOutcome(saved.state)
-    if (saved.state === 'complete' && runtime().analytics.enabled) runtime().onUploadComplete?.()
-  }
-  if (!saved) {
-    const current = await job(j.id, j.owner)
-    if (current) Object.assign(j, current)
-  }
-}
-
-function trackUploadOutcome(state: Job['state']) {
-  const events: Partial<Record<Job['state'], ServerEvent>> = {
-    processing: 'upload_accepted',
-    complete: 'upload_completed',
-    duplicate: 'upload_duplicate',
-    failed: 'upload_failed',
-    unknown: 'upload_unknown',
-  }
-  const event = events[state]
-  if (event) track(event, 'preview')
-}
-
 export default createController(routes.stitches, {
   actions: {
     async create({ get }) {
       const session = get(Session),
         auth = await identity(session)
       if (!auth) return fail(session, 'Connect Strava to stitch your activities.')
-      const fields = get(FormData)
-      const parsed = s.parseSafe(s.array(s.string()), fields.getAll('activities'))
-      if (
-        !parsed.success ||
-        parsed.value.length < 2 ||
-        parsed.value.length > 8 ||
-        parsed.value.some(
-          (id) => !/^[1-9]\d{0,15}$/.test(id) || !Number.isSafeInteger(Number(id)),
-        ) ||
-        new Set(parsed.value).size !== parsed.value.length
-      )
-        return fail(session, 'Choose between two and eight different activities.')
-      let stage: PreviewStage = 'activity_load'
+      const parsed = s.parseSafe(s.array(s.string()), get(FormData).getAll('activities'))
+      const ids = parsed.success ? activityIds(parsed.value) : undefined
+      if (!ids) return fail(session, selectionMessage)
       try {
-        const records = []
-        let points = 0
-        for (const value of parsed.value) {
-          stage = 'activity_load'
-          const id = Number(value),
-            detail = await strava.activity(auth.id, id)
-          if (detail.id !== id || detail.athlete?.id !== auth.id)
-            return fail(session, 'Every activity must belong to your connected Strava account.')
-          stage = 'recording_validation'
-          validateRecordingActivity(detail)
-          stage = 'streams_load'
-          const source = await strava.streams(auth.id, id)
-          stage = 'recording_validation'
-          points += source.time?.data?.length ?? 0
-          if (points > maxPoints)
-            throw new RecordingValidationError('sample_limit', sampleLimitMessage)
-          records.push(recording(detail, source))
-        }
-        stage = 'merge_validation'
-        const merged = merge(records)
-        stage = 'export_failed'
-        checkExport(merged.records)
-        stage = 'save_failed'
-        const j = await newJob(auth.id, merged)
-        track('preview_created', 'workspace')
+        const { job: j } = await createPreview(auth.id, ids)
         return redirect(routes.stitches.show.href({ id: j.id }), 303)
       } catch (error) {
-        track('preview_failed', 'workspace', 'unknown', previewFailureReason(error, stage))
         return fail(session, problem(error))
       }
     },
     async show(context) {
       const session = context.get(Session),
         auth = await identity(session)
-      if (!auth) return redirect(routes.home.href(), 303)
+      if (!auth) {
+        // Review links from an assistant open here; return after connecting Strava.
+        rememberReturn(session, context.url)
+        session.flash('error', 'Connect Strava to open this preview.')
+        return redirect(routes.home.href(), 303)
+      }
       const j = await job(context.params.id, auth.id)
       if (!j)
         return new Response('This preview has expired or is not available to this account.', {
@@ -408,12 +316,10 @@ export default createController(routes.stitches, {
         auth = await identity(session),
         j = auth ? await job(params.id, auth.id) : undefined
       if (!auth || !j) return new Response('Not found', { status: 404 })
-      if (j.state === 'processing' && j.uploadId) {
-        try {
-          await updateStatus(j, await strava.get<strava.Upload>(auth.id, `/uploads/${j.uploadId}`))
-        } catch (error) {
-          return Response.json({ state: j.state, error: problem(error) }, { status: 503 })
-        }
+      try {
+        await refreshUpload(j)
+      } catch (error) {
+        return Response.json({ state: j.state, error: problem(error) }, { status: 503 })
       }
       return Response.json({ state: j.state, error: j.error, activityId: j.activityId })
     },
