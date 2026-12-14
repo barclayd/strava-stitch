@@ -11,7 +11,8 @@
     "test": "NODE_ENV=test node --import remix/node-tsx --test --test-concurrency=1",
     "typecheck": "tsc --noEmit",
     "types": "wrangler types --env-interface Env --include-runtime false && prettier --write worker-configuration.d.ts",
-    "format": "prettier --check app scripts worker.ts worker-configuration.d.ts wrangler.jsonc tsconfig.json public/styles.css package.json"
+    "format": "prettier --check app scripts worker.ts worker-configuration.d.ts wrangler.jsonc tsconfig.json public/styles.css package.json",
+    "demo:agent": "node --import remix/node-tsx scripts/agent-demo/client.ts"
   },
   "engines": {
     "node": ">=24.3.0"
@@ -26,12 +27,14 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260926.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/node": "^26.6.3",
     "esbuild": "^0.28.2",
     "prettier": "^3.9.9",
     "sharp": "^0.35.4",
     "typescript": "latest",
-    "wrangler": "^4.141.0"
+    "wrangler": "^4.141.0",
+    "zod": "^4.6.7"
   },
   "overrides": {
     "@remix-run/test": {
