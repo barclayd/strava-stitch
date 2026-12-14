@@ -70,6 +70,7 @@ export const analyticsPages = [
   'example',
   'preview',
   'guide',
+  'video',
   'duplicateGuide',
   'indoorGuide',
   'runGuide',
@@ -85,6 +86,7 @@ export const analyticsPlacements = [
   'preview',
   'guide',
   'guide_intro',
+  'video',
   'footer',
   'unknown',
 ] as const
@@ -98,6 +100,7 @@ export const clientEvents = [
   'example_review_click',
   'example_finish_click',
   'guide_click',
+  'video_click',
   'preview_click',
   'upload_click',
   'view_on_strava_click',

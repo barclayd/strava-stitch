@@ -13,6 +13,7 @@ import { decodePolyline, type ActivitySummary } from './public/format.ts'
 import { exampleRecords, exampleMerge, examplePreview } from './example.ts'
 import { ExamplePage } from './example-page.tsx'
 import { PrivacyPage } from './privacy-page.tsx'
+import { VideoPage } from './video-page.tsx'
 import { GuidePage } from './guide-page.tsx'
 import { TopicGuidePage } from './topic-guide-page.tsx'
 import { pageSeo } from '../seo.ts'
@@ -102,6 +103,16 @@ export default createController(routes, {
         },
       })
       return new Response(null, { status: 303, headers })
+    },
+    async video(context) {
+      const session = context.get(Session)
+      return context.render(
+        <VideoPage
+          firstname={await guideFirstname(session)}
+          csrf={getCsrfToken(context)}
+          seo={pageSeo('video', context.url, typeof session.get('athleteId') === 'number')}
+        />,
+      )
     },
     async guide(context) {
       return context.render(

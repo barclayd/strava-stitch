@@ -16,6 +16,7 @@ export interface DocumentProps {
 export function Document(handle: Handle<DocumentProps>) {
   return () => {
     const { children, head, title = 'Stitch', seo, clientFeatures, analyticsPage } = handle.props
+    const isVideo = seo?.type === 'video.other'
     return (
       <html lang="en-GB">
         <head>
@@ -36,9 +37,9 @@ export function Document(handle: Handle<DocumentProps>) {
               <meta property="og:locale" content="en_GB" />
               <meta property="og:image" content={seo.image} />
               <meta property="og:image:secure_url" content={seo.image} />
-              <meta property="og:image:type" content="image/png" />
-              <meta property="og:image:width" content="1200" />
-              <meta property="og:image:height" content="630" />
+              <meta property="og:image:type" content={isVideo ? 'image/jpeg' : 'image/png'} />
+              <meta property="og:image:width" content={isVideo ? '1920' : '1200'} />
+              <meta property="og:image:height" content={isVideo ? '1080' : '630'} />
               <meta property="og:image:alt" content={seo.imageAlt} />
               <meta name="twitter:card" content="summary_large_image" />
               <meta name="twitter:title" content={seo.title} />

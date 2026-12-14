@@ -1,3 +1,5 @@
+import { mergeVideo } from './merge-video.ts'
+
 // Public search identity is fixed; never derive canonical URLs from request headers or activity data.
 export const publicOrigin = 'https://stravastitch.com'
 export const guideUpdated = '2026-12-13'
@@ -20,6 +22,14 @@ export const publicPages = {
     image: '/images/merge-guide-social.png',
     imageAlt: 'Two separate activities become one, with the pause between them preserved.',
   },
+  video: {
+    path: '/videos/merge-strava-activities',
+    title: 'How to Merge Two Strava Activities into One Ride | Stitch Video',
+    description:
+      'Watch two recordings become one 26.5 km ride on Strava. See how to preview the gap, back up the originals and upload the merged activity with Stitch.',
+    image: '/images/merge-video.jpg',
+    imageAlt: 'One ride, two saves? A phone shows two recordings of 13.53 km and 12.98 km.',
+  },
   privacy: {
     path: '/privacy',
     title: 'Privacy, Your Data & Support | Stitch',
@@ -38,7 +48,7 @@ export type PageSeo = {
   canonical: string
   image: string
   imageAlt: string
-  type: 'website' | 'article'
+  type: 'website' | 'article' | 'video.other'
   modified?: string
   indexable: boolean
   structuredData?: Record<string, unknown>
@@ -58,7 +68,7 @@ export function pageSeo(page: PublicPage, url: URL, personalized = false): PageS
     ...value,
     canonical: publicOrigin + value.path,
     image: publicOrigin + value.image,
-    type: article ? 'article' : 'website',
+    type: article ? 'article' : page === 'video' ? 'video.other' : 'website',
     modified: article
       ? (page === 'guide' ? guideUpdated : guideTopics[page as GuideTopic].updated) +
         'T00:00:00+00:00'
@@ -67,9 +77,11 @@ export function pageSeo(page: PublicPage, url: URL, personalized = false): PageS
     structuredData:
       page === 'home'
         ? homeSchema()
-        : article
-          ? guideSchema(page as 'guide' | GuideTopic)
-          : undefined,
+        : page === 'video'
+          ? videoSchema()
+          : article
+            ? guideSchema(page as 'guide' | GuideTopic)
+            : undefined,
   }
 }
 // JSON-LD is raw text inside a script element, so a literal closing tag must never be possible.
@@ -98,6 +110,28 @@ function homeSchema(): Record<string, unknown> {
         description: publicPages.home.description,
         publisher: { '@id': publisher['@id'] },
         inLanguage: 'en-GB',
+      },
+    ],
+  }
+}
+function videoSchema(): Record<string, unknown> {
+  const url = publicOrigin + publicPages.video.path
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'VideoObject',
+        '@id': url + '#video',
+        mainEntityOfPage: url,
+        name: mergeVideo.title,
+        description: publicPages.video.description,
+        thumbnailUrl: publicOrigin + publicPages.video.image,
+        uploadDate: mergeVideo.published,
+        duration: mergeVideo.duration,
+        embedUrl: mergeVideo.embed,
+        sameAs: mergeVideo.url,
+        inLanguage: 'en-GB',
+        transcript: mergeVideo.chapters.map((chapter) => chapter.text).join(' '),
       },
     ],
   }

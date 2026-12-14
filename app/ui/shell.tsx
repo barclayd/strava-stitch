@@ -56,6 +56,7 @@ export function Shell(
               {handle.props.analyticsPage &&
                 [
                   'guide',
+                  'video',
                   'duplicateGuide',
                   'indoorGuide',
                   'runGuide',
