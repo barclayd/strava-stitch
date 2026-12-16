@@ -150,6 +150,11 @@ first) and reads one activity with its description. Results are a projection of
 the summary, with its average heart rate, power and cadence, and no tokens, GPS,
 streams, photos or athlete details.
 
+It also reads a public segment by id, with its distance, altitude and latlng
+streams when asked (`segment(id, { streams: true })`), so a tool can draw a road
+from the segment that maps it. That's the segment's own geometry, which anyone on
+Strava can see: never a private segment, and nothing of anyone's efforts on it.
+
 The athlete is fixed by the `OWNER_ATHLETE_ID` secret, never by the caller, so no
 other connected athlete can be read through it. Without the secret every call
 returns `NOT_CONFIGURED`:

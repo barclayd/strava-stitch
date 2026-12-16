@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ownerActivities, ownerActivity } from './owner.ts'
+import { ownerActivities, ownerActivity, ownerSegment } from './owner.ts'
 import { withRuntime, type Runtime } from './runtime.ts'
 import type { Account } from './store.ts'
 
@@ -181,4 +181,127 @@ test('private owner bridge needs activity access', async () => {
     ok: false,
     error: 'PERMISSION_REQUIRED',
   })
+})
+
+test("private owner bridge reads public segments and their road, never a private one or anyone's efforts", async () => {
+  let account: Account | undefined = {
+    id: 123,
+    firstname: 'Test',
+    scope: ['read', 'activity:read_all'],
+    access_token: 'private-access-token',
+    refresh_token: 'private-refresh-token',
+    expires_at: 2000000000,
+  }
+  const context = {
+    store: {
+      account: async (id: number) => (id === account?.id ? account : undefined),
+      credentials: async () => account,
+      invalidateAccount: async () => {
+        account = undefined
+      },
+    },
+  } as unknown as Runtime
+  const run = <T>(action: () => Promise<T>) => withRuntime(context, action)
+  const segment = (extra: Record<string, unknown> = {}) => ({
+    id: 42,
+    name: 'Synthetic climb',
+    activity_type: 'Ride',
+    distance: 2000,
+    average_grade: 5.2,
+    maximum_grade: 11,
+    elevation_high: 300,
+    elevation_low: 196,
+    total_elevation_gain: 104,
+    climb_category: 2,
+    start_latlng: [51.5, -0.2],
+    end_latlng: [51.51, -0.21],
+    private: false,
+    map: { polyline: 'segment-polyline' },
+    athlete_segment_stats: { pr_elapsed_time: 600, effort_count: 3 },
+    athlete_pr_effort: { elapsed_time: 600 },
+    effort_count: 1000,
+    ...extra,
+  })
+  let streams: unknown = {
+    latlng: {
+      data: [
+        [51.5, -0.2],
+        [51.505, -0.205],
+        [51.51, -0.21],
+      ],
+    },
+    distance: { data: [0, 1000, 2000] },
+    altitude: { data: [196, 250, 300] },
+  }
+  let body: unknown = segment()
+  let status = 200
+  const urls: string[] = []
+  const original = globalThis.fetch
+  globalThis.fetch = async (input, init) => {
+    const url = String(input)
+    urls.push(url)
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer private-access-token')
+    if (status !== 200) return new Response('private upstream failure', { status })
+    if (url.endsWith('/segments/42')) return Response.json(body)
+    assert.equal(
+      url,
+      'https://www.strava.com/api/v3/segments/42/streams?keys=latlng,distance,altitude&key_by_type=true',
+    )
+    return Response.json(streams)
+  }
+  try {
+    assert.deepEqual(await run(() => ownerSegment('123', 0)), { ok: false, error: 'BAD_REQUEST' })
+    assert.deepEqual(await run(() => ownerSegment('123', 1.5)), { ok: false, error: 'BAD_REQUEST' })
+    assert.equal(urls.length, 0)
+
+    const summary = await run(() => ownerSegment('123', 42))
+    assert.ok(summary.ok)
+    assert.equal(summary.value.streams, undefined)
+    assert.deepEqual(
+      [summary.value.distance, summary.value.climb_category, summary.value.start_latlng],
+      [2000, 2, [51.5, -0.2]],
+    )
+    assert.doesNotMatch(JSON.stringify(summary), /private|polyline|effort|elapsed/)
+    assert.equal(urls.length, 1)
+
+    const road = await run(() => ownerSegment('123', 42, { streams: true }))
+    assert.ok(road.ok)
+    assert.deepEqual(road.value.streams, {
+      distance: [0, 1000, 2000],
+      altitude: [196, 250, 300],
+      latlng: [
+        [51.5, -0.2],
+        [51.505, -0.205],
+        [51.51, -0.21],
+      ],
+    })
+    assert.equal(urls.length, 3)
+
+    streams = { ...(streams as object), altitude: { data: [196, 250] } }
+    assert.deepEqual(await run(() => ownerSegment('123', 42, { streams: true })), {
+      ok: false,
+      error: 'UNAVAILABLE',
+    })
+
+    body = segment({ private: true })
+    assert.deepEqual(await run(() => ownerSegment('123', 42, { streams: true })), {
+      ok: false,
+      error: 'NOT_FOUND',
+    })
+    body = segment({ private: undefined })
+    assert.deepEqual(await run(() => ownerSegment('123', 42)), { ok: false, error: 'NOT_FOUND' })
+    body = segment({ id: 43 })
+    assert.deepEqual(await run(() => ownerSegment('123', 42)), { ok: false, error: 'UNAVAILABLE' })
+
+    status = 404
+    assert.deepEqual(await run(() => ownerSegment('123', 42)), { ok: false, error: 'NOT_FOUND' })
+    status = 429
+    assert.deepEqual(await run(() => ownerSegment('123', 42)), { ok: false, error: 'RATE_LIMITED' })
+    assert.deepEqual(await run(() => ownerSegment(undefined, 42)), {
+      ok: false,
+      error: 'NOT_CONFIGURED',
+    })
+  } finally {
+    globalThis.fetch = original
+  }
 })
