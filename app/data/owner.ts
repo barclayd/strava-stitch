@@ -149,3 +149,112 @@ export function ownerActivity(ownerId: string | undefined, activityId: number) {
     return { ok: true, value: a }
   })
 }
+
+/**
+ * A public Strava segment: what it is and where it runs, and with `streams` the road
+ * itself, point by point, for the owner's tools to draw a route from. Never a private
+ * segment, and nothing of anyone's efforts on it.
+ */
+export type OwnerSegment = {
+  id: number
+  name: string
+  activity_type: string
+  /** Metres. */
+  distance: number
+  average_grade: number
+  maximum_grade: number
+  elevation_high: number | null
+  elevation_low: number | null
+  total_elevation_gain: number | null
+  /** Strava's: 0 when it isn't a categorised climb, then 1 (category 4) to 5 (HC). */
+  climb_category: number
+  start_latlng: [number, number] | null
+  end_latlng: [number, number] | null
+  streams?: OwnerSegmentStreams
+}
+export type OwnerSegmentStreams = {
+  /** Metres from the segment's start. */
+  distance: number[]
+  altitude: number[]
+  latlng: [number, number][]
+}
+
+const MAX_POINTS = 50_000
+const finite = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value)
+const latlng = (value: unknown): [number, number] | null =>
+  Array.isArray(value) &&
+  value.length === 2 &&
+  finite(value[0]) &&
+  finite(value[1]) &&
+  Math.abs(value[0]) <= 90 &&
+  Math.abs(value[1]) <= 180
+    ? [value[0], value[1]]
+    : null
+
+function projectSegment(s: Record<string, unknown>, id: number): OwnerSegment {
+  if (s.id !== id || !finite(s.distance) || s.distance <= 0)
+    throw new Error('Invalid segment response')
+  return {
+    id,
+    name: text(s.name) ?? '',
+    activity_type: text(s.activity_type) ?? '',
+    distance: s.distance,
+    average_grade: number(s.average_grade),
+    maximum_grade: number(s.maximum_grade),
+    elevation_high: maybe(s.elevation_high),
+    elevation_low: maybe(s.elevation_low),
+    total_elevation_gain: maybe(s.total_elevation_gain),
+    climb_category:
+      Number.isInteger(s.climb_category) && Number(s.climb_category) >= 0
+        ? Math.min(5, Number(s.climb_category))
+        : 0,
+    start_latlng: latlng(s.start_latlng),
+    end_latlng: latlng(s.end_latlng),
+  }
+}
+
+function projectStreams(value: unknown): OwnerSegmentStreams {
+  const s = record(value)
+  const data = (key: string) => {
+    const d = record(s[key]).data
+    if (!Array.isArray(d) || d.length < 2 || d.length > MAX_POINTS)
+      throw new Error('Invalid segment streams')
+    return d
+  }
+  const distance = data('distance')
+  const altitude = data('altitude')
+  const points = data('latlng').map(latlng)
+  if (
+    altitude.length !== distance.length ||
+    points.length !== distance.length ||
+    !distance.every(finite) ||
+    !altitude.every(finite) ||
+    distance.some((d, i) => i > 0 && d < distance[i - 1]) ||
+    points.some((p) => p === null)
+  )
+    throw new Error('Invalid segment streams')
+  return { distance, altitude, latlng: points as [number, number][] }
+}
+
+/** A public segment, read through the owner's connection, with its streams when asked. */
+export function ownerSegment(
+  ownerId: string | undefined,
+  segmentId: number,
+  options?: { streams?: boolean },
+) {
+  return asOwner<OwnerSegment>(ownerId, async (owner) => {
+    if (!Number.isSafeInteger(segmentId) || segmentId <= 0) return fail('BAD_REQUEST')
+    const s = record(await get<unknown>(owner, `/segments/${segmentId}`))
+    if (s.private !== false) return fail('NOT_FOUND')
+    const segment = projectSegment(s, segmentId)
+    if (options?.streams !== true) return { ok: true, value: segment }
+    const streams = projectStreams(
+      await get<unknown>(
+        owner,
+        `/segments/${segmentId}/streams?keys=latlng,distance,altitude&key_by_type=true`,
+      ),
+    )
+    return { ok: true, value: { ...segment, streams } }
+  })
+}
