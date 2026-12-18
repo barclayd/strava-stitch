@@ -57,6 +57,9 @@ export function WorkspaceContent(
     const chosen = activities
       .filter((r) => selected.has(r.id))
       .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+    const selectedSport = chosen[0]?.sport
+    const showSportHint =
+      selectedSport && activities.some((r) => !r.unavailable && r.sport !== selectedSport)
     const visible = activities.filter((r) =>
       (r.name + ' ' + day(r.start) + ' ' + sportLabel(r.sport))
         .toLowerCase()
@@ -73,8 +76,20 @@ export function WorkspaceContent(
             </h2>
             <span class="count-badge">{activities.length}</span>
           </div>
-          <p class="panel-description">
-            Choose two to eight activities of the same sport. We’ll put them in order.
+          <p
+            class="panel-description"
+            id="activity-instructions"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {showSportHint ? (
+              <>
+                Only <strong>{sportLabel(selectedSport)}</strong> activities can be added. Clear
+                your selection to switch sports.
+              </>
+            ) : (
+              'Choose two to eight activities of the same sport. We’ll put them in order.'
+            )}
           </p>
           {connected ? (
             <label class="search">
@@ -112,11 +127,8 @@ export function WorkspaceContent(
               {visible.map((r) => {
                 const index = chosen.findIndex((c) => c.id === r.id),
                   active = index >= 0,
-                  unavailable =
-                    r.unavailable ??
-                    (chosen.length && chosen[0].sport !== r.sport
-                      ? `Choose ${sportLabel(chosen[0].sport)} activities, or clear your selection to switch sport.`
-                      : undefined)
+                  differentSport = selectedSport !== undefined && selectedSport !== r.sport,
+                  unavailable = !!r.unavailable || differentSport
                 return (
                   <label
                     class={
@@ -127,12 +139,21 @@ export function WorkspaceContent(
                     <input
                       type="checkbox"
                       checked={active}
-                      disabled={!!unavailable}
-                      aria-describedby={unavailable ? `activity-${r.id}-reason` : undefined}
+                      disabled={unavailable}
+                      aria-describedby={
+                        r.unavailable
+                          ? `activity-${r.id}-reason`
+                          : differentSport
+                            ? `activity-${r.id}-sport activity-instructions`
+                            : undefined
+                      }
                       aria-label={'Select ' + r.name}
                       mix={on('change', () => toggle(r.id))}
                     />
-                    <span class="selection-box" aria-hidden="true">
+                    <span
+                      class={unavailable ? 'selection-lock' : 'selection-box'}
+                      aria-hidden="true"
+                    >
                       {active ? '✓' : ''}
                     </span>
                     <div class="ride-content">
@@ -141,6 +162,7 @@ export function WorkspaceContent(
                           {day(r.start)} · {time(r.start)}
                         </span>
                         <span
+                          id={`activity-${r.id}-sport`}
                           class="ride-order"
                           style={active ? { color: labelColours[index] } : undefined}
                         >
@@ -158,9 +180,9 @@ export function WorkspaceContent(
                           {Math.round(r.elevation)} <small>m ↗</small>
                         </span>
                       </p>
-                      {unavailable && (
+                      {r.unavailable && (
                         <p class="activity-reason" id={`activity-${r.id}-reason`}>
-                          {unavailable}
+                          {r.unavailable}
                         </p>
                       )}
                     </div>
