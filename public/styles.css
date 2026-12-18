@@ -1210,7 +1210,9 @@ svg {
   letter-spacing: -0.6px;
   margin-bottom: 12px;
 }
-.finish-panel > p {
+.finish-panel > p,
+.upload-panel > p,
+.upload-panel [role='status'] p {
   font-size: 12px;
   line-height: 1.85;
   color: #939e86;
@@ -1625,14 +1627,28 @@ svg {
   text-underline-offset: 3px;
   color: #536b42;
 }
-.processing-box {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  line-height: 1.8;
-  color: #7e8f6c;
+.upload-panel h2:focus {
+  outline: none;
+}
+.upload-panel .finish-icon {
+  color: var(--green);
+}
+.upload-panel [role='status'] p {
+  color: #536452;
+  font-size: 14px;
+  line-height: 1.65;
+  margin-bottom: 18px;
+}
+.upload-panel .upload-photo-note {
+  margin: 16px 0;
+}
+.upload-panel[data-state='complete'] .finish-icon {
+  background: var(--green);
+  color: white;
+  animation: tick-in 360ms var(--ease) both;
+}
+.review-main:has(.upload-panel[data-state='complete']) .stats-footer .download-link {
+  display: none;
 }
 .spinner {
   display: inline-block;
@@ -2150,6 +2166,7 @@ svg {
 .review-heading p,
 .fine-print,
 .finish-panel > p,
+.upload-panel > p,
 .check-line,
 .backup-option > span,
 .backup-option p,
@@ -2240,13 +2257,13 @@ svg {
   padding: 40px 54px 80px;
   margin: auto;
 }
-/* Keep the corner ribbon clear of instructions and the signed-in activity picker. */
-body:has(.guide-page, .activities .search) {
+/* Keep the corner ribbon clear of instructions, activity selection and uploads. */
+body:has(.guide-page, .activities .search, .upload-panel) {
   position: relative;
   display: flow-root;
 }
 .guide-page ~ .free-forever-ribbon,
-.main-content:has(.activities .search) ~ .free-forever-ribbon {
+.main-content:has(.activities .search, .upload-panel) ~ .free-forever-ribbon {
   position: absolute;
 }
 .breadcrumbs {

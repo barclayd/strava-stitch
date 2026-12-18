@@ -615,6 +615,72 @@ test('descriptions are prefilled, escaped, editable, and may be cleared on exist
     uploadMode = 'success'
   }
 })
+test('inline uploads keep the same confirmations and report progress without redirects', async () => {
+  const c = new Client()
+  await c.login()
+  const { id } = await newJob(1, makeMerge())
+  const path = routes.stitches.upload.href({ id })
+  const status = routes.stitches.status.href({ id })
+  const draft = { ...confirmation, title: 'Evening ride', description: 'Out & back' }
+  const submit = (fields: Record<string, string>, client = c) =>
+    client.request(path, {
+      method: 'POST',
+      headers: { Origin: origin, Accept: 'application/json' },
+      body: new URLSearchParams({ _csrf: client.csrf, ...fields }),
+    })
+  const before = uploads
+  assert.equal((await submit({ ...draft, _csrf: 'invalid' })).status, 403)
+  const other = new Client()
+  await other.login(2)
+  assert.equal((await submit(draft, other)).status, 404)
+  assert.equal((await other.request(status)).status, 404)
+  const invalid = await submit({ title: 'Missing confirmation' })
+  assert.match(((await invalid.json()) as { error: string }).error, /confirm/)
+  const first = await submit(draft)
+  assert.equal(first.status, 200)
+  assert.equal(first.headers.get('location'), null)
+  assert.equal(first.headers.get('cache-control'), 'private, no-store')
+  assert.deepEqual(await first.json(), { state: 'ready', preparation: 'present', error: '' })
+  assert.doesNotMatch((await c.page(routes.stitches.show.href({ id }))).text, /<dialog open/)
+  const confirmed = { ...draft, removal: 'removed' }
+  const blocked = await submit(confirmed)
+  assert.deepEqual(await blocked.json(), {
+    state: 'ready',
+    preparation: 'present',
+    error: 'An original activity is still on Strava. No upload was started.',
+  })
+  assert.equal(uploads, before)
+  try {
+    deleted = true
+    uploadMode = 'delayed'
+    const accepted = await submit(confirmed)
+    assert.deepEqual(await accepted.json(), { state: 'processing', removalConfirmed: true })
+    const processing = await c.page(routes.stitches.show.href({ id }))
+    assert.match(processing.text, /Processing on Strava/)
+    assert.doesNotMatch(processing.text, /id="upload-submit"/)
+    const pending = await c.request(status)
+    assert.deepEqual(await pending.json(), {
+      state: 'processing',
+      removalConfirmed: true,
+      error: '',
+    })
+    uploadMode = 'success'
+    const done = await (await c.request(status)).json()
+    assert.deepEqual(done, {
+      state: 'complete',
+      removalConfirmed: true,
+      activityId: 500,
+      title: draft.title,
+    })
+    const again = await submit({ ...confirmed, title: 'Another tab' })
+    assert.equal(((await again.json()) as { title: string }).title, draft.title)
+    assert.equal(uploads, before + 1)
+  } finally {
+    deleted = false
+    uploadMode = 'success'
+  }
+})
+
 test('upload is explicitly confirmed, submitted once with matching edits, and polled to completion', async () => {
   const c = new Client()
   await c.login()

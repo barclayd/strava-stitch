@@ -6,7 +6,7 @@ import { strToU8 } from 'fflate'
 import * as s from 'remix/data-schema'
 import { runtime } from '../../data/runtime.ts'
 import { routes } from '../../routes.ts'
-import { account, job, patchJob, claimUpload } from '../../data/store.ts'
+import { account, job, patchJob, claimUpload, type JobMetadata } from '../../data/store.ts'
 import * as strava from '../../data/strava.ts'
 import { mergedDescription } from './merge.ts'
 import { downloadFile, uploadFile, type UploadFile } from './export.ts'
@@ -23,6 +23,18 @@ import {
   updateStatus,
 } from './preview.ts'
 import { rememberReturn } from '../auth/return-to.ts'
+import type { Preparation, UploadResult } from './public/upload.ts'
+
+function uploadResult(j: JobMetadata, error = j.error, preparation?: Preparation): UploadResult {
+  return {
+    state: j.state,
+    activityId: j.activityId,
+    title: j.state === 'complete' ? j.title : undefined,
+    removalConfirmed: j.state === 'duplicate' ? false : j.removalConfirmed,
+    error,
+    preparation,
+  }
+}
 
 function identity(session: Session) {
   const id = session.get('athleteId')
@@ -194,17 +206,29 @@ export default createController(routes.stitches, {
         return removalFailure(problem(error))
       }
     },
-    async upload({ get, params }) {
+    async upload({ get, params, request }) {
       const session = get(Session),
         auth = await identity(session),
         j = auth ? await job(params.id, auth.id) : undefined,
         target = routes.stitches.show.href({ id: params.id })
       if (!auth || !j) return new Response('Not found', { status: 404 })
+      // Both submission paths share the same validation, checks and atomic claim.
+      const inline = request.headers.get('Accept') === 'application/json'
+      function respond(current: JobMetadata, message?: string, preparation?: Preparation) {
+        if (inline) return Response.json(uploadResult(current, message, preparation))
+        if (preparation) session.flash('uploadPreparation', { id: current.id, state: preparation })
+        return message ? fail(session, message, target) : redirect(target, 303)
+      }
+      const changed = async () => {
+        const latest = await job(params.id, auth.id)
+        if (!latest) return new Response('Not found', { status: 404 })
+        return respond(latest, latest.error || 'This preview changed. Review its latest status.')
+      }
       const form = get(FormData),
         title = form.get('title'),
         description = form.get('description') ?? j.description ?? mergedDescription(j.merge)
       if (!auth.scope.includes('activity:write'))
-        return fail(session, 'Allow uploads in your Strava connection first.', target)
+        return respond(j, 'Allow uploads in your Strava connection first.')
       if (
         form.get('confirm') !== 'upload' ||
         form.get('gaps') !== 'reviewed' ||
@@ -213,13 +237,12 @@ export default createController(routes.stitches, {
         title.length > 100 ||
         typeof description !== 'string'
       )
-        return fail(session, 'Review the joins and confirm the upload before continuing.', target)
+        return respond(j, 'Review the joins and confirm the upload before continuing.')
       if (['ready', 'failed', 'duplicate'].includes(j.state) && !j.removalConfirmed) {
         try {
           // Save edits before checking the originals, without claiming or starting an upload.
           const saved = await patchJob(j.id, j.owner, { title: title.trim(), description }, j.state)
-          if (!saved)
-            return fail(session, 'This preview changed. Review its latest status.', target)
+          if (!saved) return changed()
           const confirmRemoval = form.get('removal') === 'removed'
           let present = false
           for (const r of j.merge.records) {
@@ -231,32 +254,26 @@ export default createController(routes.stitches, {
               if (!(error instanceof strava.StravaError && error.status === 404)) throw error
             }
           }
-          if (!confirmRemoval || present) {
-            session.flash('uploadPreparation', { id: j.id, state: present ? 'present' : 'removed' })
-            return confirmRemoval
-              ? fail(
-                  session,
-                  'An original activity is still on Strava. No upload was started.',
-                  target,
-                )
-              : redirect(target, 303)
-          }
+          if (!confirmRemoval || present)
+            return respond(
+              saved,
+              confirmRemoval
+                ? 'An original activity is still on Strava. No upload was started.'
+                : '',
+              present ? 'present' : 'removed',
+            )
           const verified = await patchJob(j.id, j.owner, { removalConfirmed: true }, j.state)
-          if (!verified)
-            return fail(session, 'This preview changed. Review its latest status.', target)
+          if (!verified) return changed()
         } catch (error) {
-          if (form.get('removal') === 'removed')
-            session.flash('uploadPreparation', { id: j.id, state: 'unverified' })
-          return fail(session, problem(error) + ' No upload was started.', target)
+          return respond(
+            j,
+            problem(error) + ' No upload was started.',
+            form.get('removal') === 'removed' ? 'unverified' : undefined,
+          )
         }
       }
       const claimed = await claimUpload(j.id, auth.id, title.trim(), description)
-      if (!claimed)
-        return fail(
-          session,
-          'This upload has already started. Check its status before trying again.',
-          target,
-        )
+      if (!claimed) return changed()
       // A local encoding failure is safe to retry. Once we contact Strava,
       // a lost response must still leave the upload in the unknown state.
       let file: UploadFile
@@ -273,7 +290,7 @@ export default createController(routes.stitches, {
           'submitting',
         )
         if (saved) trackUploadOutcome(saved.state, saved.assistant)
-        return redirect(target, 303)
+        return saved ? respond(saved) : changed()
       }
       track('upload_started', 'preview', claimed.assistant ? 'assistant' : undefined)
       try {
@@ -308,8 +325,9 @@ export default createController(routes.stitches, {
           'submitting',
         )
         if (saved) trackUploadOutcome(saved.state, saved.assistant)
+        return saved ? respond(saved) : changed()
       }
-      return redirect(target, 303)
+      return respond(claimed)
     },
     async status({ get, params }) {
       const session = get(Session),
@@ -321,7 +339,7 @@ export default createController(routes.stitches, {
       } catch (error) {
         return Response.json({ state: j.state, error: problem(error) }, { status: 503 })
       }
-      return Response.json({ state: j.state, error: j.error, activityId: j.activityId })
+      return Response.json(uploadResult(j))
     },
   },
 })

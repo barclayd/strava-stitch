@@ -1,4 +1,4 @@
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import { Shell } from '../ui/shell.tsx'
 import { ExampleFlow, type ExamplePreview } from './public/example-flow.tsx'
 import { routes } from '../routes.ts'

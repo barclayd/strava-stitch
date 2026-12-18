@@ -1,5 +1,5 @@
 import { recordingGuides } from './recording-guides.tsx'
-import type { RemixNode } from 'remix/ui'
+import type { RemixNode } from 'remix/component'
 import type { GuideTopic } from '../guide-topics.ts'
 import { sampleLimit } from './stitches/merge.ts'
 import { routes } from '../routes.ts'

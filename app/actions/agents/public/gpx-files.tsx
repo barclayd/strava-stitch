@@ -1,4 +1,4 @@
-import { clientEntry, on, type Handle } from 'remix/ui'
+import { clientEntry, on, type Handle } from 'remix/component'
 import { combineFiles, activityTypes, type ActivityType } from '../gpx.ts'
 import { sportLabel } from '../../../data/sports.ts'
 import { km } from '../../public/format.ts'

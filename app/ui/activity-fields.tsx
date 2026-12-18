@@ -1,4 +1,4 @@
-import { on, type Handle } from 'remix/ui'
+import { on, type Handle } from 'remix/component'
 
 // Shared by the interactive example and the real upload form.
 export function ActivityFields(

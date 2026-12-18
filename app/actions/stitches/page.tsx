@@ -1,15 +1,10 @@
-import type { Handle } from 'remix/ui'
-import { Shell, Alert } from '../../ui/shell.tsx'
+import type { Handle } from 'remix/component'
+import { Shell } from '../../ui/shell.tsx'
 import { RouteMap } from '../../ui/public/route-map.tsx'
 import { labelColours, duration, km, day, time } from '../public/format.ts'
 import { routes } from '../../routes.ts'
 import type { Job } from '../../data/store.ts'
-import {
-  ExampleDetails,
-  UploadForm,
-  UploadPreparation,
-  UploadStatus,
-} from './public/upload-form.tsx'
+import { ExampleDetails, ReviewHeading, UploadPanel } from './public/upload-form.tsx'
 import { StravaConnect } from '../../ui/strava.tsx'
 import { fileFormat, hasPosition, mergedDescription } from './merge.ts'
 import { sportLabel } from '../../data/sports.ts'
@@ -40,7 +35,6 @@ export function StitchPage(
       sport = sportLabel(m.records[0].activity.sport_type)
     const download = demo ? routes.demoDownload.href() : routes.stitches.download.href({ id: j.id })
     const complete = !demo && j.state === 'complete'
-    const stravaActivity = 'https://www.strava.com/activities/' + j.activityId
     const downloadLink = (
       <a class="download-link" href={download} download>
         Download {format} <span aria-hidden="true">↓</span>
@@ -69,40 +63,14 @@ export function StitchPage(
           <a class="back-link" href={routes.home.href()}>
             ← Choose activities
           </a>
-          <div class="review-heading">
-            {complete ? (
-              <div>
-                <h1 class="complete-title">
-                  <svg class="complete-tick" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="m7 12.5 3.3 3.3L17 9" />
-                  </svg>
-                  Stitch complete.
-                </h1>
-                <p class="complete-note">
-                  {j.title} is now on Strava.{' '}
-                  <a
-                    class="inline-link"
-                    href={stravaActivity}
-                    data-funnel="view_on_strava_click"
-                    data-funnel-placement="preview"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    View activity ↗
-                  </a>
-                </p>
-              </div>
-            ) : (
-              <div>
-                {demo && <span class="eyebrow">EXAMPLE PREVIEW</span>}
-                <h1>Every part, together.</h1>
-                <p>
-                  {sport} · {m.records.length} activities · {day(m.start)}
-                </p>
-              </div>
-            )}
-          </div>
-          <Alert message={error} />
+          <ReviewHeading
+            key={j.id}
+            id={j.id}
+            title={j.title}
+            activityId={complete ? j.activityId : undefined}
+            demo={demo}
+            summary={`${sport} · ${m.records.length} activities · ${day(m.start)}`}
+          />
           {m.joins.some((g) => (g.metres ?? 0) > 1000) && (
             <div class="alert">
               The activities end and restart {km(Math.max(...m.joins.map((g) => g.metres ?? 0)))} km
@@ -228,93 +196,46 @@ export function StitchPage(
               </details>
             </div>
             <aside class="finish-panel">
-              <span class="finish-icon" aria-hidden="true">
-                {j.state === 'complete' ? '✓' : '↗'}
-              </span>
-              <h2>{j.state === 'complete' ? 'Back where it belongs.' : 'Ready when you are.'}</h2>
-              {demo ? (
+              {demo ||
+              (!canUpload &&
+                !['processing', 'submitting', 'complete', 'unknown'].includes(j.state)) ? (
                 <>
-                  <p>Connect Strava to stitch your own activities.</p>
-                  <form data-rmx-document action={routes.auth.connect.href()} method="post">
-                    <input type="hidden" name="_csrf" value={csrf} />
-                    <StravaConnect source="example" />
-                  </form>
-                </>
-              ) : j.state === 'complete' ? (
-                <>
-                  <p>Add your saved photos in Strava with Edit Activity → Media.</p>
-                  <a
-                    class="button button-dark wide"
-                    href={stravaActivity}
-                    data-funnel="view_on_strava_click"
-                    data-funnel-placement="preview"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    View on Strava <span aria-hidden="true">↗</span>
-                  </a>
-                  {downloadLink}
-                </>
-              ) : j.state === 'processing' ? (
-                <UploadStatus id={j.id} />
-              ) : j.state === 'unknown' || j.state === 'submitting' ? (
-                <>
+                  <span class="finish-icon" aria-hidden="true">
+                    ↗
+                  </span>
+                  <h2>Ready when you are.</h2>
                   <p>
-                    {j.error ??
-                      'An upload was started, but its result has not been confirmed. Check Strava before starting another.'}
+                    {demo
+                      ? 'Connect Strava to stitch your own activities.'
+                      : 'Allow uploads to send this activity to Strava.'}
                   </p>
-                  <a
-                    class="button button-outline wide"
-                    href="https://www.strava.com/athlete/training"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Check Strava ↗
-                  </a>
-                </>
-              ) : !canUpload ? (
-                <>
-                  <p>Allow uploads to send this activity to Strava.</p>
                   <form data-rmx-document action={routes.auth.connect.href()} method="post">
                     <input type="hidden" name="_csrf" value={csrf} />
-                    <StravaConnect source="preview" />
+                    <StravaConnect source={demo ? 'example' : 'preview'} />
                   </form>
                 </>
               ) : (
-                <>
-                  <p>
-                    {j.removalConfirmed
-                      ? `Originals checked. Confirm below to upload as ${sport}.`
-                      : j.state === 'duplicate'
-                        ? 'Strava found a duplicate. Review the originals before trying again.'
-                        : `Uploads to Strava as ${sport}.`}
-                  </p>
-                  {j.error && j.state !== 'duplicate' && <Alert message={j.error} />}
-                  <UploadForm
-                    id={j.id}
-                    csrf={csrf}
-                    title={j.title}
-                    description={j.description ?? mergedDescription(j.merge)}
-                    retry={j.state !== 'ready'}
-                    removalConfirmed={j.removalConfirmed}
-                    prepared={Boolean(handle.props.uploadPreparation)}
-                  />
-                  {handle.props.uploadPreparation && !j.removalConfirmed && (
-                    <UploadPreparation
-                      id={j.id}
-                      expires={j.created + 86400000}
-                      csrf={csrf}
-                      title={j.title}
-                      description={j.description ?? mergedDescription(j.merge)}
-                      state={handle.props.uploadPreparation}
-                      error={error}
-                      sources={m.records.map(({ activity }) => ({
-                        id: activity.id,
-                        name: activity.name,
-                      }))}
-                    />
-                  )}
-                </>
+                <UploadPanel
+                  key={j.id}
+                  id={j.id}
+                  csrf={csrf}
+                  title={j.title}
+                  description={j.description ?? mergedDescription(j.merge)}
+                  sport={sport}
+                  format={format}
+                  initial={{
+                    state: j.state,
+                    removalConfirmed: j.removalConfirmed,
+                    activityId: j.activityId,
+                    preparation: handle.props.uploadPreparation,
+                    error: error ?? j.error,
+                  }}
+                  expires={j.created + 86400000}
+                  sources={m.records.map(({ activity }) => ({
+                    id: activity.id,
+                    name: activity.name,
+                  }))}
+                />
               )}
               {!demo && (
                 <div class="backup-option">

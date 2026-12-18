@@ -1,5 +1,5 @@
 // Unmodified artwork from https://developers.strava.com/guidelines/.
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import type { AnalyticsPlacement } from '../analytics.ts'
 
 export function StravaConnect(handle: Handle<{ source: AnalyticsPlacement }>) {

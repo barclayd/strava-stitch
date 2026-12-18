@@ -5,8 +5,8 @@ import { constants } from 'node:fs'
 import { open, readdir, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { z } from 'zod'
-import { renderToString } from 'remix/ui/server'
-import type { Handle } from 'remix/ui'
+import { renderToString } from 'remix/component/server'
+import type { Handle } from 'remix/component'
 import {
   activityTypes,
   combineFiles,

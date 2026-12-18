@@ -1,6 +1,6 @@
 import { routes } from '../routes.ts'
 import type { GuideTopic } from '../guide-topics.ts'
-import type { RemixNode } from 'remix/ui'
+import type { RemixNode } from 'remix/component'
 
 type Section = { id: string; title: string; body: RemixNode }
 export const recordingGuides = {

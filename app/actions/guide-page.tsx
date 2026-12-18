@@ -1,4 +1,4 @@
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import { Shell } from '../ui/shell.tsx'
 import { sampleLimit } from './stitches/merge.ts'
 import { routes } from '../routes.ts'

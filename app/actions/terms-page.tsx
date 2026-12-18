@@ -1,4 +1,4 @@
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import { Shell } from '../ui/shell.tsx'
 import { routes } from '../routes.ts'
 import { publicPages, type PageSeo } from '../seo.ts'

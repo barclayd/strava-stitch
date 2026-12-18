@@ -1,5 +1,5 @@
-import type { Handle, RemixNode } from 'remix/ui'
-import { css, unsafeHTML } from 'remix/ui'
+import type { Handle, RemixNode } from 'remix/component'
+import { css, unsafeHTML } from 'remix/component'
 import { entryHref, entryPreloads, type ClientFeatures } from '../assets.ts'
 import { indexRobots, noIndex, serializeJsonLd, type PageSeo } from '../seo.ts'
 import type { AnalyticsPage } from '../analytics.ts'

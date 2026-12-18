@@ -1,4 +1,4 @@
-import { clientEntry, on, ref, type Handle } from 'remix/ui'
+import { clientEntry, on, ref, type Handle } from 'remix/component'
 import { strToU8, zipSync } from 'fflate'
 import { routes } from '../../../routes.ts'
 import {

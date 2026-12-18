@@ -1,4 +1,4 @@
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import { Alert, Shell } from '../../ui/shell.tsx'
 import { StravaConnect } from '../../ui/strava.tsx'
 import { routes } from '../../routes.ts'
