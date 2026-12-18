@@ -79,6 +79,8 @@ let activityOverrides: Record<number, Partial<Activity>> = {},
   missingStreams = false
 let activityStatus = 200
 const removedActivityIds = new Set<number>()
+const bikeUpdates: { path: string; body: unknown; auth: string | null }[] = []
+let bikeStatus = 200
 let photoEntries: Record<number, unknown[]> = {},
   photoStatus = 200
 const originalFetch = globalThis.fetch
@@ -102,9 +104,18 @@ globalThis.fetch = async (input, init) => {
     })
   }
   assert.ok(url.startsWith('https://www.strava.com/api/v3/'), 'No unplanned network calls')
+  if (method === 'PUT') {
+    const request = new Request(url, init)
+    bikeUpdates.push({
+      path: new URL(url).pathname,
+      auth: request.headers.get('Authorization'),
+      body: await request.json(),
+    })
+    return Response.json({}, { status: bikeStatus })
+  }
   assert.ok(
-    method === 'GET' || url === 'https://www.strava.com/api/v3/uploads',
-    'No activity updates or deletions',
+    method === 'GET' || (method === 'POST' && url === 'https://www.strava.com/api/v3/uploads'),
+    'No other writes or deletions',
   )
   if (url.endsWith('/uploads') && method === 'POST') {
     uploads++
@@ -114,10 +125,14 @@ globalThis.fetch = async (input, init) => {
     if (uploadMode === 'timeout') throw new Error('Simulated network interruption')
     if (uploadMode === 'duplicate')
       return Response.json({ id: 123, error: 'duplicate of Test ride 101' }, { status: 201 })
+    if (uploadMode === 'immediate')
+      return Response.json({ id: 123, activity_id: 501 }, { status: 201 })
     return Response.json({ id: 123, status: 'processing' }, { status: 201 })
   }
   if (url.endsWith('/athlete'))
     return deauthorized ? new Response(null, { status: 401 }) : Response.json({ id: oauthOwner })
+  if (url.endsWith('/uploads/123') && uploadMode === 'delayed')
+    return Response.json({ id: 123, activity_id: null, status: 'processing' })
   if (url.endsWith('/uploads/123'))
     return Response.json({ id: 123, activity_id: 500, status: 'ready' })
   if (url.includes('/athlete/activities?'))
@@ -644,6 +659,165 @@ test('upload is explicitly confirmed, submitted once with matching edits, and po
   assert.equal(uploads, before + 1)
   assert.equal((await job(j.id, 1))?.description, saved.description)
 })
+
+async function waitForBike(id: string, owner: number, attempts?: number) {
+  const deadline = Date.now() + 5000
+  while ((await job(id, owner))?.pendingBike?.attempts !== attempts) {
+    assert.ok(Date.now() < deadline, 'The bike check did not finish')
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  }
+}
+
+test('a confirmed ride keeps its original bike once, even with competing status checks', async () => {
+  const c = new Client()
+  await c.login(61)
+  activityOverrides = { 101: { gear_id: 'b9876' }, 102: { gear_id: 'b9876' } }
+  const before = bikeUpdates.length
+  try {
+    const created = await c.post('/stitches', { activities: ['102', '101'] })
+    const target = created.headers.get('location')!
+    const id = target.split('/').at(-1)!
+    assert.doesNotMatch((await c.page(target)).text, /b9876/)
+    await confirmTestRemoval(c, id)
+    await c.post(routes.stitches.upload.href({ id }), { ...confirmation, gear_id: 'b222' })
+    assert.equal(lastUpload?.has('gear_id'), false)
+    const sql = await server.getWorker().getDurableObjectStorage('ATHLETES', { name: '61' })
+    const [row] = await sql.exec('SELECT metadata FROM jobs WHERE id=?', id)
+    assert.doesNotMatch(String(row.metadata), /b9876/)
+    const pending = unseal<import('../data/store.ts').JobMetadata>(
+      String(row.metadata),
+      Buffer.from(secrets.TOKEN_ENCRYPTION_KEY, 'base64'),
+    )
+    assert.equal(pending.state, 'processing')
+    assert.equal(pending.pendingBike?.id, 'b9876')
+    assert.equal(bikeUpdates.length, before)
+    const status = routes.stitches.status.href({ id })
+    await Promise.all([c.request(status), c.request(status)])
+    await waitForBike(id, 61)
+    assert.doesNotMatch(await (await c.request(status)).text(), /b9876/)
+    assert.equal((await job(id, 61))?.state, 'complete')
+    assert.deepEqual(bikeUpdates.slice(before), [
+      {
+        path: '/api/v3/activities/500',
+        body: { gear_id: 'b9876' },
+        auth: 'Bearer secret-access-61',
+      },
+    ])
+  } finally {
+    activityOverrides = {}
+  }
+})
+
+test('the bike is set even if the athlete closes Stitch before the first status poll', async () => {
+  const c = new Client()
+  await c.login(63)
+  const source = makeMerge()
+  for (const { activity } of source.records) activity.gear_id = 'b654'
+  const { id } = await newJob(63, source)
+  const before = bikeUpdates.length
+  await confirmTestRemoval(c, id)
+  await c.post(routes.stitches.upload.href({ id }), confirmation)
+  // Bring the fallback alarms forward without sending a browser status request.
+  const runCheck = async () => {
+    const pending = (await job(id, 63))?.pendingBike
+    assert.ok(pending && pending.checkAt > Date.now())
+    await repo(63).patchJob(id, 63, { pendingBike: { ...pending, checkAt: Date.now() } })
+  }
+  try {
+    uploadMode = 'delayed'
+    await runCheck()
+    await waitForBike(id, 63, 1)
+    assert.equal(bikeUpdates.length, before)
+  } finally {
+    uploadMode = 'success'
+  }
+  await runCheck()
+  await waitForBike(id, 63)
+  assert.deepEqual(bikeUpdates.slice(before), [
+    { path: '/api/v3/activities/500', body: { gear_id: 'b654' }, auth: 'Bearer secret-access-63' },
+  ])
+  await c.request(routes.stitches.status.href({ id }))
+  assert.equal((await job(id, 63))?.state, 'complete')
+  assert.equal((await job(id, 63))?.pendingBike, undefined)
+  assert.equal(bikeUpdates.length, before + 1)
+})
+
+test('a rejected bike on an immediate upload leaves the new ride complete and cannot resubmit', async () => {
+  const c = new Client()
+  await c.login(62)
+  const source = makeMerge()
+  for (const { activity } of source.records) activity.gear_id = 'b321'
+  const { id } = await newJob(62, source)
+  const path = routes.stitches.upload.href({ id })
+  const before = uploads
+  const updates = bikeUpdates.length
+  uploadMode = 'immediate'
+  bikeStatus = 400
+  try {
+    await confirmTestRemoval(c, id)
+    await c.post(path, confirmation)
+    await waitForBike(id, 62)
+    await c.post(path, confirmation)
+    assert.equal(uploads, before + 1)
+    assert.equal((await job(id, 62))?.state, 'complete')
+    assert.deepEqual(bikeUpdates.slice(updates), [
+      {
+        path: '/api/v3/activities/501',
+        body: { gear_id: 'b321' },
+        auth: 'Bearer secret-access-62',
+      },
+    ])
+  } finally {
+    uploadMode = 'success'
+    bikeStatus = 200
+  }
+})
+
+test('duplicate uploads and disconnects cancel any bike assignment', async () => {
+  const c = new Client()
+  await c.login(64)
+  const source = makeMerge()
+  for (const { activity } of source.records) activity.gear_id = 'b654'
+  const { id } = await newJob(64, source)
+  const path = routes.stitches.upload.href({ id })
+  const before = bikeUpdates.length
+  const sql = await server.getWorker().getDurableObjectStorage('ATHLETES', { name: '64' })
+  const checks = () => sql.exec('SELECT job FROM bike_checks')
+  try {
+    uploadMode = 'duplicate'
+    await confirmTestRemoval(c, id)
+    await c.post(path, confirmation)
+    assert.equal((await job(id, 64))?.state, 'duplicate')
+    assert.deepEqual(await checks(), [])
+  } finally {
+    uploadMode = 'success'
+  }
+  await confirmTestRemoval(c, id)
+  await c.post(path, confirmation)
+  assert.equal((await checks()).length, 1)
+  await c.post(routes.auth.disconnect.href(), {})
+  assert.deepEqual(await checks(), [])
+  assert.equal(bikeUpdates.length, before)
+})
+
+test('mixed bikes and missing gear leave Strava defaults alone even with a forged bike field', async () => {
+  const c = new Client()
+  await c.login(65)
+  const before = bikeUpdates.length
+  for (const gear of ['b789', null]) {
+    const source = makeMerge()
+    source.records[0].activity.gear_id = 'b123'
+    source.records[1].activity.gear_id = gear
+    const { id } = await newJob(65, source)
+    await confirmTestRemoval(c, id)
+    await c.post(routes.stitches.upload.href({ id }), { ...confirmation, gear_id: 'b123' })
+    assert.equal((await job(id, 65))?.pendingBike, undefined)
+    await c.request(routes.stitches.status.href({ id }))
+    assert.equal((await job(id, 65))?.state, 'complete')
+  }
+  assert.equal(bikeUpdates.length, before)
+})
+
 test('concurrent status transitions identify one completion and reject late outcomes', async () => {
   const c = new Client()
   await c.login(6)

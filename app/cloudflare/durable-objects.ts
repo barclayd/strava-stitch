@@ -4,6 +4,7 @@ import { AthleteRepository, type SqlDatabase, type SqlValue } from '../data/athl
 import { readConfig } from '../data/config.ts'
 import { seal, unseal } from '../data/encryption.ts'
 import { exchangeWithConfig, StravaError } from '../data/strava.ts'
+import { applyBike } from '../data/upload-bike.ts'
 import type { Account, Job, JobPatch } from '../data/store.ts'
 import type { StoredMerge } from '../data/preview-storage.ts'
 
@@ -56,16 +57,32 @@ export class AthleteData extends DurableObject<Env> {
   jobs(owner: number) {
     return this.repository.jobs(owner)
   }
-  patchJob(id: string, owner: number, patch: JobPatch, expectedState?: Job['state']) {
-    return this.repository.patchJob(id, owner, patch, expectedState)
+  async patchJob(id: string, owner: number, patch: JobPatch, expectedState?: Job['state']) {
+    const saved = this.repository.patchJob(id, owner, patch, expectedState)
+    if (saved?.pendingBike && (patch.pendingBike || patch.state === 'complete'))
+      await this.wakeBy(saved.pendingBike.checkAt)
+    return saved
+  }
+  private async wakeBy(time: number) {
+    const next = await this.ctx.storage.getAlarm()
+    if (next === null || next > time) await this.ctx.storage.setAlarm(time)
   }
   claimUpload(id: string, owner: number, title: string, description?: string) {
     return this.repository.claimUpload(id, owner, title, description)
   }
   async alarm() {
     this.repository.expire()
+    const check = this.repository.nextBikeCheck()
+    if (check && check.due <= Date.now()) {
+      const job = this.repository.metadata(check.job)
+      if (job?.pendingBike) await applyBike(this.repository, job, () => this.credentials())
+      else this.ctx.storage.sql.exec('DELETE FROM bike_checks WHERE job=?', check.job)
+    }
     const remaining = this.ctx.storage.sql.exec('SELECT id FROM jobs LIMIT 1').toArray()
-    if (remaining.length) await this.ctx.storage.setAlarm(Date.now() + 3600000)
+    if (remaining.length) {
+      const next = this.repository.nextBikeCheck()
+      await this.wakeBy(Math.min(Date.now() + 3600000, next?.due ?? Infinity))
+    }
   }
   async credentials(): Promise<Account | undefined> {
     const current = this.repository.account()

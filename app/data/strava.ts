@@ -131,10 +131,43 @@ export async function streams(id: number, activityId: number): Promise<Streams> 
 export type Upload = {
   id?: number
   id_str?: string
-  activity_id?: number
+  activity_id?: number | null
   error?: string
   status?: string
 }
+
+/** Only ever change the bike on the activity created by a confirmed upload. */
+export async function setUploadedBike(auth: Account, activityId: number, bikeId: string) {
+  if (
+    !auth.scope.includes('activity:write') ||
+    !Number.isSafeInteger(activityId) ||
+    activityId <= 0
+  )
+    return
+  const response = await fetch(API + '/activities/' + activityId, {
+    method: 'PUT',
+    headers: { Authorization: 'Bearer ' + auth.access_token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ gear_id: bikeId }),
+    signal: AbortSignal.timeout(5000),
+    redirect: 'manual',
+  })
+  await response.body?.cancel()
+  if (!response.ok) throw new StravaError(response.status, 'Strava could not set the bike.')
+}
+
+export async function uploadedActivity(auth: Account, uploadId: number) {
+  const response = await fetch(API + '/uploads/' + uploadId, {
+    headers: { Authorization: 'Bearer ' + auth.access_token },
+    signal: AbortSignal.timeout(5000),
+    redirect: 'manual',
+  })
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw new StravaError(response.status, 'Strava could not check the upload.')
+  }
+  return readJson<Upload>(response)
+}
+
 export async function upload(
   id: number,
   file: UploadFile,

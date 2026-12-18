@@ -284,7 +284,7 @@ export default createController(routes.stitches, {
           `stitch-${claimed.id}.${file.format}`,
           claimed.description ?? mergedDescription(j.merge),
         )
-        await updateStatus(claimed, result)
+        await updateStatus(claimed, result, j.merge)
       } catch (error) {
         // Do not retry a request that might already have reached Strava.
         claimed.state =

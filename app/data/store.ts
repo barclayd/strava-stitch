@@ -22,6 +22,7 @@ export type Job = {
   state: 'ready' | 'submitting' | 'processing' | 'duplicate' | 'failed' | 'unknown' | 'complete'
   uploadId?: number
   activityId?: number
+  pendingBike?: { id: string; sourceIds: number[]; checkAt: number; attempts: number }
   error?: string
   removalConfirmed?: boolean
   photos?: PhotoManifest
@@ -35,6 +36,7 @@ export type JobPatch = Partial<
     | 'state'
     | 'uploadId'
     | 'activityId'
+    | 'pendingBike'
     | 'error'
     | 'removalConfirmed'
     | 'photos'

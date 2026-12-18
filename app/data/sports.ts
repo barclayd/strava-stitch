@@ -63,6 +63,8 @@ export const sports = {
 
 export type Sport = keyof typeof sports
 export const isSport = (value: string): value is Sport => Object.hasOwn(sports, value)
+export const isCyclingSport = (value: string) =>
+  isSport(value) && (sports[value][1] === 'cycling' || sports[value][1] === 'eBiking')
 export const sportLabel = (value: string) => (isSport(value) ? sports[value][0] : value)
 export function unavailableReason(activity: { sport_type: string; manual?: boolean }) {
   if (activity.manual) return 'Manual entry — no recorded samples to stitch.'

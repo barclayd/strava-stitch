@@ -1,4 +1,4 @@
-import { isSport, unavailableReason } from '../../data/sports.ts'
+import { isCyclingSport, isSport, unavailableReason } from '../../data/sports.ts'
 import type { RecordingFailureReason } from '../../analytics.ts'
 
 export class RecordingValidationError extends Error {
@@ -26,7 +26,7 @@ export type Activity = {
   trainer?: boolean
   athlete?: { id: number }
   map?: { summary_polyline?: string }
-  gear_id?: string
+  gear_id?: string | null
   timezone?: string
   total_photo_count?: number
   photos?: { count?: number }
@@ -61,6 +61,24 @@ export const maxPoints = 200_000
 export const sampleLimit = maxPoints.toLocaleString('en-GB')
 export const sampleLimitMessage = `Choose activities with up to ${sampleLimit} recorded samples in total. No samples have been removed.`
 type ActivityList = { records: { activity: Activity }[] }
+export function mergedBikeId({ records }: ActivityList): string | undefined {
+  const first = records[0]?.activity
+  const bike = first?.gear_id
+  if (
+    !first ||
+    !isCyclingSport(first.sport_type) ||
+    typeof bike !== 'string' ||
+    !/^b[1-9]\d*$/.test(bike)
+  )
+    return
+  if (
+    records.every(
+      ({ activity }) => activity.sport_type === first.sport_type && activity.gear_id === bike,
+    )
+  )
+    return bike
+}
+
 export function mergedTitle(merge: ActivityList): string {
   const combined =
     merge.records
