@@ -1,5 +1,5 @@
 import { guideTopicKeys } from '../guide-topics.ts'
-import type { Handle, RemixNode } from 'remix/ui'
+import type { Handle, RemixNode } from 'remix/component'
 import { routes } from '../routes.ts'
 import { Document } from '../actions/document.tsx'
 import { StravaConnect } from './strava.tsx'

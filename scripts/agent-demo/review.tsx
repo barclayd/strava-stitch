@@ -1,6 +1,6 @@
 import { reviewServer } from './review-server.ts'
-import { renderToString } from 'remix/ui/server'
-import type { Handle } from 'remix/ui'
+import { renderToString } from 'remix/component/server'
+import type { Handle } from 'remix/component'
 import { colours, duration, km, time } from '../../app/actions/public/format.ts'
 import type { Merge } from '../../app/actions/stitches/merge.ts'
 import type { Preview } from './preview.ts'

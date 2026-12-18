@@ -1,5 +1,5 @@
 import { SampleRide } from './public/sample-ride.tsx'
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import { routes } from '../../routes.ts'
 import type { PageSeo } from '../../seo.ts'
 import { Shell } from '../../ui/shell.tsx'

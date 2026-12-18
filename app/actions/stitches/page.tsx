@@ -1,4 +1,4 @@
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import { Shell, Alert } from '../../ui/shell.tsx'
 import { RouteMap } from '../../ui/public/route-map.tsx'
 import { labelColours, duration, km, day, time } from '../public/format.ts'

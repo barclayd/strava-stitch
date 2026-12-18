@@ -1,4 +1,4 @@
-import { clientEntry, on, type Handle } from 'remix/ui'
+import { clientEntry, on, type Handle } from 'remix/component'
 import { routes } from '../../routes.ts'
 import { RouteMap } from '../../ui/public/route-map.tsx'
 import { colours, labelColours, duration, km, day, time, type ActivitySummary } from './format.ts'

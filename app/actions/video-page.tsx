@@ -1,4 +1,4 @@
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import { mergeVideo } from '../merge-video.ts'
 import { routes } from '../routes.ts'
 import type { PageSeo } from '../seo.ts'

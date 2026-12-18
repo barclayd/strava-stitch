@@ -1,4 +1,4 @@
-import { clientEntry, on, ref, type Handle } from 'remix/ui'
+import { clientEntry, on, ref, type Handle } from 'remix/component'
 import { WorkspaceContent } from './workspace.tsx'
 import { RouteMap } from '../../ui/public/route-map.tsx'
 import { ExampleDetails } from '../stitches/public/upload-form.tsx'

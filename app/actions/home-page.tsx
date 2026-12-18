@@ -1,4 +1,4 @@
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import { Shell, Alert } from '../ui/shell.tsx'
 import { Workspace } from './public/workspace.tsx'
 import type { ActivitySummary } from './public/format.ts'

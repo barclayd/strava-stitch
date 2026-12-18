@@ -1,4 +1,4 @@
-import { clientEntry, on, ref, type Handle } from 'remix/ui'
+import { clientEntry, on, ref, type Handle } from 'remix/component'
 
 function elapsed(minutes: number) {
   if (minutes === 0) return 'Just now'

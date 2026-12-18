@@ -1,4 +1,4 @@
-import { clientEntry, on, ref, type Handle } from 'remix/ui'
+import { clientEntry, on, ref, type Handle } from 'remix/component'
 import { routes } from '../../../routes.ts'
 import { ActivityFields } from '../../../ui/activity-fields.tsx'
 import { BackupChecklistBody } from './photo-backup.tsx'

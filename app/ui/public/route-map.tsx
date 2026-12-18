@@ -1,4 +1,4 @@
-import { clientEntry, on, ref, unsafeHTML, type Handle } from 'remix/ui'
+import { clientEntry, on, ref, unsafeHTML, type Handle } from 'remix/component'
 import { colours, type Track } from '../../actions/public/format.ts'
 import type { Basemap } from './basemap.ts'
 

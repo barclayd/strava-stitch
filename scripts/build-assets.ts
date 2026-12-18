@@ -41,7 +41,7 @@ await build({
   sourcemap: false,
   define: { 'process.env.NODE_ENV': '"production"', 'import.meta.hot': 'undefined' },
   jsx: 'automatic',
-  jsxImportSource: 'remix/ui',
+  jsxImportSource: 'remix/component',
 })
 // The MCP host loads one self-contained sandbox document, with no network dependencies.
 const cardStyles = readFileSync('app/actions/agents/public/ride.css', 'utf8')
@@ -58,7 +58,7 @@ await build({
   target: 'es2022',
   minify: true,
   jsx: 'automatic',
-  jsxImportSource: 'remix/ui',
+  jsxImportSource: 'remix/component',
   define: {
     'process.env.NODE_ENV': '"production"',
     'import.meta.hot': 'undefined',

@@ -1,5 +1,5 @@
 import { App } from '@modelcontextprotocol/ext-apps'
-import { createRoot } from 'remix/ui'
+import { createRoot } from 'remix/component'
 import { Ride } from './ride.tsx'
 
 declare const STITCH_CARD_CSS: string
