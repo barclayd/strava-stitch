@@ -521,8 +521,14 @@ svg {
   border-color: #dfe6d5;
 }
 .ride-row.unavailable {
-  cursor: default;
-  background: #f4f5ef;
+  cursor: not-allowed;
+  color: #707572;
+}
+.ride-row.unavailable h3 {
+  font-weight: 500;
+}
+.ride-row.unavailable :is(.ride-topline, .ride-order, p:not(.activity-reason), small) {
+  color: inherit;
 }
 .ride-content .activity-reason {
   display: block;
@@ -548,16 +554,38 @@ svg {
   outline: 3px solid #9ab4a5;
   outline-offset: -3px;
 }
-.selection-box {
+.selection-box,
+.selection-lock {
   height: 17px;
   min-width: 17px;
-  border: 1px solid #d7ded0;
-  border-radius: 4px;
   display: grid;
   place-items: center;
-  color: white;
   margin-top: 25px;
+}
+.selection-box {
+  border: 1px solid #d7ded0;
+  border-radius: 4px;
+  color: white;
   font-size: 11px;
+}
+.selection-lock {
+  align-content: center;
+}
+.selection-lock::before,
+.selection-lock::after {
+  content: '';
+  border: 1.5px solid currentColor;
+}
+.selection-lock::before {
+  width: 6px;
+  height: 5px;
+  border-bottom: 0;
+  border-radius: 5px 5px 0 0;
+}
+.selection-lock::after {
+  width: 11px;
+  height: 8px;
+  border-radius: 3px;
 }
 .selected .selection-box {
   background: #5a7650;
@@ -1720,7 +1748,7 @@ svg {
   .download-link:hover {
     color: #243d17;
   }
-  .ride-row:hover {
+  .ride-row:not(.unavailable, .selected):hover {
     background: #f8faf5;
   }
   .text-button:hover,
@@ -1903,7 +1931,8 @@ svg {
   .ride-topline {
     font-size: 10px;
   }
-  .selection-box {
+  .selection-box,
+  .selection-lock {
     margin-top: 22px;
   }
   .ride-content p {
@@ -2211,12 +2240,13 @@ svg {
   padding: 40px 54px 80px;
   margin: auto;
 }
-/* Keep the corner ribbon clear of instructions while the reader scrolls. */
-body:has(.guide-page) {
+/* Keep the corner ribbon clear of instructions and the signed-in activity picker. */
+body:has(.guide-page, .activities .search) {
   position: relative;
   display: flow-root;
 }
-.guide-page ~ .free-forever-ribbon {
+.guide-page ~ .free-forever-ribbon,
+.main-content:has(.activities .search) ~ .free-forever-ribbon {
   position: absolute;
 }
 .breadcrumbs {
