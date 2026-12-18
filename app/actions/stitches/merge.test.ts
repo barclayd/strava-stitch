@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   merge,
+  mergedBikeId,
   mergedTitle,
   mergedDescription,
   recording,
@@ -62,6 +63,31 @@ test('preserves samples, chronological order, stop, extensions, and normalized c
     m.records.flatMap((r) => r.points.map((p) => p.time)),
   )
 })
+test('keeps a bike only when every part of a cycling activity has the same bike', () => {
+  const bike = (sport_type: string, ...ids: Activity['gear_id'][]) =>
+    mergedBikeId({
+      records: ids.map((gear_id, i) => ({
+        activity: { ...detail(i + 1, '2026-09-06T08:15:00Z'), sport_type, gear_id },
+      })),
+    })
+  for (const sport of [
+    'Ride',
+    'MountainBikeRide',
+    'GravelRide',
+    'EBikeRide',
+    'EMountainBikeRide',
+    'VirtualRide',
+  ])
+    assert.equal(bike(sport, 'b123', 'b123', 'b123'), 'b123')
+  assert.equal(bike('Ride', 'b123', 'b456', 'b123'), undefined)
+  assert.equal(bike('Run', 'b123', 'b123'), undefined)
+  assert.equal(bike('Run', 'g123', 'g123'), undefined)
+  for (const missing of [undefined, null, '', ' ', 'none', 'g123', 'b0', 'b1/2']) {
+    assert.equal(bike('Ride', missing, missing), undefined)
+    assert.equal(bike('Ride', 'b123', missing), undefined)
+  }
+})
+
 test('combines source titles in order within the editable limit without cutting emoji', () => {
   const records = fixture()
   records[0].activity.name = '  Into the hills  '

@@ -25,6 +25,10 @@ export class AthleteRepository {
     db.query(
       'CREATE TABLE IF NOT EXISTS chunks (job TEXT NOT NULL, part INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(job, part))',
     )
+    // Keep the bike and source IDs encrypted with the job.
+    db.query(
+      'CREATE TABLE IF NOT EXISTS bike_checks (job TEXT PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE, due INTEGER NOT NULL)',
+    )
   }
   account(): Account | undefined {
     const value = this.db.query<{ payload: string }>('SELECT payload FROM account LIMIT 1')[0]
@@ -85,7 +89,7 @@ export class AthleteRepository {
     })
     return j
   }
-  private metadata(id: string): JobMetadata | undefined {
+  metadata(id: string): JobMetadata | undefined {
     const row = this.db.query<{ metadata: string }>(
       'SELECT metadata FROM jobs WHERE id=? AND created>=?',
       id,
@@ -112,6 +116,11 @@ export class AthleteRepository {
         return { id, title, state }
       })
   }
+  nextBikeCheck() {
+    return this.db.query<{ job: string; due: number }>(
+      'SELECT job, due FROM bike_checks ORDER BY due LIMIT 1',
+    )[0]
+  }
   patchJob(
     id: string,
     owner: number,
@@ -121,9 +130,29 @@ export class AthleteRepository {
     const metadata = this.metadata(id)
     if (!metadata || metadata.owner !== owner || this.account()?.id !== owner) return undefined
     if (expectedState !== undefined && metadata.state !== expectedState) return undefined
+    if (
+      expectedState === 'processing' &&
+      patch.uploadId !== undefined &&
+      metadata.uploadId !== patch.uploadId
+    )
+      return undefined
     // Late status polls must never move a completed upload backwards.
     if (metadata.state === 'complete' && patch.state && patch.state !== 'complete') return metadata
-    return this.updateMetadata({ ...metadata, ...patch })
+    const updated = { ...metadata, ...patch }
+    if (updated.pendingBike && patch.state === 'complete') updated.pendingBike.checkAt = Date.now()
+    if (updated.state !== 'processing' && updated.state !== 'complete')
+      updated.pendingBike = undefined
+    return this.db.transaction(() => {
+      if (updated.pendingBike && (patch.pendingBike || patch.state === 'complete'))
+        this.db.query(
+          'INSERT OR REPLACE INTO bike_checks (job, due) VALUES (?, ?)',
+          id,
+          updated.pendingBike.checkAt,
+        )
+      else if (metadata.pendingBike && !updated.pendingBike)
+        this.db.query('DELETE FROM bike_checks WHERE job=?', id)
+      return this.updateMetadata(updated)
+    })
   }
   private updateMetadata(updated: JobMetadata) {
     this.db.query('UPDATE jobs SET metadata=? WHERE id=?', seal(updated, this.key), updated.id)
@@ -145,6 +174,9 @@ export class AthleteRepository {
         title,
         description: description ?? metadata.description,
         state: 'submitting',
+        pendingBike: undefined,
+        uploadId: undefined,
+        activityId: undefined,
         error: undefined,
       })
     })

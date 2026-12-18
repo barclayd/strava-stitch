@@ -209,6 +209,10 @@ generated from Wrangler configuration; do not edit them by hand.
   may detect a broader sport from GPX/FIT; check the result. Backup ZIPs contain reconstructed
   sources, the stitched file, sport and description metadata in `activities.json`, and a limitations README.
   These are not original device files.
+- If every ride in a confirmed upload has the same Strava bike, Stitch sets that bike
+  on the new activity once Strava processes it. Missing or conflicting bikes leave
+  Strava’s default in place. The athlete’s Durable Object also checks queued uploads
+  if the browser closes. A bike update failure never retries the upload.
 - Photos are fetched on the private preview using Strava's undocumented activity-photo
   read route (as used by [stravalib](https://stravalib.readthedocs.io/en/latest/reference/api/stravalib.client.Client.get_activity_photos.html)).
   Fetches require ownership, paginate, compare independent photo counts and fail closed on

@@ -5,6 +5,7 @@ import { track } from '../../data/analytics.ts'
 import type { AnalyticsPlacement, ServerEvent } from '../../analytics.ts'
 import {
   merge,
+  mergedBikeId,
   recording,
   maxPoints,
   sampleLimitMessage,
@@ -75,9 +76,17 @@ export async function createPreview(
   }
 }
 
-export async function updateStatus(j: JobMetadata, result: strava.Upload) {
+export async function updateStatus(j: JobMetadata, result: strava.Upload, submitted?: Merge) {
   const previous = j.state
-  if (result.activity_id && Number.isSafeInteger(result.activity_id)) {
+  const uploadId = Number(result.id_str ?? result.id)
+  if (previous === 'processing' && (result.id_str ?? result.id) != null && uploadId !== j.uploadId)
+    throw new Error('Strava returned a different upload. Please check again.')
+  if (
+    !result.error &&
+    result.activity_id &&
+    result.activity_id > 0 &&
+    Number.isSafeInteger(result.activity_id)
+  ) {
     j.state = 'complete'
     j.activityId = result.activity_id
     j.error = undefined
@@ -86,14 +95,16 @@ export async function updateStatus(j: JobMetadata, result: strava.Upload) {
     j.error = String(result.error).slice(0, 500)
   } else {
     j.state = 'processing'
-    const id = Number(result.id_str ?? result.id)
-    if (Number.isSafeInteger(id) && id > 0) j.uploadId = id
+    if (Number.isSafeInteger(uploadId) && uploadId > 0) j.uploadId = uploadId
     else {
       j.state = 'unknown'
       j.error =
         'Strava did not return an upload identifier. Check your account before trying again.'
     }
   }
+  // Only the confirmed upload can request a bike. Status checks cannot choose one.
+  const bike =
+    submitted && previous === 'submitting' && j.removalConfirmed && mergedBikeId(submitted)
   const saved = await patchJob(
     j.id,
     j.owner,
@@ -102,6 +113,16 @@ export async function updateStatus(j: JobMetadata, result: strava.Upload) {
       error: j.error ?? '',
       uploadId: j.uploadId,
       activityId: j.activityId,
+      ...(submitted && bike && (j.state === 'processing' || j.state === 'complete')
+        ? {
+            pendingBike: {
+              id: bike,
+              sourceIds: submitted.records.map(({ activity }) => activity.id),
+              checkAt: Date.now() + 8000,
+              attempts: 0,
+            },
+          }
+        : {}),
       ...(j.state === 'duplicate' ? { removalConfirmed: false } : {}),
     },
     previous,
