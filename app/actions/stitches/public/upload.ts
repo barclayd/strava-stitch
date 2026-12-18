@@ -9,6 +9,14 @@ export type UploadResult = Pick<Job, 'state' | 'activityId' | 'removalConfirmed'
 
 export class PreviewUnavailable extends Error {}
 
+// Keep long-running uploads moving without polling Strava every few seconds for hours.
+export function uploadPollDelay(checks: number) {
+  if (checks < 20) return 6_000
+  if (checks < 40) return 15_000
+  if (checks < 60) return 60_000
+  return 300_000
+}
+
 // Never submit the form a second time to recover a lost response.
 export async function requestUpload(id: string, signal: AbortSignal, form?: FormData) {
   const route = form ? routes.stitches.upload : routes.stitches.status

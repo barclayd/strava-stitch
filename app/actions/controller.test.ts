@@ -657,7 +657,8 @@ test('inline uploads keep the same confirmations and report progress without red
     assert.deepEqual(await accepted.json(), { state: 'processing', removalConfirmed: true })
     const processing = await c.page(routes.stitches.show.href({ id }))
     assert.match(processing.text, /Processing on Strava/)
-    assert.doesNotMatch(processing.text, /id="upload-submit"/)
+    assert.match(processing.text, /update this page automatically/)
+    assert.doesNotMatch(processing.text, /id="upload-submit"|Check status/)
     const pending = await c.request(status)
     assert.deepEqual(await pending.json(), {
       state: 'processing',

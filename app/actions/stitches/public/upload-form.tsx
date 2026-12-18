@@ -1,5 +1,11 @@
 import { clientEntry, on, ref, type Handle } from 'remix/component'
-import { PreviewUnavailable, requestUpload, type Preparation, type UploadResult } from './upload.ts'
+import {
+  PreviewUnavailable,
+  requestUpload,
+  uploadPollDelay,
+  type Preparation,
+  type UploadResult,
+} from './upload.ts'
 import { routes } from '../../../routes.ts'
 import { ActivityFields } from '../../../ui/activity-fields.tsx'
 import { BackupChecklistBody } from './photo-backup.tsx'
@@ -410,19 +416,23 @@ export const UploadPanel = clientEntry(
       panel: HTMLDivElement
 
     const active = () => result.state === 'processing' || result.state === 'submitting'
-    const maxChecks = 40
     const mounted = ref((node: HTMLDivElement, signal) => {
       panel = node
       schedule()
+      window.addEventListener(
+        'online',
+        () => {
+          if (checkError) void check()
+        },
+        { signal },
+      )
       signal.addEventListener('abort', () => clearTimeout(timer))
     })
 
     function schedule() {
       clearTimeout(timer)
-      if (handle.signal.aborted || !active() || pending || unavailable || checks >= maxChecks)
-        return
-      // Back off after two minutes for larger recordings. Never overlap checks.
-      timer = setTimeout(() => void check(), checks < 20 ? 6000 : 15000)
+      if (handle.signal.aborted || !active() || pending || unavailable) return
+      timer = setTimeout(() => void check(), uploadPollDelay(checks))
     }
 
     // Only a user action moves the viewport. Background polling must never
@@ -454,20 +464,18 @@ export const UploadPanel = clientEntry(
       }
     }
 
-    async function check(manual = false) {
+    async function check() {
       if (checking || pending || !active() || unavailable) return
       clearTimeout(timer)
-      if (manual) checks = 0
       checks++
       checking = true
-      handle.update()
       try {
         const next = await requestUpload(handle.props.id, handle.signal)
         if (handle.signal.aborted) return
         apply(next)
       } catch (error) {
         unavailable = error instanceof PreviewUnavailable
-        checkError = 'Couldn’t check the upload. Check your connection and try again.'
+        checkError = 'Couldn’t reach Strava. We’ll try again automatically.'
       } finally {
         checking = false
         if (!handle.signal.aborted) {
@@ -552,13 +560,11 @@ export const UploadPanel = clientEntry(
             {waiting && (
               <p>
                 {checkError ||
-                  (checks >= maxChecks
-                    ? 'Still waiting for Strava. Check again when you’re ready.'
-                    : state === 'processing'
-                      ? 'This can take a few minutes. We’ll check automatically.'
-                      : pending
-                        ? 'Verifying your originals and sending your stitch.'
-                        : 'Waiting for Strava to confirm your upload.')}
+                  (state === 'processing'
+                    ? 'This can take a few minutes. We’ll update this page automatically.'
+                    : pending
+                      ? 'Verifying your originals and sending your stitch.'
+                      : 'Waiting for Strava to confirm your upload.')}
               </p>
             )}
             {complete && <p class="complete-note">{title} is now on Strava.</p>}
@@ -582,18 +588,7 @@ export const UploadPanel = clientEntry(
                 Download {format} <span aria-hidden="true">↓</span>
               </a>
             </>
-          ) : waiting ? (
-            !pending && (
-              <button
-                class="text-button"
-                type="button"
-                disabled={checking}
-                mix={on('click', () => check(true))}
-              >
-                {checking ? 'Checking…' : 'Check status'}
-              </button>
-            )
-          ) : state === 'unknown' ? (
+          ) : waiting ? null : state === 'unknown' ? (
             <>
               <p>{error || 'Check Strava before starting another upload.'}</p>
               <a
