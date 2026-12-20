@@ -71,9 +71,24 @@ const invalidRecordings: {
     streams: { time: { data: [0, 0] } },
   },
   {
-    name: 'fractional timestamp',
+    name: 'negative timestamp',
     reason: 'invalid_timestamp',
-    streams: { time: { data: [0, 0.5] } },
+    streams: { time: { data: [-1, 0] } },
+  },
+  {
+    name: 'backwards timestamp',
+    reason: 'timestamp_backwards',
+    streams: { time: { data: [0, 2, 1] } },
+  },
+  {
+    name: 'conflicting readings at one timestamp',
+    reason: 'timestamp_conflict',
+    streams: { time: { data: [0, 0, 1] }, heartrate: { data: [102, 103, 104] } },
+  },
+  {
+    name: 'timestamps too close to distinguish',
+    reason: 'timestamp_precision',
+    streams: { time: { data: [0, 0.0001] } },
   },
   {
     name: 'invalid GPS',

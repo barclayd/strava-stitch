@@ -63,6 +63,8 @@ export default createController(routes, {
             id: r.id,
             name: r.name,
             start: r.start_date_local ?? r.start_date,
+            startUtc: r.start_date,
+            elapsed: r.elapsed_time,
             distance: r.distance,
             moving: r.moving_time,
             elevation: r.total_elevation_gain,

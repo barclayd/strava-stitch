@@ -42,7 +42,7 @@ export type Point = {
   heartrate?: number
   cadence?: number
 }
-export type Recording = { activity: Activity; points: Point[] }
+export type Recording = { activity: Activity; points: Point[]; combinedSamples?: number }
 export type Join = { seconds: number; metres: number | null; after: number; before: number }
 export type Merge = {
   records: Recording[]
@@ -99,6 +99,7 @@ export const mergedDescription = (merge: ActivityList) =>
     .filter(Boolean)
     .join('\n')
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const maxDateMs = 8_640_000_000_000_000
 export const hasPosition = (p: Point): p is Point & { lat: number; lon: number } =>
   finite(p.lat) && finite(p.lon)
 export const fileFormat = (records: Recording[]) =>
@@ -150,9 +151,9 @@ export function recording(activity: Activity, streams: Streams): Recording {
         'Strava returned incomplete or misaligned samples. Nothing was stitched.',
       )
   }
-  const start = Date.parse(activity.start_date) / 1000
+  const startMs = Date.parse(activity.start_date)
   if (
-    !Number.isFinite(start) ||
+    !Number.isFinite(startMs) ||
     !/(Z|[+-]\d\d:\d\d)$/.test(activity.start_date) ||
     /T00:00:01Z?$/.test(activity.start_date_local ?? '')
   )
@@ -168,14 +169,30 @@ export function recording(activity: Activity, streams: Streams): Recording {
       )
   let lastTime = -1,
     lastDistance = -1
-  const points = times.map((time, i) => {
-    if (!finite(time) || !Number.isInteger(time) || time < 0 || time <= lastTime)
+  const points: Point[] = []
+  for (const [i, time] of times.entries()) {
+    if (!finite(time) || time < 0 || startMs + time * 1000 > maxDateMs)
       throw new RecordingValidationError(
         'invalid_timestamp',
-        'Timestamps must be strictly increasing.',
+        'Strava returned an invalid sample time. Check the original recording before trying again.',
       )
-    lastTime = time
-    const p: Point = { time: start + time }
+    if (time < lastTime)
+      throw new RecordingValidationError(
+        'timestamp_backwards',
+        'Time runs backwards in one recording. Check the original file or choose another activity.',
+      )
+    const previous = points.at(-1)
+    // Keep the source precision for FIT. GPX timestamps use milliseconds.
+    const p: Point = { time: (startMs + time * 1000) / 1000 }
+    if (
+      previous &&
+      time > lastTime &&
+      Math.round(p.time * 1000) <= Math.round(previous.time * 1000)
+    )
+      throw new RecordingValidationError(
+        'timestamp_precision',
+        'Two samples are too close together to distinguish at millisecond precision.',
+      )
     if (gps !== undefined) {
       const ll = gps[i]
       if (
@@ -211,9 +228,27 @@ export function recording(activity: Activity, streams: Streams): Recording {
         p[key] = value
       }
     }
-    return p
-  })
-  return { activity, points }
+    // Only coalesce equal source offsets within one activity. Keep every
+    // measurement and never guess which of two different readings is right.
+    if (previous && time === lastTime) {
+      for (const field of Object.keys(p) as (keyof Point)[]) {
+        if (previous[field] !== undefined && previous[field] !== p[field])
+          throw new RecordingValidationError(
+            'timestamp_conflict',
+            'Two samples at the same time have different readings. Check the original file or choose another activity.',
+          )
+      }
+      Object.assign(previous, p)
+    } else points.push(p)
+    lastTime = time
+  }
+  if (points.length < 2)
+    throw new RecordingValidationError(
+      'invalid_timestamp',
+      'This recording needs at least two distinct sample times.',
+    )
+  const combinedSamples = times.length - points.length
+  return { activity, points, ...(combinedSamples ? { combinedSamples } : {}) }
 }
 
 export function merge(input: Recording[]): Merge {
@@ -229,7 +264,7 @@ export function merge(input: Recording[]): Merge {
     throw new Error(
       'Choose activities with the same sport type. For example, Run and Trail Run are separate sports.',
     )
-  if (input.reduce((n, r) => n + r.points.length, 0) > maxPoints)
+  if (input.reduce((n, r) => n + r.points.length + (r.combinedSamples ?? 0), 0) > maxPoints)
     throw new RecordingValidationError('sample_limit', sampleLimitMessage)
   const records = [...input].sort((a, b) => a.points[0].time - b.points[0].time)
   const joins: Join[] = []
@@ -238,7 +273,7 @@ export function merge(input: Recording[]): Merge {
       next = records[i],
       a = previous.points.at(-1)!,
       b = next.points[0]
-    if (b.time <= a.time)
+    if (Math.round(b.time * 1000) <= Math.round(a.time * 1000))
       throw new Error(
         'These activities overlap. Review or trim the originals before stitching; no samples have been removed.',
       )

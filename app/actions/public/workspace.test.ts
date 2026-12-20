@@ -4,15 +4,19 @@ import { jsx } from 'remix/component/jsx-runtime'
 import { renderToString } from 'remix/component/server'
 import { examplePreview } from '../example.ts'
 import { WorkspaceContent } from './workspace.tsx'
+import type { ActivitySummary } from './format.ts'
 
 const [out, back] = examplePreview.activities
 const virtual = { ...out, id: 3, name: 'Indoor session', sport: 'VirtualRide' }
 const manual = { ...out, id: 4, name: 'Manual ride', unavailable: 'Manual entry' }
 
-async function picker(selected: number[]) {
+async function picker(
+  selected: number[],
+  activities: ActivitySummary[] = [out, virtual, back, manual],
+) {
   const html = await renderToString(
     jsx(WorkspaceContent, {
-      activities: [out, virtual, back, manual],
+      activities,
       connected: true,
       csrf: 'test',
       page: 1,
@@ -20,10 +24,55 @@ async function picker(selected: number[]) {
       example: { selected, onSelection() {}, onPreview() {} },
     }),
   )
-  const rows = html.match(/<label class="ride-row.*?<\/label>/gs) ?? []
-  assert.equal(rows.length, 4)
+  const rows: string[] = html.match(/<label class="ride-row.*?<\/label>/gs) ?? []
+  assert.equal(rows.length, activities.length)
   return { html, rows }
 }
+
+test('overlap locks use elapsed time and include shared endpoints in either direction', async () => {
+  const ride = { ...out, elapsed: 600, moving: 120 }
+  const at = (offset: number, elapsed: number) => ({
+    ...ride,
+    id: offset + 1000,
+    elapsed,
+    startUtc: new Date(Date.parse(ride.startUtc) + offset * 1000).toISOString(),
+  })
+  for (const other of [at(-60, 60), at(-60, 700), at(0, 50), at(300, 10), at(600, 2)]) {
+    for (const [selected, locked] of [
+      [ride, other],
+      [other, ride],
+    ]) {
+      const { rows, html } = await picker([selected.id], [selected, locked])
+      assert.match(rows[0], /checked/)
+      assert.doesNotMatch(rows[0], /disabled/)
+      assert.match(rows[1], /ride-row unavailable/)
+      assert.match(rows[1], /disabled/)
+      assert.match(rows[1], /selection-lock/)
+      assert.doesNotMatch(rows[1], /checked|selection-box/)
+      assert.ok(rows[1].includes(`aria-describedby="activity-${locked.id}-reason"`))
+      assert.ok(rows[1].includes(`id="activity-${locked.id}-reason"`))
+      assert.match(rows[1], /Overlaps with Part 1\./)
+      assert.equal(html.match(/name="activities"/g)?.length, 1)
+    }
+  }
+  const { rows } = await picker([ride.id], [ride, at(-61, 60), at(601, 10), at(10, NaN)])
+  for (const row of rows.slice(1)) assert.doesNotMatch(row, /disabled|checked/)
+})
+
+test('overlap reasons follow the selected parts in UTC order and clear on deselection', async () => {
+  const later = { ...back, start: '2026-09-06T07:00:00Z' }
+  const sameTime = { ...later, id: 5, name: 'Second device' }
+  const activities = [later, sameTime, out, virtual, manual]
+  const { rows } = await picker([later.id, out.id], activities)
+  assert.match(rows[0], /PART 2/)
+  assert.match(rows[1], /Overlaps with Part 2/)
+  assert.match(rows[2], /PART 1/)
+  assert.doesNotMatch(rows[3] + rows[4], /Overlaps/)
+  const earlierOnly = await picker([out.id], activities)
+  assert.doesNotMatch(earlierOnly.rows[1], /disabled|Overlaps/)
+  const cleared = await picker([], activities)
+  assert.doesNotMatch(cleared.rows[1], /disabled|Overlaps/)
+})
 
 test('a ride selection locks virtual rides and explains how to change sports once', async () => {
   const { html, rows } = await picker([out.id])

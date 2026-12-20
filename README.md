@@ -194,7 +194,14 @@ generated from Wrangler configuration; do not edit them by hand.
   All sport types in [Strava's upload API](https://developers.strava.com/docs/uploads/) are
   listed in `app/data/sports.ts`. Manual entries, unsupported types, overlapping recordings,
   and activities without at least two recorded timestamps are rejected. Search by name,
-  date, or sport and selection operate on a page of 30 activities.
+  date, or sport and selection operate on a page of 30 activities. The picker checks
+  UTC start times and elapsed durations, including pauses. Preview still checks
+  the full sample timelines and rejects shared endpoints.
+- Within one recording, samples at the exact same time are combined only if all
+  shared readings agree. Missing readings can be filled from the matching sample.
+  The preview explains when this happens. Raw sample counts still apply to the limit.
+  Conflicting readings, backwards times and recordings with fewer than two distinct
+  times are rejected. Stitch never shifts samples to resolve an overlap.
 - GPS is optional. Exports use GPX when every sample has GPS, otherwise FIT encoded with
   Garmin's FIT SDK. Original timestamps and available GPS, elevation, temperature,
   heart rate, and cadence are preserved at the file format's precision. FIT rounds heart rate and

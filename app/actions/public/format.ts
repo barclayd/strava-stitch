@@ -3,6 +3,8 @@ export type ActivitySummary = {
   id: number
   name: string
   start: string
+  startUtc: string
+  elapsed: number
   distance: number
   moving: number
   elevation: number

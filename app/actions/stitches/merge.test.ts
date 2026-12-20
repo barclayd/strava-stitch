@@ -119,6 +119,66 @@ test('combines nonblank descriptions in chronological order without losing inter
     records[1].activity.description = 'The ride home'
   }
 })
+test('GPX retains fractional offsets and compatible same-time readings without moving the join', () => {
+  const source: Streams = {
+    time: { data: [0, 1.125, 1.125, 1.125, 10], original_size: 5 },
+    latlng: {
+      data: [
+        [51, 0],
+        [51.1, 0],
+        [51.1, 0],
+        [51.1, 0],
+        [51.2, 0],
+      ],
+    },
+    distance: { data: [0, 10, 10, 10, 20] },
+    heartrate: { data: [100, 110, null, 110, 120] },
+    cadence: { data: [70, null, 80, 80, 90] },
+  }
+  const original = structuredClone(source)
+  const first = recording(detail(101, '2026-09-06T08:15:00.250Z'), source)
+  assert.equal(first.combinedSamples, 2)
+  assert.equal(first.points.length, 3)
+  assert.equal(first.points[1].heartrate, 110)
+  assert.equal(first.points[1].cadence, 80)
+  const gpx = toGpx([first], 'Synthetic')
+  assert.deepEqual(
+    [...gpx.matchAll(/<time>(.*?)<\/time>/g)].map((match) => match[1]),
+    ['2026-09-06T08:15:00.250Z', '2026-09-06T08:15:01.375Z', '2026-09-06T08:15:10.250Z'],
+  )
+  assert.deepEqual(source, original)
+  for (const offset of [0, 0.0001]) {
+    const next = recording(detail(102, '2026-09-06T08:15:10.250Z'), { time: { data: [offset, 1] } })
+    assert.throws(() => merge([first, next]), /overlap/)
+  }
+})
+
+test('rejects invalid or conflicting samples even on a repeated timestamp', () => {
+  const activity = detail(1, '2026-09-06T08:15:00Z')
+  const time = { data: [0, 0, 1] }
+  for (const offset of [NaN, Infinity, Number.MAX_VALUE, '1', null, -1]) {
+    assert.throws(() => recording(activity, { time: { data: [0, offset] } }), /invalid sample time/)
+  }
+  for (const stream of [
+    {
+      latlng: {
+        data: [
+          [1, 2],
+          [1, 3],
+          [2, 3],
+        ],
+      },
+    },
+    { distance: { data: [0, 1, 2] } },
+    { temp: { data: [1, 2, 2] } },
+  ] as Streams[])
+    assert.throws(() => recording(activity, { time, ...stream }), /different readings/)
+  assert.throws(
+    () => recording(activity, { time, cadence: { data: [1, NaN, 2] } }),
+    /invalid sensor/,
+  )
+})
+
 test('rejects repeated activities, overlapping times, inconsistent sports, invalid or partial streams', () => {
   const records = fixture()
   assert.throws(() => merge([records[0], records[0]]), /once/)
@@ -135,7 +195,7 @@ test('rejects repeated activities, overlapping times, inconsistent sports, inval
   assert.throws(
     () =>
       recording(detail(103, '2026-09-06T08:15:10Z'), { ...streams, time: { data: [0, 0, 10] } }),
-    /strictly/,
+    /same time have different readings/,
   )
   assert.throws(
     () =>

@@ -172,10 +172,12 @@ export function StitchPage(
               <details class="preservation">
                 <summary>What comes along?</summary>
                 <p>
-                  All {m.pointCount.toLocaleString('en-GB')} recorded samples and their original
-                  timestamps. Available GPS, elevation, temperature, heart rate, and cadence are
-                  included in {format}, at the precision it supports. Recorded distance is included
-                  when complete across all selected activities.
+                  {m.records.some((r) => r.combinedSamples)
+                    ? `Stitch combined matching readings at identical times within a recording. The file contains ${m.pointCount.toLocaleString('en-GB')} distinct samples with their original timestamps.`
+                    : `All ${m.pointCount.toLocaleString('en-GB')} recorded samples and their original timestamps.`}{' '}
+                  Available GPS, elevation, temperature, heart rate, and cadence are included in{' '}
+                  {format}, at the precision it supports. Recorded distance is included when
+                  complete across all selected activities.
                 </p>
                 <p>
                   This is reconstructed from Strava data. Photos, kudos, comments, original laps,

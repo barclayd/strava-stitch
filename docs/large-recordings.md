@@ -67,3 +67,18 @@ and reload, downloads, ZIP contents, confirmed upload to a mock, and completion.
 The FIT round trip checks the maximum sample count with Garmin's decoder.
 Oversized selections fail before saving a preview or sending an upload. Review
 production resource usage and failure categories before any further increase.
+
+## FIT on Cloudflare
+
+The hosted runtime rejects the Garmin SDK's default 500 MiB maximum buffer
+size at construction, even for a small file. Local workerd accepts it. The
+Wrangler aliases in `wrangler.jsonc` keep Garmin's encoder and set the output
+stream maximum to 16 MiB. Even a full record (26 bytes including its header)
+and a fresh definition (36 bytes) per sample fit with room for summaries.
+The SDK grows the buffer in 512 KiB increments.
+
+For large ZIPs the same request encodes both the merged file and its sources.
+Reuse the SDK's record field definitions per encoder to avoid repeated profile
+scans. Only field layouts are cached. When upgrading the SDK, check both
+internal import paths against the production bundle and run the byte comparison
+in `app/cloudflare/fit.test.ts`.

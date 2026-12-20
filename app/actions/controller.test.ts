@@ -987,6 +987,42 @@ test('Worker serves bundled assets, rejects oversized requests, and keeps privat
   assert.equal(tooLarge.status, 413)
 })
 
+test('matching samples at fractional seconds survive preview storage and FIT download', async () => {
+  const c = new Client()
+  await c.login(57)
+  const before = uploads
+  streamOverrides = {
+    101: {
+      time: { data: [0, 1.125, 1.125, 10] },
+      cadence: { data: [80, 83, null, 85] },
+      heartrate: { data: [100, null, 101, 102] },
+    },
+  }
+  try {
+    const created = await c.post('/stitches', { activities: ['102', '101'] })
+    const target = created.headers.get('location')!
+    assert.match(target, /^\/stitches\/.+/)
+    const { text } = await c.page(target)
+    assert.match(text, /combined matching readings/)
+    assert.match(text, /6 distinct samples/)
+    const download = await c.request(
+      routes.stitches.download.href({ id: target.split('/').at(-1)! }),
+    )
+    const decoder = new Decoder(Stream.fromByteArray(new Uint8Array(await download.arrayBuffer())))
+    assert.ok(decoder.checkIntegrity())
+    const { messages, errors } = decoder.read()
+    assert.deepEqual(errors, [])
+    assert.equal(messages.recordMesgs?.length, 6)
+    const point = messages.recordMesgs![1]
+    assert.equal(point.time128, 0.125)
+    assert.equal(point.cadence, 83)
+    assert.equal(point.heartRate, 101)
+    assert.equal(uploads, before)
+  } finally {
+    streamOverrides = {}
+  }
+})
+
 test('unrepresentable FIT values stop before any preview or upload', async () => {
   const c = new Client()
   await c.login(55)
