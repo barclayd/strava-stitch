@@ -73,3 +73,25 @@ test('empty periods and pre-instrumentation history are not treated as perfect r
   assert.match(report, /Preview ≥10s \| —/)
   assert.doesNotMatch(report, /NaN|Infinity/)
 })
+
+test('weekly client comparisons separate apps, mobile web and assistants', () => {
+  const report = healthReport(
+    [
+      row('preview_created', 3, { platform: 'ios' }),
+      row('preview_failed', 1, { platform: 'ios' }),
+      row('preview_created', 2, { platform: 'android' }),
+      row('preview_failed', 1, { platform: 'android', timing: '10_30s' }),
+      row('preview_created', 7, { platform: '' }),
+      row('preview_failed', 4, { placement: 'assistant' }),
+    ],
+    [row('preview_created', 5, { platform: 'ios' })],
+    'weekly',
+  )
+  assert.match(report, /iOS · Preview success \| 3\/4 \(75.0%\) \| 5\/5 \(100.0%\) \| -25.0 pp/)
+  assert.match(report, /Android · Preview success \| 2\/3/)
+  assert.match(report, /Android · preview ≥10s \| 1\/1/)
+  assert.ok(report.includes('| Android | 0 | 0 | 2 | 1 | 0 | 0 | 0 | 0 | 0 |'))
+  assert.ok(report.includes('Assistant · Preview success | 0/4'))
+  assert.match(report, /Web · Preview success \| 7\/7/)
+  assert.match(report, /mobile · Preview success \| 12\/18/)
+})

@@ -290,3 +290,58 @@ test('only allowlisted coarse dimensions leave the server and browsers cannot sp
   }
   assert.equal(points.length, 2)
 })
+
+test('native interactions, request outcomes and delayed events keep separate fixed client labels', () => {
+  const { analytics, points } = fixture('true', request())
+  analytics.attribution = { platform: 'ios' }
+  analytics.track('selection_pair', 'workspace')
+  assert.deepEqual(points[0].blobs, [
+    'selection_pair',
+    'workspace',
+    'unknown',
+    'v1',
+    '',
+    'mobile',
+    '',
+    '',
+    '',
+    '',
+    'ios',
+  ])
+  analytics.track('upload_completed', 'preview', 'unknown', undefined, {
+    format: 'fit',
+    timing: '30_60s',
+    platform: 'android',
+  })
+  assert.deepEqual(points[1].blobs, [
+    'upload_completed',
+    'preview',
+    'unknown',
+    'v1',
+    '',
+    'mobile',
+    '',
+    '',
+    'fit',
+    '30_60s',
+    'ios',
+  ])
+  analytics.attribution = undefined
+  analytics.track('upload_completed', 'preview', 'unknown', undefined, {
+    format: 'fit',
+    platform: 'ios',
+  })
+  assert.equal(points[2].blobs?.length, 10)
+  const background = fixture()
+  background.analytics.track('bike_assigned', 'preview', 'unknown', undefined, {
+    platform: 'android',
+  })
+  assert.equal(background.points[0].blobs?.[10], 'android')
+  background.analytics.track('bike_assigned', 'preview', 'unknown', undefined, {
+    platform: 'private' as 'android',
+  })
+  assert.doesNotMatch(JSON.stringify(background.points), /private/)
+  analytics.enabled = false
+  analytics.track('selection_first', 'workspace')
+  assert.equal(points.length, 3)
+})

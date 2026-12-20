@@ -9,6 +9,7 @@ import type {
 import {
   analyticsOptedOut,
   analyticsPages,
+  nativePlatform,
   channels,
   isGuide,
   timings,
@@ -49,10 +50,13 @@ export function createAnalytics(
     request?.headers.get('Sec-GPC') !== '1' &&
     !analyticsOptedOut(request?.headers.get('Cookie'))
   const device = enabled ? analyticsDevice(request?.headers) : 'unknown'
-  return {
+  const analytics: Analytics = {
     enabled,
     track(event, page, placement = 'unknown', reason, metrics) {
-      if (!enabled) return
+      if (!enabled || !analytics.enabled) return
+      // Use the current client for interactive events. A background expiry or bike
+      // update has no request, so it inherits the preview's client instead.
+      const platform = nativePlatform(request ? analytics.attribution?.platform : metrics?.platform)
       const reasons =
         event === 'preview_failed'
           ? previewFailureReasons
@@ -69,15 +73,16 @@ export function createAnalytics(
             placement,
             'v1',
             reason && reasons.some((allowed) => allowed === reason) ? reason : '',
-            device,
-            ...(metrics
+            platform ? 'mobile' : device,
+            ...(metrics || platform
               ? [
-                  channels.find((value) => value === metrics.channel) ?? '',
-                  analyticsPages.find((value) => isGuide(value) && value === metrics.guide) ?? '',
-                  metrics.format === 'gpx' || metrics.format === 'fit' ? metrics.format : '',
-                  timings.find((value) => value === metrics.timing) ?? '',
+                  channels.find((value) => value === metrics?.channel) ?? '',
+                  analyticsPages.find((value) => isGuide(value) && value === metrics?.guide) ?? '',
+                  metrics?.format === 'gpx' || metrics?.format === 'fit' ? metrics.format : '',
+                  timings.find((value) => value === metrics?.timing) ?? '',
                 ]
               : []),
+            ...(platform ? [platform] : []),
           ],
           doubles: [1],
         })
@@ -86,6 +91,7 @@ export function createAnalytics(
       }
     },
   }
+  return analytics
 }
 
 export const track = (

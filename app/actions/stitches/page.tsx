@@ -1,3 +1,4 @@
+import { routeCoordinates } from './summary.ts'
 import type { Handle } from 'remix/component'
 import { Shell } from '../../ui/shell.tsx'
 import { RouteMap } from '../../ui/public/route-map.tsx'
@@ -6,7 +7,7 @@ import { routes } from '../../routes.ts'
 import type { Job } from '../../data/store.ts'
 import { ExampleDetails, ReviewHeading, UploadPanel } from './public/upload-form.tsx'
 import { StravaConnect } from '../../ui/strava.tsx'
-import { fileFormat, hasPosition, mergedDescription } from './merge.ts'
+import { fileFormat, mergedDescription } from './merge.ts'
 import { sportLabel } from '../../data/sports.ts'
 import { PhotoBackup, BackupChecklist } from './public/photo-backup.tsx'
 import { photoCount } from '../../data/photos.ts'
@@ -43,13 +44,7 @@ export function StitchPage(
     const tracks = m.records.map((r) => ({
       id: r.activity.id,
       name: r.activity.name,
-      coordinates: r.points
-        .filter(hasPosition)
-        .filter(
-          (_p, i) =>
-            i % Math.max(1, Math.floor(r.points.length / 1200)) === 0 || i === r.points.length - 1,
-        )
-        .map((p) => [p.lat, p.lon] as [number, number]),
+      coordinates: routeCoordinates(r),
     }))
     return (
       <Shell

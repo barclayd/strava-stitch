@@ -1,5 +1,5 @@
 import { timings } from '../app/analytics.ts'
-import type { AnalyticsRow } from './analytics-summary.ts'
+import { clients, clientFor, clientCounts, type AnalyticsRow } from './analytics-summary.ts'
 
 const zone = 'Europe/London'
 const day = 86400000
@@ -122,6 +122,16 @@ export function healthReport(current: Rows, prior: Rows, label: string) {
     compare(device + ' · preview ≥10s', slow('preview'), byDevice(current), byDevice(prior))
     compare(device + ' · upload ≥30s', slow('upload'), byDevice(current), byDevice(prior))
   }
+  for (const name of clients) {
+    const filter = (rows: Rows) => rows.filter((row) => clientFor(row) === name)
+    const now = filter(current),
+      before = filter(prior)
+    if (!(now.length || before.length)) continue
+    for (const [step, measure] of Object.entries(rates))
+      compare(name + ' · ' + step, measure, now, before)
+    compare(name + ' · preview ≥10s', slow('preview'), now, before)
+    compare(name + ' · upload ≥30s', slow('upload'), now, before)
+  }
   for (const format of ['fit', 'gpx']) {
     const filtered = (rows: Rows) => rows.filter((r) => r.encoding === format)
     compare(
@@ -138,6 +148,17 @@ export function healthReport(current: Rows, prior: Rows, label: string) {
     )
   }
   compare('Bike assigned / attempted', rate('bike_assigned', 'bike_assigned', 'bike_failed'))
+  lines.push(
+    '',
+    '## Clients this week',
+    '| Client | Connected | Pairs | Previews | Failed previews | Downloads | Started | Completed | Failed, duplicate or unknown | Poll interruptions |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+  )
+  for (const row of clientCounts(current)) lines.push('| ' + Object.values(row).join(' | ') + ' |')
+  lines.push(
+    '',
+    'Mobile device totals include mobile web and native apps. Interruptions can overlap final outcomes.',
+  )
   lines.push('', '## Failures and interruptions')
   const was = issues(prior),
     now = issues(current)

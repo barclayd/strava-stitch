@@ -34,6 +34,34 @@ encoding, Strava processing, polling delays and time away from the page. Failed
 polls and browser interruptions can describe the same incident. Never add them together.
 Missing history, including the rollout week, can distort comparisons.
 
+### Native app comparisons
+
+The iOS and Android apps send the same interaction labels as the corresponding
+website controls to `/mobile/v1/analytics`. This endpoint accepts only an event,
+page and placement. It rejects cookies, origins, credentials, private fields and
+server-only outcomes. The server counts Strava connections, previews, downloads,
+uploads, bike assignment and final outcomes through the shared implementation.
+
+The weekly health report and `npm run analytics` split results by client. An app
+request has `blob6 = mobile` and `blob11 = ios` or `android`. A web browser on a
+phone still contributes to Web and the aggregate mobile category. Use one
+breakdown at a time to avoid double counting. An assistant placement without
+a native client is shown separately. Missing platforms on historical rows
+cannot be backfilled. Treat rows with no coverage as unknown.
+For background expiry and bike updates the server reuses the platform label
+saved with an eligible preview. Interactive events use the requesting client.
+There is no device ID or joining of events across devices.
+
+A guide opens in the browser. Its referral, video page views and return link
+belong to the browser. App launches are page views, separate from 30-minute
+web arrivals or store install counts. The native demo opens inline, so the
+standalone example link and the old web upload button have no counterpart.
+Only the production service records real conversions. During QA exclude the
+device in the app's privacy settings before connecting, including when using
+a physical phone. This suppresses interaction posts and sends a DNT signal
+on API calls and an exclusion flag through browser sign-in. Browser exclusions
+remain separate. A preview created while excluded has no outcome metrics.
+
 ### Additional signals from 20 December 2026
 
 - **Connection.** `oauth_expired`, `oauth_missing_session` and `oauth_invalid_state`
@@ -240,8 +268,9 @@ contents, file names or local preview events are collected.
 Each row contains `blob1 = event`, `blob2 = page`, `blob3 = placement`,
 `blob4 = schema version (v1)`, `blob5 = failure reason or empty string`,
 `blob6 = device category`, and `double1 = 1`. Optional server dimensions are
-`blob7 = source category`, `blob8 = guide`, `blob9 = fit or gpx`, and
-`blob10 = duration band` (boundaries at 2, 5, 10, 30 and 60 seconds). Existing
+`blob7 = source category`, `blob8 = guide`, `blob9 = fit or gpx`,
+`blob10 = duration band` (boundaries at 2, 5, 10, 30 and 60 seconds), and
+`blob11 = native platform` (empty outside the apps). Existing
 event names, dimension positions and v1 queries remain valid. Older rows have an
 empty device field. `index1` is the event name and
 Cloudflare supplies the timestamp and sampling weight. Page labels are `home`,
@@ -318,11 +347,11 @@ Always account for Cloudflare sampling when querying:
 
 ```sql
 SELECT blob1 AS event, blob2 AS page, blob3 AS placement, blob5 AS reason, blob6 AS device,
-       SUM(_sample_interval * double1) AS total
+       blob11 AS platform, SUM(_sample_interval * double1) AS total
 FROM strava_stitch_funnel
 WHERE timestamp >= NOW() - INTERVAL '7' DAY AND blob4 = 'v1'
-GROUP BY event, page, placement, reason, device
-ORDER BY event, page, placement, reason, device
+GROUP BY event, page, placement, reason, device, platform
+ORDER BY event, page, placement, reason, device, platform
 ```
 
 This query gives daily totals for trends:

@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Stitch" parent="@style/StitchBase" />
+    <style name="StitchBase" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#345e51</item>
+    </style>
+</resources>

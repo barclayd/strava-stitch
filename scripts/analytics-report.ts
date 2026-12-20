@@ -1,5 +1,5 @@
 import { loadFunnel } from './funnel.ts'
-import { analyticsDeviceSummary, analyticsSummary } from './analytics-summary.ts'
+import { analyticsDeviceSummary, analyticsSummary, clientCounts } from './analytics-summary.ts'
 
 if (process.argv.includes('--help')) {
   console.log(
@@ -27,6 +27,8 @@ if (process.argv.includes('--help')) {
     )
     console.log('Demo exploration (separate from real outcomes):')
     console.table(summary.demo)
+    console.log('Client event counts')
+    console.table(clientCounts(rows))
     console.log('Device event counts (not_recorded = historical events without a device category):')
     console.table(devices.counts)
     const percent = (rate: number | null) => (rate === null ? 'n/a' : `${rate.toFixed(1)}%`)
@@ -44,12 +46,12 @@ if (process.argv.includes('--help')) {
       'These are event ratios, not unique-user conversion rates. Reconnects, retries, reporting boundaries and device changes can put ratios above 100%. Small counts are not reliable experiment results.',
     )
     console.log(
-      'Device categories describe the browser making each request and are approximate; some tablets report as desktops. Historical events cannot be assigned a device.',
+      'Device categories are approximate. The mobile category includes both native apps. Some tablets report as desktops.',
     )
     console.log(
       'Downloads count files served, not confirmed saves. Earlier testing traffic cannot be removed retrospectively.',
     )
-    console.log('All events, broken down by page, placement, reason and device:')
+    console.log('All events by page, placement, reason, device and platform')
     console.table(rows)
     if (!rows.length) console.log('No recorded events in this period.')
   } catch (error) {

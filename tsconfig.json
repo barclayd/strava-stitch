@@ -15,6 +15,6 @@
     "jsxImportSource": "remix/component",
     "noEmit": true
   },
-  "include": ["app", "scripts", "worker.ts", "worker-configuration.d.ts"],
+  "include": ["app", "scripts", "mobile/design", "worker.ts", "worker-configuration.d.ts"],
   "exclude": ["dist"]
 }

@@ -6,11 +6,44 @@ export type AnalyticsRow = {
   placement: string
   reason?: string
   device?: string
+  platform?: string
   channel?: string
   guide?: string
   encoding?: string
   timing?: string
   total: number | string
+}
+
+export const clients = ['iOS', 'Android', 'Web', 'Assistant'] as const
+export function clientFor(row: AnalyticsRow) {
+  if (row.platform === 'ios') return 'iOS'
+  if (row.platform === 'android') return 'Android'
+  return row.placement === 'assistant' ? 'Assistant' : 'Web'
+}
+
+export function clientCounts(rows: AnalyticsRow[]) {
+  return clients.flatMap((client) => {
+    const subset = rows.filter((row) => clientFor(row) === client)
+    if (!subset.length) return []
+    const sum = (...events: string[]) =>
+      subset
+        .filter((row) => events.includes(row.event))
+        .reduce((n, row) => n + Number(row.total), 0)
+    return [
+      {
+        client,
+        connected: sum('strava_connected'),
+        pairs: sum('selection_pair'),
+        previews: sum('preview_created'),
+        previewFailures: sum('preview_failed'),
+        downloads: sum('activity_downloaded'),
+        started: sum('upload_started'),
+        completed: sum('upload_completed'),
+        uploadFailures: sum('upload_failed', 'upload_duplicate', 'upload_unknown'),
+        interrupted: sum('upload_poll_interrupted'),
+      },
+    ]
+  })
 }
 
 export function analyticsDeviceSummary(rows: AnalyticsRow[]) {

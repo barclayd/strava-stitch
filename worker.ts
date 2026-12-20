@@ -1,3 +1,5 @@
+import { serveMobile } from './app/actions/mobile/api.ts'
+import { nativePlatform } from './app/analytics.ts'
 import { packMerge, unpackMerge } from './app/data/preview-storage.ts'
 import { recentStitch, recordCompletion } from './app/data/recent-stitch.ts'
 import { isService, serveAgent } from './app/actions/agents/http.ts'
@@ -69,6 +71,7 @@ export function createRuntime(env: Env, request?: Request, ctx?: ExecutionContex
         athlete(owner).claimUpload(id, owner, title, description),
       credentials: (owner) => athlete(owner).credentials(),
     },
+    mobile: (key) => env.SESSIONS.getByName(key),
     sessions: persistentSessions({
       read: (id) => env.SESSIONS.getByName(id).read(),
       save: (id, data) => env.SESSIONS.getByName(id).save(data),
@@ -224,6 +227,19 @@ export default {
       }
       const bounded = await boundedRequest(request)
       if (!bounded) return unindexedError('Request too large.', 413)
+      if (
+        url.pathname.startsWith('/mobile/') &&
+        url.pathname !== routes.appAuth.authorize.href() &&
+        url.pathname !== routes.appAuth.callback.href()
+      )
+        return withRuntime(runtime, () => serveMobile(bounded))
+      if (
+        url.pathname === routes.demoDownload.href() &&
+        nativePlatform(request.headers.get('X-Stitch-Platform'))
+      )
+        runtime.analytics.attribution = {
+          platform: nativePlatform(request.headers.get('X-Stitch-Platform')),
+        }
       const response = await withRuntime(runtime, () => router.fetch(bounded))
       if (response.headers.get('X-Robots-Tag')?.startsWith('index,'))
         response.headers.set('Link', links)
