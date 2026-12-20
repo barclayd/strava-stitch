@@ -96,7 +96,7 @@ export const palette = {
   stitching: colour('.toast-patch', 'outline'),
 }
 export const sizes = {
-  gutter: px('.main-content', 'padding-left'),
+  gutter: px(':root', '--page-gutter'),
   buttonRadius: px('.button', 'border-radius'),
   buttonHeight: px('.button', 'min-height'),
   panelRadius: px('.activities', 'border-radius'),
