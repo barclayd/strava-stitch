@@ -25,7 +25,7 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
             </p>
             <GuideActions csrf={handle.props.csrf} firstname={handle.props.firstname} />
             <p class="article-byline">
-              By <a href={routes.privacy.href() + '#support'}>Barksoft Ltd.</a>
+              By <a href={routes.support.href()}>Barksoft Ltd.</a>
               <span aria-hidden="true">·</span>Updated{' '}
               <time dateTime={guideUpdated}>14 December 2026</time>
             </p>

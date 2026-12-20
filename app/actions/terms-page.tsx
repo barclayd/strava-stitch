@@ -103,8 +103,9 @@ export function TermsPage(handle: Handle<{ csrf: string; firstname?: string; seo
         </p>
         <h2 id="contact">Contact us</h2>
         <p>
-          Email <a href="mailto:admin@danbarclay.dev">admin@danbarclay.dev</a> for help or to raise
-          a concern. Please leave passwords, access tokens and private files out of your message.
+          Visit <a href={routes.support.href()}>Stitch support</a> or email{' '}
+          <a href="mailto:admin@danbarclay.dev">admin@danbarclay.dev</a> for help or to raise a
+          concern. Please leave passwords, access tokens and private files out of your message.
         </p>
         <p>
           <a href="https://find-and-update.company-information.service.gov.uk/company/16059631">

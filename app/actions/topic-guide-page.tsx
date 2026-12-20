@@ -28,7 +28,7 @@ export function TopicGuidePage(
               <p class="guide-deck">{topic.intro}</p>
               <GuideActions csrf={handle.props.csrf} firstname={handle.props.firstname} />
               <p class="article-byline">
-                By <a href={routes.privacy.href() + '#support'}>Barksoft Ltd.</a>
+                By <a href={routes.support.href()}>Barksoft Ltd.</a>
                 <span aria-hidden="true">·</span>Updated{' '}
                 <time dateTime={topic.updated}>
                   {new Date(topic.updated + 'T00:00:00Z').toLocaleDateString('en-GB', {

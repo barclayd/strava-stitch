@@ -14,6 +14,7 @@ import { activitySummary } from './stitches/summary.ts'
 import type { ActivitySummary } from './public/format.ts'
 import { exampleRecords, exampleMerge, examplePreview } from './example.ts'
 import { ExamplePage } from './example-page.tsx'
+import { AppPrivacyPage, SupportPage } from './support-pages.tsx'
 import { TermsPage } from './terms-page.tsx'
 import { PrivacyPage } from './privacy-page.tsx'
 import { AgentsPage, FilesPage } from './agents/pages.tsx'
@@ -90,6 +91,26 @@ export default createController(routes, {
           firstname={await guideFirstname(session)}
           csrf={getCsrfToken(context)}
           seo={pageSeo('terms', context.url, typeof session.get('athleteId') === 'number')}
+        />,
+      )
+    },
+    async support(context) {
+      const session = context.get(Session)
+      return context.render(
+        <SupportPage
+          firstname={await guideFirstname(session)}
+          csrf={getCsrfToken(context)}
+          seo={pageSeo('support', context.url, typeof session.get('athleteId') === 'number')}
+        />,
+      )
+    },
+    async appPrivacy(context) {
+      const session = context.get(Session)
+      return context.render(
+        <AppPrivacyPage
+          firstname={await guideFirstname(session)}
+          csrf={getCsrfToken(context)}
+          seo={pageSeo('appPrivacy', context.url, typeof session.get('athleteId') === 'number')}
         />,
       )
     },

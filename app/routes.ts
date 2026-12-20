@@ -5,6 +5,8 @@ export const routes = route({
   home: publicPages.home.path,
   terms: get(publicPages.terms.path),
   privacy: get(publicPages.privacy.path),
+  appPrivacy: get(publicPages.appPrivacy.path),
+  support: get(publicPages.support.path),
   analyticsPreference: post('/privacy/analytics'),
   guide: get(publicPages.guide.path),
   agents: get(publicPages.agents.path),

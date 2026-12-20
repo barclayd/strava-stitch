@@ -45,6 +45,10 @@ export function PrivacyPage(
         </p>
         <h2 id="mobile">Using the mobile apps</h2>
         <p>
+          See <a href={routes.appPrivacy.href()}>app privacy and your choices</a> for a summary of
+          what we collect and how to change your settings on iPhone, iPad or Android.
+        </p>
+        <p>
           When you connect from the iOS or Android app, you approve access in your browser. Stitch
           keeps your Strava tokens on the server. Your device uses the iOS Keychain or Android
           Keystore to protect a separate Stitch session that lasts up to seven days. Signing out
@@ -195,11 +199,11 @@ export function PrivacyPage(
         )}
         <h2 id="support">Support & data requests</h2>
         <p>
-          Contact Barksoft Ltd. at <a href="mailto:admin@danbarclay.dev">admin@danbarclay.dev</a>{' '}
-          for help with Stitch, access to your stored data, or removal requests. Please do not send
-          passwords, access tokens, or private activity files in your first message. For settings
-          and activities held by Strava, visit{' '}
-          <a href="https://www.strava.com/settings">your Strava account</a>.
+          Visit <a href={routes.support.href()}>Stitch support</a> or email Barksoft Ltd. at{' '}
+          <a href="mailto:admin@danbarclay.dev">admin@danbarclay.dev</a> for help with Stitch,
+          access to your stored data, or removal requests. Please do not send passwords, access
+          tokens, or private activity files in your first message. For settings and activities held
+          by Strava, visit <a href="https://www.strava.com/settings">your Strava account</a>.
         </p>
       </main>
     </Shell>

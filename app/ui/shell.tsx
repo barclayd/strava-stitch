@@ -103,7 +103,7 @@ export function Shell(
           <a data-rmx-document href={routes.agents.href()}>
             AI assistants
           </a>
-          <a href={routes.privacy.href() + '#support'}>Support</a>
+          <a href={routes.support.href()}>Support</a>
         </div>
       </footer>
       <aside class="free-forever-ribbon" aria-label="Free activity merging">

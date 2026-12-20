@@ -269,8 +269,8 @@ export const guideSections: Record<GuideTopic, Section[]> = {
           </dl>
           <p>
             In Stitch, return to the existing preview to check its upload status. If it needs
-            review, <a href={routes.privacy.href() + '#support'}>contact Stitch support</a>. Keep
-            your originals while the outcome is uncertain.
+            review, <a href={routes.support.href()}>contact Stitch support</a>. Keep your originals
+            while the outcome is uncertain.
           </p>
         </>
       ),

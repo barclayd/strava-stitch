@@ -88,6 +88,8 @@ export const analyticsPages = [
   'stopGuide',
   'compareGuide',
   'privacy',
+  'appPrivacy',
+  'support',
   'terms',
 ] as const
 export type AnalyticsPage = (typeof analyticsPages)[number]

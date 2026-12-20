@@ -147,7 +147,7 @@ test('public production pages send complete, consistent SEO in the initial HTML'
     assert.ok(html.includes(`property="og:image:height" content="${height}"`))
     assert.match(html, /name="twitter:card" content="summary_large_image"/)
     assert.equal((html.match(/<h1[ >]/g) ?? []).length, 1)
-    if (key !== 'privacy' && key !== 'terms') {
+    if (!['privacy', 'terms', 'appPrivacy', 'support'].includes(key)) {
       const raw = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]
       const graph = JSON.parse(raw)['@graph']
       const type =
@@ -219,6 +219,8 @@ test('analytics supports every page without exposing paths, and respects browser
     [publicPages.agents.path, 'agents'],
     [publicPages.files.path, 'files'],
     ['/privacy', 'privacy'],
+    ['/app-privacy', 'appPrivacy'],
+    ['/support', 'support'],
     ['/terms', 'terms'],
     ...guideTopicKeys.map((key) => [guideTopics[key].path, key]),
   ]) {
@@ -731,4 +733,33 @@ test('a download records only the preview outcome flag and excluded previews sta
   await sql.exec('UPDATE jobs SET created=0')
   assert.equal((await repo.jobs(owner)).length, 0)
   assert.equal((await sql.exec('SELECT job FROM chunks')).length, 0)
+})
+
+test('App Store links provide public support and privacy choices without signing in', async () => {
+  const support = await (await get('/support')).text()
+  const privacy = await (await get('/app-privacy')).text()
+  for (const path of ['/support', '/app-privacy']) {
+    assert.equal((await get(path, 'HEAD')).status, 200)
+  }
+  for (const html of [support, privacy]) {
+    assert.match(html, /href="mailto:admin@danbarclay\.dev"/)
+    assert.doesNotMatch(html, /href="tel:|<address\b/)
+    for (const [, anchor] of html.matchAll(/href="#([\w-]+)"/g)) {
+      assert.ok(html.includes('id="' + anchor + '"'), anchor)
+    }
+  }
+  assert.ok(
+    support.includes('https://find-and-update.company-information.service.gov.uk/company/16059631'),
+  )
+  assert.ok(support.includes('href="/app-privacy"'))
+  assert.ok(privacy.includes('id="disconnect"'))
+  assert.match(privacy, /Exclude this device from interaction counts/)
+  assert.match(privacy, /Anonymous analytics/)
+  assert.ok(privacy.includes('href="/privacy#disconnect"'))
+  assert.ok(privacy.includes('href="/privacy#analytics"'))
+  const policy = await (await get('/privacy')).text()
+  for (const id of ['analytics', 'disconnect', 'support'])
+    assert.ok(policy.includes('id="' + id + '"'))
+  assert.ok(policy.includes('href="/app-privacy"'))
+  assert.ok((await (await get('/')).text()).includes('href="/support"'))
 })
