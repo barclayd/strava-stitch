@@ -64,6 +64,22 @@ export const publicPages = {
     imageAlt:
       'Stitch: Combine your Strava activities in seconds. Free to use, always. Two activities with the pause preserved.',
   },
+  support: {
+    path: '/support',
+    title: 'Stitch Support & Contact',
+    description:
+      'Get help choosing activities, checking an upload or recovering a backup. Contact Barksoft Ltd. about Stitch on iPhone, iPad, Android or the web.',
+    image: '/images/stitch-social.png',
+    imageAlt: 'Two recordings combined into one activity in Stitch.',
+  },
+  appPrivacy: {
+    path: '/app-privacy',
+    title: 'App Privacy & Your Choices | Stitch',
+    description:
+      'See which data Stitch uses when you connect Strava, what stays on your device, and how to turn off analytics, remove your connection or request your data.',
+    image: '/images/stitch-social.png',
+    imageAlt: 'Two recordings combined into one activity in Stitch.',
+  },
   ...guideTopics,
 } as const
 export type PublicPage = keyof typeof publicPages
@@ -122,7 +138,7 @@ const publisher = {
   '@type': 'Organization',
   '@id': publicOrigin + '/#organization',
   name: 'Barksoft Ltd.',
-  url: publicOrigin + '/privacy#support',
+  url: publicOrigin + publicPages.support.path,
 }
 function homeSchema(): Record<string, unknown> {
   return {
