@@ -209,6 +209,8 @@ test('FIT encodes fractional measurements and subsecond starts at the supported 
 })
 
 test('FIT rejects out-of-range values before they can wrap or disappear', () => {
+  const close = records('Ride', { time: { data: [0, 0.0038, 1] } })
+  assert.throws(() => checkExport(close), /too close together/)
   for (const [key, value] of [
     ['heartrate', 255],
     ['cadence', 255],

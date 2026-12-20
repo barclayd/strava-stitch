@@ -225,11 +225,16 @@ Known recording validation failures use the following fixed reasons.
 | `misaligned_streams` | Streams are incomplete, have different lengths, or disagree with their original sample count |
 | `missing_start_time` | The original start time is invalid, lacks a timezone, or is unavailable |
 | `incomplete_summary` | Distance, moving time, or elevation gain is missing, invalid, or negative |
-| `invalid_timestamp` | A recorded timestamp is invalid, fractional, negative, repeated, or out of order |
+| `invalid_timestamp` | A sample time is invalid, negative or outside the date range, or the activity has fewer than two distinct times |
+| `timestamp_backwards` | Sample times go backwards within one activity |
+| `timestamp_conflict` | Two samples at the same time disagree on a sensor value, distance or position |
+| `timestamp_precision` | Distinct sample times coincide at millisecond precision |
 | `invalid_gps` | A recorded coordinate is malformed or outside the valid range |
 | `invalid_sensor` | A provided sensor sample is not a finite number |
 | `distance_backwards` | Recorded distance is negative or decreases between samples |
 
+Before 20 December 2026, `invalid_timestamp` also included all fractional, repeated
+and out-of-order offsets. Include the three new reasons when comparing periods.
 These reasons come from typed validation errors, not exception message matching.
 Unexpected recording errors retain `recording_validation`. Diagnostic codes do not
 change validation behavior. Only the fixed reason is stored; no sample
