@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "wrangler dev --port 44100",
     "build:assets": "node scripts/build-assets.ts",
+    "mobile:design": "node mobile/design/generate.ts",
+    "mobile:check": "node mobile/design/generate.ts --check",
     "health": "node scripts/health.ts",
     "analytics": "node scripts/analytics-report.ts",
     "build": "wrangler deploy --env production --dry-run --outdir dist/worker",
@@ -12,7 +14,7 @@
     "test": "NODE_ENV=test node --import remix/node-tsx --test --test-concurrency=1",
     "typecheck": "tsc --noEmit",
     "types": "wrangler types --env-interface Env --include-runtime false && prettier --write worker-configuration.d.ts",
-    "format": "prettier --check app scripts worker.ts worker-configuration.d.ts wrangler.jsonc tsconfig.json public/styles.css package.json",
+    "format": "prettier --check app scripts mobile/design/*.ts worker.ts worker-configuration.d.ts wrangler.jsonc tsconfig.json public/styles.css package.json",
     "demo:agent": "node --import remix/node-tsx scripts/agent-demo/client.ts",
     "visibility": "node --import remix/node-tsx scripts/visibility/run.ts",
     "directory": "node --import remix/node-tsx scripts/assistant-directory.ts"
