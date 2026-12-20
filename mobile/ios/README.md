@@ -18,7 +18,7 @@ xcodebuild -project mobile/ios/Stitch.xcodeproj -scheme Stitch \
   -clonedSourcePackagesDirPath "$PWD/tmp/ios/spm" \
   -parallel-testing-enabled NO build test
 xcrun simctl install "$udid" tmp/ios/build/Build/Products/Debug-iphonesimulator/Stitch.app
-xcrun simctl launch --terminate-running-process "$udid" com.barksoft.stitch -excludeAnalytics
+xcrun simctl launch --terminate-running-process "$udid" com.danbarclay.stitch -excludeAnalytics
 ```
 
 The launch flag bypasses saved sessions, disables analytics and hides live community notifications. For an account test, launch without the flag against the deployed API. Debug builds and simulators default to excluding analytics. A physical-device Release build follows the website’s default. **Privacy preferences** lets the user opt out separately on that device. Automated tests use synthetic responses and suppress analytics.
@@ -41,6 +41,7 @@ xcodebuild -project mobile/ios/Stitch.xcodeproj -scheme Stitch -configuration Re
 
 ## Private data and release checks
 
+- The Apple bundle ID is `com.danbarclay.stitch`. Keep the shared OAuth callback scheme independent of the bundle ID.
 - The system authentication session uses state and S256 PKCE. The callback accepts only the pending code and matching state at `com.barksoft.stitch://auth/callback`. Stitch stores its own session in a device-only Keychain item. Strava tokens stay on the server. Do not embed credentials in the project.
 - The app uses the Files picker. It requests no Photos, location, HealthKit, camera, background processing or notification permissions. Strava supplies the recordings and available photo references. A map tile request can reveal the viewed area to Stitch’s host. The app sends no activity geometry to another map provider.
 - Photo copies and exports waiting for a destination are temporary. The gallery retains up to 64 MiB of images in memory for one preview. Save and inspect the activity ZIP and the separate photo ZIP before removing originals. A partial archive is marked incomplete. Explicit exports stay at the chosen destination after logout.
