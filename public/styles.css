@@ -14,6 +14,8 @@
   color: #242923;
   background: #fff;
   font-synthesis: none;
+  --page-width: 1400px;
+  --page-gutter: 54px;
   --ink: #242923;
   --muted: #777d75;
   --line: #e6e9e3;
@@ -82,11 +84,15 @@ svg {
 .skip:focus {
   top: 10px;
 }
+.site-header,
+main,
+.site-footer {
+  max-width: var(--page-width);
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+}
 .site-header {
-  max-width: 1400px;
-  margin: auto;
   height: 94px;
-  padding: 0 54px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -185,11 +191,6 @@ svg {
   display: grid;
   place-items: center;
   color: #476047;
-}
-.main-content {
-  max-width: 1400px;
-  margin: auto;
-  padding: 0 54px;
 }
 .intro {
   padding: 58px 0 48px;
@@ -955,15 +956,15 @@ svg {
   margin-bottom: 7px;
 }
 .site-footer {
-  max-width: 1400px;
-  margin: 0 auto 232px;
-  padding: 29px 54px 40px;
+  /* Leave room below the links for the diagonal ribbon. */
+  margin-bottom: 232px;
+  padding-block: 16px;
   border-top: 1px solid var(--line);
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  column-gap: clamp(12px, 3vw - 12px, 28px);
   align-items: center;
-  color: #a3aa9b;
-  font-size: 10px;
+  font-size: 12px;
 }
 .footer-brand {
   font-size: 21px;
@@ -975,21 +976,20 @@ svg {
   gap: 18px;
 }
 .footer-brand > span {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
   letter-spacing: 0;
   color: #a3aa9b;
 }
-.site-footer > div {
+.site-footer nav {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 27px;
+  column-gap: inherit;
 }
-.site-footer > div > a {
+.site-footer a {
   display: inline-flex;
   align-items: center;
-  min-height: 24px;
+  min-height: 32px;
 }
 .strava-credit img {
   display: block;
@@ -1666,9 +1666,7 @@ svg {
   }
 }
 .prose-page {
-  max-width: 760px;
-  margin: auto;
-  padding: 0 30px 80px;
+  padding-bottom: 80px;
 }
 .prose-page h1 {
   font-size: 52px;
@@ -1683,6 +1681,7 @@ svg {
   margin: 35px 0 12px;
 }
 .prose-page p {
+  max-width: 80ch;
   font-size: 14px;
   line-height: 1.9;
   color: #818d74;
@@ -1704,6 +1703,10 @@ svg {
 }
 .prose-page.consent-page {
   padding-top: 48px;
+}
+.terms-page ~ .site-footer,
+.consent-page ~ .site-footer {
+  margin-bottom: 0;
 }
 /* A permission decision should never sit under marketing. */
 .terms-page ~ .free-forever-ribbon,
@@ -1790,11 +1793,8 @@ svg {
   }
 }
 @media (max-width: 1100px) {
-  .site-header {
-    padding: 0 30px;
-  }
-  .main-content {
-    padding: 0 30px;
+  :root {
+    --page-gutter: 30px;
   }
   .workspace {
     grid-template-columns: 310px minmax(0, 1fr);
@@ -1818,9 +1818,6 @@ svg {
     grid-template-columns: repeat(2, 1fr);
     gap: 20px;
   }
-  .site-footer {
-    padding: 25px 30px;
-  }
   .footer-brand > span {
     display: none;
   }
@@ -1832,11 +1829,14 @@ svg {
   }
 }
 @media (max-width: 780px) {
+  :root {
+    --page-gutter: 24px;
+  }
   .site-header {
     min-height: 80px;
     height: auto;
     gap: 12px;
-    padding: 16px 24px;
+    padding-block: 16px;
   }
   .brand {
     flex-shrink: 0;
@@ -1882,9 +1882,6 @@ svg {
     font-size: 11px;
     min-height: 40px;
     padding: 10px 13px;
-  }
-  .main-content {
-    padding: 0 24px;
   }
   .intro {
     padding: 40px 0 36px;
@@ -1982,12 +1979,16 @@ svg {
     max-width: 100%;
   }
   .site-footer {
-    padding: 24px;
-    gap: 20px;
+    padding-block: 12px;
+    grid-template-columns: 1fr auto;
+    row-gap: 4px;
   }
-  .site-footer > div {
-    gap: 18px;
-    font-size: 9px;
+  .site-footer nav {
+    grid-column: 1 / -1;
+    column-gap: 14px;
+  }
+  .site-footer a {
+    min-height: 40px;
   }
   .review-grid {
     grid-template-columns: 1fr;
@@ -2031,18 +2032,12 @@ svg {
   }
 }
 @media (max-width: 460px) {
-  .site-header,
-  .site-footer {
-    padding-left: 18px;
-    padding-right: 18px;
+  :root {
+    --page-gutter: 18px;
   }
   .site-header .strava-connect img {
     width: clamp(156px, 48vw, 208px);
     height: auto;
-  }
-  .main-content {
-    padding-left: 18px;
-    padding-right: 18px;
   }
   .intro h1 {
     font-size: 39px;
@@ -2100,11 +2095,6 @@ svg {
   .review-heading h1 {
     font-size: 31px;
   }
-  .site-footer > div {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 9px;
-  }
   .site-header .account {
     font-size: 11px;
     gap: 6px;
@@ -2114,10 +2104,6 @@ svg {
   }
   .site-header .text-button {
     font-size: 10px;
-  }
-  .prose-page {
-    padding-left: 22px;
-    padding-right: 22px;
   }
   .prose-page.consent-page {
     padding-top: 28px;
@@ -2253,9 +2239,7 @@ svg {
   font-size: 14px;
 }
 .guide-page {
-  max-width: 1220px;
-  padding: 40px 54px 80px;
-  margin: auto;
+  padding-block: 40px 80px;
 }
 /* Keep the corner ribbon clear of instructions, activity selection and uploads. */
 body:has(.guide-page, .activities .search, .upload-panel) {
@@ -2277,7 +2261,6 @@ body:has(.guide-page, .activities .search, .upload-panel) {
   text-decoration: underline;
 }
 .guide-heading {
-  max-width: 810px;
   padding: 64px 0 38px;
 }
 .guide-heading h1 {
@@ -2289,6 +2272,7 @@ body:has(.guide-page, .activities .search, .upload-panel) {
   text-wrap: balance;
 }
 .guide-deck {
+  max-width: 810px;
   font-size: 19px;
   line-height: 1.65;
   color: #596154;
@@ -2563,7 +2547,6 @@ body:has(.guide-page, .activities .search, .upload-panel) {
 }
 .article-body {
   min-width: 0;
-  max-width: 730px;
   font-size: 16px;
   line-height: 1.85;
 }
@@ -2586,6 +2569,7 @@ body:has(.guide-page, .activities .search, .upload-panel) {
   margin: 26px 0 10px;
 }
 .article-body p {
+  max-width: 80ch;
   margin-bottom: 18px;
   color: #475042;
 }
@@ -2669,7 +2653,7 @@ body:has(.guide-page, .activities .search, .upload-panel) {
     padding-top: 40px;
   }
   .guide-page {
-    padding: 30px 24px 56px;
+    padding-block: 30px 56px;
   }
   .guide-heading {
     padding: 40px 0 26px;
@@ -3092,7 +3076,11 @@ body:has(.photo-viewer[open]) {
 @media (min-width: 781px) {
   #stitch-toast {
     /* Follow the content gutter, including the centred layout on wide monitors. */
-    left: max(30px, calc((100vw - 1400px) / 2 + 54px), env(safe-area-inset-left));
+    left: max(
+      var(--page-gutter),
+      calc((100% - var(--page-width)) / 2 + var(--page-gutter)),
+      env(safe-area-inset-left)
+    );
     bottom: max(28px, env(safe-area-inset-bottom));
     padding: 8px 10px 8px 9px;
     gap: 14px;
@@ -3137,11 +3125,6 @@ body:has(.photo-viewer[open]) {
   #toast-dismiss:hover,
   #toast-dismiss:focus-visible {
     background: #416856;
-  }
-}
-@media (min-width: 1101px) {
-  #stitch-toast {
-    left: max(54px, calc((100vw - 1400px) / 2 + 54px), env(safe-area-inset-left));
   }
 }
 @media (any-pointer: coarse) {
@@ -3287,7 +3270,6 @@ body:has(.photo-viewer[open]) {
 }
 
 .agent-page {
-  max-width: 1170px;
   line-height: 1.6;
 }
 .agent-intro,

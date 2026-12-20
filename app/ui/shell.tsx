@@ -91,10 +91,10 @@ export function Shell(
         <span class="footer-brand">
           stitch<span>Every part, together. Privacy first.</span>
         </span>
-        <div>
-          <a href="https://www.strava.com" target="_blank" rel="noreferrer" class="strava-credit">
-            <img src="/strava-powered-by.svg" alt="Powered by Strava" width="132" />
-          </a>
+        <a href="https://www.strava.com" target="_blank" rel="noreferrer" class="strava-credit">
+          <img src="/strava-powered-by.svg" alt="Powered by Strava" width="132" />
+        </a>
+        <nav aria-label="Footer">
           <a href={routes.privacy.href()}>Privacy & your data</a>
           <a href={routes.terms.href()}>Terms of service</a>
           <a href={routes.guide.href()} data-funnel="guide_click" data-funnel-placement="footer">
@@ -104,7 +104,7 @@ export function Shell(
             AI assistants
           </a>
           <a href={routes.support.href()}>Support</a>
-        </div>
+        </nav>
       </footer>
       <aside class="free-forever-ribbon" aria-label="Free activity merging">
         <div class="free-forever-ribbon-band">
