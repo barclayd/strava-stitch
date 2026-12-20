@@ -27,6 +27,10 @@
   box-sizing: border-box;
 }
 body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
   margin: 0;
 }
 button,
@@ -87,6 +91,7 @@ svg {
 .site-header,
 main,
 .site-footer {
+  width: 100%;
   max-width: var(--page-width);
   margin-inline: auto;
   padding-inline: var(--page-gutter);
@@ -955,9 +960,15 @@ main,
   font-weight: 550;
   margin-bottom: 7px;
 }
+.site-footer,
+.free-forever-ribbon {
+  --page-margin: max(0px, (100vw - var(--page-width)) / 2);
+  --ribbon-size: min(212px, 144px + var(--page-margin));
+}
 .site-footer {
-  /* Leave room below the links for the diagonal ribbon. */
-  margin-bottom: 232px;
+  /* Keep links beside the ribbon, using the outer page margin on wide screens. */
+  margin-top: auto;
+  padding-right: max(var(--page-gutter), var(--ribbon-size) - var(--page-margin));
   padding-block: 16px;
   border-top: 1px solid var(--line);
   display: grid;
@@ -996,25 +1007,27 @@ main,
   height: auto;
 }
 .free-forever-ribbon {
-  position: fixed;
+  position: absolute;
   right: 0;
   bottom: 0;
   z-index: 3;
-  width: 232px;
-  height: 232px;
+  width: var(--ribbon-size);
+  height: var(--ribbon-size);
+  font-size: clamp(10px, var(--ribbon-size) / 12, 16px);
   overflow: hidden;
   pointer-events: none;
 }
 .free-forever-ribbon-band {
   position: absolute;
-  top: 115px;
-  left: -15px;
+  top: 50%;
+  left: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 330px;
-  height: 67px;
-  transform: rotate(-45deg);
+  width: 150%;
+  height: 4em;
+  transform-origin: top center;
+  transform: translateX(-50%) rotate(-45deg);
   background: var(--green);
   color: #fff;
   box-shadow: 0 3px 9px rgb(34 54 43 / 14%);
@@ -1029,13 +1042,12 @@ main,
   border-top: 1px dashed #b9d1b7;
 }
 .free-forever-ribbon-band::before {
-  top: 7px;
+  top: 0.4em;
 }
 .free-forever-ribbon-band::after {
-  bottom: 7px;
+  bottom: 0.4em;
 }
 .free-forever-ribbon p {
-  font-size: 16px;
   font-weight: 650;
   line-height: 1.15;
   letter-spacing: -0.2px;
@@ -1044,34 +1056,45 @@ main,
   display: block;
   margin-top: 3px;
   color: #d7e7d0;
-  font-size: 11px;
+  font-size: max(8px, 0.7em);
   font-weight: 500;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.05em;
 }
-@media (max-width: 780px) {
-  .site-footer {
-    margin-bottom: 184px;
-  }
+@media (max-width: 1100px) {
+  .site-footer,
   .free-forever-ribbon {
-    width: 184px;
-    height: 184px;
+    --ribbon-size: 112px;
   }
-  .free-forever-ribbon-band {
-    top: 93px;
-    left: -39px;
-    width: 310px;
-    height: 57px;
+}
+@media (max-width: 900px) {
+  .site-footer {
+    padding-block: 12px;
+    padding-right: max(var(--page-gutter), var(--ribbon-size) - 48px);
+    grid-template-columns: 1fr auto;
+    row-gap: 4px;
   }
-  .free-forever-ribbon p {
-    font-size: 14px;
+  .site-footer nav {
+    grid-column: 1 / -1;
+    column-gap: 14px;
+    /* The diagonal gives the top row more room than the links below it. */
+    margin-right: min(44px, var(--ribbon-size));
+  }
+  .site-footer a {
+    min-height: 40px;
+  }
+}
+@media (max-width: 430px) {
+  .site-footer nav {
+    font-size: 11px;
+    column-gap: 10px;
   }
 }
 @media print {
+  .site-footer {
+    --ribbon-size: 0px;
+  }
   .free-forever-ribbon {
     display: none;
-  }
-  .site-footer {
-    margin-bottom: 0;
   }
 }
 .strava-data-link {
@@ -1706,7 +1729,7 @@ main,
 }
 .terms-page ~ .site-footer,
 .consent-page ~ .site-footer {
-  margin-bottom: 0;
+  --ribbon-size: 0px;
 }
 /* A permission decision should never sit under marketing. */
 .terms-page ~ .free-forever-ribbon,
@@ -1978,18 +2001,6 @@ main,
   .how-it-works p {
     max-width: 100%;
   }
-  .site-footer {
-    padding-block: 12px;
-    grid-template-columns: 1fr auto;
-    row-gap: 4px;
-  }
-  .site-footer nav {
-    grid-column: 1 / -1;
-    column-gap: 14px;
-  }
-  .site-footer a {
-    min-height: 40px;
-  }
   .review-grid {
     grid-template-columns: 1fr;
   }
@@ -2240,15 +2251,6 @@ main,
 }
 .guide-page {
   padding-block: 40px 80px;
-}
-/* Keep the corner ribbon clear of instructions, activity selection and uploads. */
-body:has(.guide-page, .activities .search, .upload-panel) {
-  position: relative;
-  display: flow-root;
-}
-.guide-page ~ .free-forever-ribbon,
-.main-content:has(.activities .search, .upload-panel) ~ .free-forever-ribbon {
-  position: absolute;
 }
 .breadcrumbs {
   display: flex;
