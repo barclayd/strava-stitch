@@ -77,6 +77,8 @@ export const examplePreview: ExamplePreview = {
     name: activity.name,
     description: activity.description ?? '',
     start: activity.start_date,
+    startUtc: activity.start_date,
+    elapsed: activity.elapsed_time,
     distance: activity.distance,
     moving: activity.moving_time,
     elevation: activity.total_elevation_gain,

@@ -12,6 +12,24 @@ type WorkspaceProps = {
   hasMore: boolean
 }
 
+// Compare the full recording windows, including pauses. The displayed local
+// clock can change between parts. The server checks the actual samples again.
+function overlapReason(activity: ActivitySummary, chosen: ActivitySummary[]) {
+  if (!Number.isFinite(activity.elapsed) || activity.elapsed < 0) return
+  const start = Date.parse(activity.startUtc)
+  const part = chosen.findIndex((other) => {
+    const otherStart = Date.parse(other.startUtc)
+    return (
+      other.id !== activity.id &&
+      Number.isFinite(other.elapsed) &&
+      other.elapsed >= 0 &&
+      start <= otherStart + other.elapsed * 1000 &&
+      otherStart <= start + activity.elapsed * 1000
+    )
+  })
+  if (part >= 0) return `Overlaps with Part ${part + 1}.`
+}
+
 export function WorkspaceContent(
   handle: Handle<
     WorkspaceProps & {
@@ -37,16 +55,24 @@ export function WorkspaceContent(
     handle.props.example?.onSelection([...value])
     handle.update()
   }
+  function selectedActivities(ids: Set<number>) {
+    return handle.props.activities
+      .filter((r) => ids.has(r.id))
+      .sort((a, b) => Date.parse(a.startUtc) - Date.parse(b.startUtc))
+  }
   function toggle(id: number) {
     const selected = currentSelection()
     const activity = handle.props.activities.find((r) => r.id === id),
-      first = handle.props.activities.find((r) => selected.has(r.id))
+      chosen = selectedActivities(selected),
+      first = chosen[0],
+      conflict = activity && overlapReason(activity, chosen)
     selectionError = ''
     if (selected.has(id)) selected.delete(id)
     else if (!activity || activity.unavailable)
       selectionError = activity?.unavailable ?? 'Activity unavailable.'
     else if (first && first.sport !== activity.sport)
       selectionError = `Choose ${sportLabel(first.sport)} activities for this stitch, or deselect them to start another sport.`
+    else if (conflict) selectionError = conflict
     else if (selected.size < 8) selected.add(id)
     else selectionError = 'Choose up to eight activities at a time.'
     updateSelection(selected)
@@ -54,9 +80,7 @@ export function WorkspaceContent(
   return () => {
     const { activities, csrf, connected, page, hasMore } = handle.props
     const selected = currentSelection()
-    const chosen = activities
-      .filter((r) => selected.has(r.id))
-      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+    const chosen = selectedActivities(selected)
     const selectedSport = chosen[0]?.sport
     const showSportHint =
       selectedSport && activities.some((r) => !r.unavailable && r.sport !== selectedSport)
@@ -128,7 +152,9 @@ export function WorkspaceContent(
                 const index = chosen.findIndex((c) => c.id === r.id),
                   active = index >= 0,
                   differentSport = selectedSport !== undefined && selectedSport !== r.sport,
-                  unavailable = !!r.unavailable || differentSport
+                  reason =
+                    r.unavailable ?? (!active && !differentSport && overlapReason(r, chosen)),
+                  unavailable = !!reason || differentSport
                 return (
                   <label
                     class={
@@ -141,7 +167,7 @@ export function WorkspaceContent(
                       checked={active}
                       disabled={unavailable}
                       aria-describedby={
-                        r.unavailable
+                        reason
                           ? `activity-${r.id}-reason`
                           : differentSport
                             ? `activity-${r.id}-sport activity-instructions`
@@ -180,9 +206,9 @@ export function WorkspaceContent(
                           {Math.round(r.elevation)} <small>m ↗</small>
                         </span>
                       </p>
-                      {r.unavailable && (
+                      {reason && (
                         <p class="activity-reason" id={`activity-${r.id}-reason`}>
-                          {r.unavailable}
+                          {reason}
                         </p>
                       )}
                     </div>
