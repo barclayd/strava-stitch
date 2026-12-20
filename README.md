@@ -9,6 +9,17 @@ an upload. Production: [stravastitch.com](https://stravastitch.com).
 Try the [local MCP demo](scripts/agent-demo/README.md) to merge two synthetic rides,
 review the join and simulate an upload without a Strava account.
 
+## Native apps
+
+See the [mobile release plan](mobile/README.md), [iOS build](mobile/ios/README.md),
+[Android build](mobile/android/README.md) and [mobile API](mobile/api.md).
+The apps use SwiftUI and Kotlin with Jetpack Compose. Both share the website’s
+Strava integration, example recordings, upload checks and analytics.
+
+Run `npm run mobile:design` after changing the site's design and
+`npm run mobile:check` to check generated assets. See the
+[design guide](mobile/design/README.md) for visual review steps.
+
 ## Using Stitch with an assistant
 
 See [the setup guide](https://stravastitch.com/agents), [portable plugin](agents/stitch)
