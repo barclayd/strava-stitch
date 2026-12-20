@@ -54,8 +54,12 @@ There is no device ID or joining of events across devices.
 
 A guide opens in the browser. Its referral, video page views and return link
 belong to the browser. App launches are page views, separate from 30-minute
-web arrivals or store install counts. The native demo opens inline, so the
-standalone example link and the old web upload button have no counterpart.
+web arrivals or store install counts. The native welcome screen records `example_click` when a
+rider taps **Try with sample rides**. A sample review, merge and restart count
+as `example_review_click`, `example_finish_click` and `example_choose_click`,
+respectively. These are interactions with the bundled example. They never
+count towards actual previews or uploads. Compare `connect_click` placement
+`home` on the welcome screen with `example` on the sample result.
 Only the production service records real conversions. During QA exclude the
 device in the app's privacy settings before connecting, including when using
 a physical phone. This suppresses interaction posts and sends a DNT signal
@@ -219,9 +223,9 @@ unique completed stitches, or treat demo clicks as new signups.
 | `connect_click` | A Connect with Strava button is activated |
 | `stitch_click` | A CTA to combine activities is activated and links to the Stitch workspace |
 | `example_click` | An example CTA is activated |
-| `example_choose_click` | The example’s Choose activities tab is activated |
+| `example_choose_click` | The example’s Choose activities tab or the mobile Try again button is activated |
 | `example_review_click` | The example’s Review the join tab or button is activated |
-| `example_finish_click` | The example’s Bring it together tab or button is activated |
+| `example_finish_click` | The example’s Bring it together tab or button is activated, or the rider merges the sample on mobile |
 | `guide_click` | A guide CTA is activated |
 | `preview_click` | The preview button is activated |
 | `upload_click` | Legacy combined continue and confirm clicks from cached clients |

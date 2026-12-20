@@ -1,6 +1,6 @@
 # Stitch for iPhone and iPad
 
-The SwiftUI app targets iOS 17 and later. It uses the [mobile API](../api.md), the shared website [example](../fixtures/preview.json), and the assets in `Stitch/Design`. MapLibre renders the website’s first-party PMTiles. Canvas draws each activity separately and keeps the gaps blank. The local GPX tool reads and writes files on the device.
+The SwiftUI app targets iOS 17 and later. It uses the [mobile API](../api.md), the shared website [example](../fixtures/preview.json), and the assets in `Stitch/Design`. MapLibre renders the website’s first-party PMTiles. The sample picker draws tappable native MapLibre layers. The review screen uses Canvas to draw each route separately and leave gaps blank. The local GPX tool reads and writes files on the device.
 
 ## Build and test
 
@@ -34,7 +34,7 @@ xcodebuild -project mobile/ios/Stitch.xcodeproj -scheme Stitch -configuration Re
 
 ## Review on a simulator
 
-1. Tap **Try with sample rides**. Select the second part first and check that only its half of the route fills in. Select the first part to see chronological labels. Deselect either part to disable **Review stitch**.
+1. Tap **Try with sample rides**. Tap the second part directly on the map and check that only its half of the route fills in. Drag the list down, pinch and pan, then use **Fit both rides**. Tap the heading to reopen the list. On iPad and in landscape the panel sits on the left. Select the first part to see chronological labels. Deselect either part to disable **Review stitch**.
 2. Select both parts, tap **Review stitch** and check the map, timeline and gap. Tap **Merge sample rides**. Verify that the result offers **Connect with Strava** and **Try again**. Use the sample options to edit the title, reset it and save a sample GPX to Files. The sample never submits a Strava upload.
 3. Open **Merge GPX files** from the home screen menu. Choose two matching recordings in reverse order and preview them. Check overlapping and wrong-sport files as well. Each input must contain one recorded track. The combined limits are eight files, 24 MB and 200,000 points.
 4. Exercise larger Dynamic Type, Reduce Motion, VoiceOver, an iPad split view and slow or offline map loading before distribution.
