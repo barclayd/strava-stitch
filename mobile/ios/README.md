@@ -34,9 +34,9 @@ xcodebuild -project mobile/ios/Stitch.xcodeproj -scheme Stitch -configuration Re
 
 ## Review on a simulator
 
-1. On **Choose activities**, deselect a sample ride, confirm that the map and totals change, then reselect it. Try the map controls.
-2. Open **Review this join** and check the timeline and the unrecorded gap. Open **Bring it together**, edit the title, reset it and try saving the sample to Files. The example never submits a Strava upload.
-3. Open **Merge GPX files on this device** from the home screen. Choose two matching recordings in reverse order and preview them. Check overlapping and wrong-sport files as well. Each input must contain one recorded track. The combined limits are eight files, 24 MB and 200,000 points.
+1. Tap **Try with sample rides**. Select the second part first and check that only its half of the route fills in. Select the first part to see chronological labels. Deselect either part to disable **Review stitch**.
+2. Select both parts, tap **Review stitch** and check the map, timeline and gap. Tap **Merge sample rides**. Verify that the result offers **Connect with Strava** and **Try again**. Use the sample options to edit the title, reset it and save a sample GPX to Files. The sample never submits a Strava upload.
+3. Open **Merge GPX files** from the home screen menu. Choose two matching recordings in reverse order and preview them. Check overlapping and wrong-sport files as well. Each input must contain one recorded track. The combined limits are eight files, 24 MB and 200,000 points.
 4. Exercise larger Dynamic Type, Reduce Motion, VoiceOver, an iPad split view and slow or offline map loading before distribution.
 
 ## Private data and release checks

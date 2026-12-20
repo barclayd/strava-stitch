@@ -2,10 +2,29 @@ import SwiftUI
 
 @MainActor
 final class StitchModel: ObservableObject {
-    enum Screen: Hashable { case choose, review, finish, files }
+    enum Screen: Hashable { case choose, sample, review, finish, files, upload, result }
+    var path: [Screen] {
+        switch screen {
+        case .choose: return []
+        case .files: return [.files]
+        case .sample: return [.sample]
+        case .result: return [.sample, .result]
+        case .review: return demo ? [.sample, .review] : [.review]
+        case .finish: return [.review, .finish]
+        case .upload: return [.upload]
+        }
+    }
+    @Published private(set) var mergingSample = false
+    private var backgrounded = false
+    private var checks = 0
+    private var interrupted = false
+
+    var activities: [Activity] {
+        demo ? Array(Preview.demo.activities.reversed()) : workspace?.activities ?? []
+    }
     @Published var screen = Screen.choose
     @Published var workspace: Workspace?
-    @Published var chosen = Preview.demo.activities
+    @Published var chosen: [Activity] = []
     @Published var preview = Preview.demo
     @Published var status = Preview.demo.status
     @Published var title = Preview.demo.title
@@ -13,6 +32,7 @@ final class StitchModel: ObservableObject {
     @Published var reviewed = false
     @Published var confirmed = false
     @Published var showRemoval = false
+    @Published var showBackup = false
     @Published var photos: PhotoCollection?
     @Published var busy = false
     @Published var sending = false
@@ -48,7 +68,6 @@ final class StitchModel: ObservableObject {
         self.session = session
         self.transport = transport
         self.delay = delay
-        if session != nil { chosen = [] }
     }
 
     var demo: Bool { session == nil }
@@ -63,7 +82,7 @@ final class StitchModel: ObservableObject {
     }
     var page: StitchAPI.Page {
         if screen == .files { return .files }
-        if demo { return .home }
+        if demo { return screen == .choose ? .home : .example }
         return screen == .choose ? .workspace : .preview
     }
 
@@ -78,6 +97,7 @@ final class StitchModel: ObservableObject {
     }
 
     func track(_ event: StitchAPI.Event, _ placement: StitchAPI.Placement = .unknown) {
+        guard !mergingSample else { return }
         api.track(event, page: page, placement: placement)
     }
     func once(_ event: StitchAPI.Event) {
@@ -93,6 +113,7 @@ final class StitchModel: ObservableObject {
 
     private func reset() {
         generation += 1
+        mergingSample = false
         monitor?.cancel()
         if !testing { SessionKeychain.clear() }
         session = nil
@@ -101,10 +122,11 @@ final class StitchModel: ObservableObject {
         problem = nil
         file = nil
         showRemoval = false
+        showBackup = false
         sending = false
         busy = false
         apply(.demo)
-        chosen = preview.activities
+        chosen = []
         counted.removeAll()
     }
     private func receive(_ error: Error) {
@@ -165,13 +187,22 @@ final class StitchModel: ObservableObject {
             let result = try await api.workspace(page: pageNumber)
             guard generation == current else { return }
             workspace = result
-            chosen = []
+            // Preserve selections on other pages. Drop any changed or newly unavailable rows.
+            let currentPage = Dictionary(
+                result.activities.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let previous = chosen.map { currentPage[$0.id] ?? $0 }.sorted {
+                ($0.date ?? .distantPast) < ($1.date ?? .distantPast)
+            }
+            chosen = previous.reduce(into: []) { items, item in
+                if item.blocked(by: items) == nil { items.append(item) }
+            }
             counted.removeAll()
         } catch { if generation == current { receive(error) } }
     }
 
     func toggle(_ activity: Activity) {
-        if let reason = activity.blocked(by: chosen) {
+        guard !busy && !sending && !mergingSample && (!demo || screen == .sample) else { return }
+        if let reason = activity.blocked(by: chosen, demo: demo) {
             switch reason {
             case .overlap: once(.selection_overlap)
             case .sport: once(.selection_sport)
@@ -190,26 +221,81 @@ final class StitchModel: ObservableObject {
     }
 
     func open(_ next: Screen) {
-        guard !busy && !sending else { return }
-        if !demo && (next == .review || next == .finish) && preview.id == Preview.demo.id { return }
+        guard !busy && !sending && !mergingSample else { return }
+        if demo {
+            if next == .finish || next == .upload || next == .result { return }
+            if next == .review && !selectedExample { return }
+            if next == .choose { chosen = [] }
+        } else if next == .sample || next == .result
+            || ((next == .review || next == .finish) && preview.id == Preview.demo.id)
+        {
+            return
+        }
         let previous = page
         problem = nil
-        if demo && next != .files {
-            if next != .choose { chosen = Preview.demo.activities }
-            track(
-                next == .choose
-                    ? .example_choose_click : next == .review ? .example_review_click : .example_finish_click,
-                .example)
-        }
         if next == .choose {
             monitor?.cancel()
-            if !demo { Task { await refresh(workspace?.page ?? 1) } }
+            if !demo && screen != .files { Task { await refresh(workspace?.page ?? 1) } }
         }
         screen = next
         if previous != page { track(.page_view) }
     }
 
+    func startSample() {
+        guard demo, !busy, screen == .choose || screen == .result else { return }
+        if screen == .choose { track(.example_click, .home) } else { track(.example_choose_click, .example) }
+        apply(.demo)
+        chosen = []
+        open(.sample)
+    }
+
+    var selectedExample: Bool { chosen.map(\.id) == Preview.demo.activities.map(\.id) }
+    var validTitle: Bool {
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && title.utf16.count <= 100
+    }
+
+    /// The illustrated pair is precomputed. This path never creates a server preview or upload.
+    func mergeSample() async {
+        guard demo, screen == .review, selectedExample, preview.id == Preview.demo.id, !busy, !mergingSample
+        else { return }
+        track(.example_finish_click, .example)
+        mergingSample = true
+        defer { mergingSample = false }
+        do { try await delay(1) } catch { return }
+        guard !Task.isCancelled, demo, screen == .review, selectedExample else { return }
+        screen = .result
+    }
+
+    func prepareRetry() {
+        guard !demo, screen == .upload, status.state.canSubmit, !busy, !sending else { return }
+        reviewed = false
+        confirmed = false
+        showRemoval = false
+        screen = .finish
+    }
+    func finishUpload() {
+        guard !demo, screen == .upload, !sending, !busy else { return }
+        if status.state == .complete {
+            chosen.removeAll { item in preview.activities.contains { $0.id == item.id } }
+        }
+        open(.choose)
+    }
+
+    func background() {
+        backgrounded = true
+        monitor?.cancel()
+    }
+
+    func resume() {
+        expireIfNeeded()
+        guard backgrounded else { return }
+        backgrounded = false
+        if !demo && status.state.waiting && screen == .upload && !sending { poll(immediate: true) }
+    }
+
     private func apply(_ result: Preview) {
+        checks = 0
+        interrupted = false
         monitor?.cancel()
         preview = result
         status = result.status
@@ -224,6 +310,8 @@ final class StitchModel: ObservableObject {
 
     func review(recent: String? = nil) async {
         if demo {
+            guard screen == .sample, selectedExample, !busy else { return }
+            track(.example_review_click, .example)
             open(.review)
             return
         }
@@ -243,7 +331,7 @@ final class StitchModel: ObservableObject {
             }
             guard current == generation else { return }
             apply(result)
-            screen = result.state == .ready ? .review : .finish
+            screen = result.state == .ready ? .review : .upload
             track(.page_view)
             if status.state.waiting { poll() }
         } catch { receive(error) }
@@ -260,7 +348,8 @@ final class StitchModel: ObservableObject {
             file = nil
             sending = false
             showRemoval = false
-            if screen == .review || screen == .finish {
+            showBackup = false
+            if screen == .review || screen == .finish || screen == .upload {
                 screen = .choose
                 problem = "This preview has expired. Choose your activities again."
             }
@@ -283,6 +372,12 @@ final class StitchModel: ObservableObject {
                     ? .upload_continue_click
                     : status.state != .ready ? .upload_retry_click : .upload_confirm_click, .preview)
         sending = true
+        if submitting {
+            showRemoval = false
+            screen = .upload
+        }
+        checks = 0
+        interrupted = false
         statusMessage = nil
         problem = nil
         let start = Date()
@@ -296,11 +391,14 @@ final class StitchModel: ObservableObject {
             status = next
             if let name = next.title { title = name }
             if next.preparation != nil {
-                if !showRemoval { track(.upload_dialog_open, .preview) }
+                screen = .finish
+                if !removed { track(.upload_dialog_open, .preview) }
                 showRemoval = true
             } else {
                 showRemoval = false
             }
+            if next.state != .ready && next.preparation == nil { screen = .upload }
+            if next.state == .ready && submitting && next.preparation == nil { screen = .finish }
             if next.state.waiting { poll() }
         } catch {
             guard preview.id == id else { return }
@@ -309,6 +407,7 @@ final class StitchModel: ObservableObject {
             {
                 showRemoval = false
                 status = Status(state: .unknown)
+                screen = .upload
                 receive(error)
             } else if submitting {
                 showRemoval = false
@@ -327,28 +426,34 @@ final class StitchModel: ObservableObject {
         showRemoval = false
     }
 
-    private func poll() {
+    private func poll(immediate: Bool = false) {
+        guard !demo, !backgrounded else { return }
         let id = preview.id
         let wait = delay
         monitor?.cancel()
         monitor = Task { [weak self] in
-            var checks = 0
-            var interrupted = false
+            var fetchNow = immediate
             while !Task.isCancelled {
-                do { try await wait(Phase.pollSeconds(checks)) } catch { break }
-                guard let self, self.preview.id == id, self.status.state.waiting else { return }
+                if !fetchNow {
+                    guard let count = self?.checks else { return }
+                    do { try await wait(Phase.pollSeconds(count)) } catch { break }
+                }
+                fetchNow = false
+                guard let self, !Task.isCancelled, self.preview.id == id, self.status.state.waiting else {
+                    return
+                }
                 let start = Date()
-                checks += 1
+                self.checks += 1
                 do {
                     let next = try await self.api.status(id)
                     guard !Task.isCancelled, self.preview.id == id else { return }
                     self.status = next
                     if let name = next.title { self.title = name }
                     self.statusMessage = nil
-                    interrupted = false
+                    self.interrupted = false
                 } catch {
                     guard !Task.isCancelled else { return }
-                    if !interrupted { self.track(.upload_poll_interrupted, .preview) }
+                    if !self.interrupted { self.track(.upload_poll_interrupted, .preview) }
                     if let failure = error as? StitchError, let code = failure.status,
                         [401, 403, 404].contains(code)
                     {
@@ -356,11 +461,14 @@ final class StitchModel: ObservableObject {
                         self.receive(error)
                         return
                     }
-                    interrupted = true
+                    self.interrupted = true
                     self.statusMessage = "Couldn’t reach Strava. We’ll try again automatically."
                 }
                 if Date().timeIntervalSince(start) >= 10 { self.track(.upload_poll_slow, .preview) }
-                if !self.status.state.waiting { return }
+                if !self.status.state.waiting {
+                    if self.status.state == .ready { self.screen = .finish }
+                    return
+                }
             }
         }
     }

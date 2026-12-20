@@ -2,232 +2,295 @@ import SwiftUI
 
 struct WorkspaceView: View {
     @EnvironmentObject private var model: StitchModel
-    @State private var search = ""
+    @State private var query = ""
+    @FocusState private var searching: Bool
+    @State private var showRecent = false
+    @State private var resumeID: String?
 
-    private var activities: [Activity] {
-        model.demo ? Preview.demo.activities : model.workspace?.activities ?? []
+    private var groups: [Activity.Group] {
+        Activity.groups(model.activities, matching: query)
     }
-    private var matches: [Activity] {
-        if search.isEmpty { return activities }
-        return activities.filter {
-            "\($0.name) \($0.day) \($0.sportName)".localizedCaseInsensitiveContains(search)
-        }
-    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            route
-            picker
-            if let recent = model.workspace?.recent, !recent.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    Heading(text: "Pick up where you left off")
-                    ForEach(recent) { item in
+        List {
+            VStack(alignment: .leading, spacing: 13) {
+                Text("Your activities").font(D.font(30, 700)).tracking(-1.1)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                    TextField("Search by name, date or sport", text: $query)
+                        .focused($searching).autocorrectionDisabled()
+                        .submitLabel(.search)
+                    if !query.isEmpty {
                         Button {
-                            Task { await model.review(recent: item.id) }
+                            query = ""
                         } label: {
-                            HStack {
-                                Text(item.title).font(D.font(14, 600)).multilineTextAlignment(.leading)
-                                Spacer()
-                                Text(
-                                    item.state == .complete
-                                        ? "Uploaded" : item.state == .ready ? "Ready to review" : "Continue"
-                                )
-                                .font(D.font(11)).foregroundStyle(D.green)
-                                Image(systemName: "arrow.right")
-                            }.frame(minHeight: 44)
-                        }.buttonStyle(Press()).disabled(model.busy)
-                        Divider()
-                    }
-                }
-            }
-        }
-        .onChange(of: model.workspace?.page) { search = "" }
-        .task(id: search) {
-            guard !model.demo, !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
-            if matches.isEmpty { model.once(.selection_empty_search) }
-        }
-    }
-
-    private var route: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            RouteMap(activities: model.chosen)
-            Totals(
-                distance: model.chosen.reduce(0) { $0 + $1.distance },
-                moving: model.chosen.reduce(0) { $0 + $1.moving }
-            )
-            .padding(.top, 23).padding(.bottom, 20)
-            Divider()
-            VStack(alignment: .leading, spacing: 12) {
-                if !model.chosen.isEmpty {
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 56), alignment: .leading)], alignment: .leading
-                    ) {
-                        ForEach(Array(model.chosen.indices), id: \.self) { index in
-                            HStack(spacing: 5) {
-                                Circle().fill(D.routes[index]).frame(width: 6, height: 6)
-                                Text("Part \(index+1)").font(D.font(10))
-                            }
+                            Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44).contentShape(
+                                Rectangle()
+                            ).padding(-11)
                         }
+                        .accessibilityLabel("Clear search").buttonStyle(.plain)
                     }
+                }.font(D.font(16)).foregroundStyle(Color.stitchText)
+                    .padding(.horizontal, 14).padding(.vertical, 11).frame(minHeight: 44)
+                    .background(D.green.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+                if !searching, let recent = model.workspace?.recent, !recent.isEmpty {
+                    recentButton(recent)
                 }
-                Text(
-                    model.demo
-                        ? "Illustrative sample · no account needed" : "Preview uses Strava’s route summaries."
-                )
-                .font(D.font(10))
-            }.foregroundStyle(D.caption).padding(.top, 14)
-        }
-    }
-    private var instruction: String {
-        guard let first = model.chosen.first,
-            activities.contains(where: { $0.unavailable == nil && $0.sport != first.sport })
-        else { return "Choose two to eight activities of the same sport. We’ll put them in order." }
-        return "Only \(first.sportName) activities can be added. Clear your selection to switch sports."
-    }
-    private var picker: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Heading(
-                    text: model.demo ? "Try it with a sample ride" : "Your activities", size: D.headingSize)
-                Spacer()
-                Text("\(activities.count)").font(D.font(10)).foregroundStyle(D.label)
-                    .padding(5).background(D.badge, in: RoundedRectangle(cornerRadius: 4))
             }
-            Text(instruction).font(D.font(12)).foregroundStyle(D.caption).lineSpacing(4)
-                .fixedSize(horizontal: false, vertical: true)
-            if model.demo {
-                HStack {
-                    Text("EXAMPLE ACTIVITIES").tracking(1)
-                    Spacer()
-                    Text("Peak District, UK")
-                }.font(D.font(10, 600)).foregroundStyle(D.label)
-                    .padding(12).background(D.demoBackground, in: RoundedRectangle(cornerRadius: D.rowRadius))
-                    .overlay(RoundedRectangle(cornerRadius: D.rowRadius).strokeBorder(D.demoBorder))
-            } else {
-                HStack {
-                    Image(systemName: "magnifyingglass")
-                    TextField("Search by name, date, or sport…", text: $search).autocorrectionDisabled()
-                    if !search.isEmpty {
-                        Button {
-                            search = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                        }
-                        .accessibilityLabel("Clear search")
+            .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 0, trailing: 0))
+            .listRowBackground(Color.clear)
+            if groups.isEmpty { emptyState }
+            ForEach(groups) { group in
+                Section {
+                    ForEach(group.activities) { activity in
+                        PickerRow(activity: activity)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14))
                     }
-                }.font(D.font(13)).foregroundStyle(D.body).padding(.horizontal, 12).frame(minHeight: 44)
-                    .background(D.search, in: RoundedRectangle(cornerRadius: D.searchRadius))
-            }
-            if matches.isEmpty {
-                if model.busy {
-                    ProgressView("Reading your activities…")
-                } else if !model.demo && model.workspace == nil {
-                    Button("Reload activities") { Task { await model.refresh() } }.frame(minHeight: 44)
-                } else {
-                    Copy(
-                        text: activities.isEmpty
-                            ? "No activities here yet. Try another page or record an activity in Strava."
-                            : "No matches. Try a different name, date or sport.")
+                } header: {
+                    Text(group.title).font(D.font(14, 600)).foregroundStyle(Color.stitchText).textCase(nil)
+                        .accessibilityAddTraits(.isHeader)
                 }
-            } else if model.demo {
-                rows
-            } else {
-                ScrollView { rows }.frame(height: min(390, CGFloat(matches.count) * 144))
             }
             if let workspace = model.workspace, workspace.hasMore || workspace.page > 1 {
                 HStack {
-                    if workspace.page > 1 { Button("← Newer") { page(workspace.page - 1) } }
+                    if workspace.page > 1 { Button("Newer") { page(workspace.page - 1) } }
                     Spacer()
-                    Text("Page \(workspace.page)")
+                    Text("Page \(workspace.page)").foregroundStyle(D.caption)
                     Spacer()
-                    if workspace.hasMore { Button("Older →") { page(workspace.page + 1) } }
-                }.font(D.font(12, 600)).frame(minHeight: 44).disabled(model.busy)
+                    if workspace.hasMore { Button("Older") { page(workspace.page + 1) } }
+                }.buttonStyle(.borderless).frame(minHeight: 40).disabled(model.busy)
             }
-            Divider()
-            HStack {
-                Text(
-                    model.chosen.count == 1
-                        ? "1 activity selected" : "\(model.chosen.count) activities selected"
-                )
-                .font(D.font(12)).foregroundStyle(D.caption)
+        }
+        .listStyle(.insetGrouped).contentMargins(.top, 8, for: .scrollContent)
+        .listSectionSpacing(10)
+        .scrollContentBackground(.hidden).background(Color.stitchPaper.ignoresSafeArea())
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await model.refresh(model.workspace?.page ?? 1) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !searching { SelectionDock() } }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                if !model.chosen.isEmpty {
-                    Button("Clear selection") { model.chosen = [] }.font(D.font(12, 550)).disabled(model.busy)
+                Button("Done") { searching = false }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: model.chosen.map(\.id))
+        .onChange(of: model.workspace?.page) {
+            query = ""
+            searching = false
+        }
+        .task(id: query) {
+            guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+            if groups.isEmpty { model.once(.selection_empty_search) }
+        }
+        .sheet(
+            isPresented: $showRecent,
+            onDismiss: {
+                if let id = resumeID {
+                    resumeID = nil
+                    Task { await model.review(recent: id) }
                 }
-            }.frame(minHeight: 44)
-            ActionButton(
-                title: model.demo ? "Review this join" : "Preview stitched activity",
-                pending: model.busy, disabled: model.chosen.count < 2
-            ) {
-                Task { await model.review() }
-            }.accessibilityIdentifier("review-selection")
-        }.panel()
+            }
+        ) {
+            NavigationStack {
+                List(model.workspace?.recent ?? []) { item in
+                    Button {
+                        resumeID = item.id
+                        showRecent = false
+                    } label: {
+                        HStack(spacing: 13) {
+                            Image(
+                                systemName: item.state == .complete
+                                    ? "checkmark.circle.fill" : "clock.arrow.circlepath")
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.title).font(D.font(16, 650))
+                                Text(item.state == .ready ? "Resume review" : item.state.heading)
+                                    .font(D.font(14)).foregroundStyle(Color.stitchText)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote)
+                        }.padding(.vertical, 5)
+                    }
+                }.navigationTitle("Recent stitches").toolbar { Button("Done") { showRecent = false } }
+            }.presentationDetents([.medium, .large])
+        }
     }
-    private func page(_ page: Int) {
+
+    private func recentButton(_ items: [Workspace.Recent]) -> some View {
+        let phases: [(String, Int)] = [
+            ("processing", items.filter { $0.state.waiting }.count),
+            ("ready to review", items.filter { $0.state == .ready }.count),
+            ("complete", items.filter { $0.state == .complete }.count),
+            (
+                "need attention",
+                items.filter { !$0.state.waiting && $0.state != .ready && $0.state != .complete }.count
+            ),
+        ]
+        return Button {
+            showRecent = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "clock.arrow.circlepath").font(.system(size: 21, weight: .medium))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Recent stitches").font(D.font(16, 650))
+                    Text(phases.filter { $0.1 > 0 }.map { "\($0.1) \($0.0)" }.joined(separator: " · "))
+                        .font(D.font(13, 450)).foregroundStyle(Color.stitchText)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+            }
+            .foregroundStyle(D.green).padding(.horizontal, 14).padding(.vertical, 9)
+            .background(Color.sprig, in: RoundedRectangle(cornerRadius: 17))
+        }.buttonStyle(.plain).disabled(model.busy).accessibilityIdentifier("recent-stitches")
+    }
+
+    @ViewBuilder private var emptyState: some View {
+        if model.busy {
+            HStack {
+                Spacer()
+                ProgressView("Loading activities")
+                Spacer()
+            }.padding(.vertical, 22)
+        } else if !query.isEmpty {
+            ContentUnavailableView.search(text: query)
+        } else {
+            VStack(spacing: 16) {
+                ContentUnavailableView(
+                    "No activities here", systemImage: "figure.outdoor.cycle",
+                    description: Text("Refresh this page or try a different date."))
+                Button("Reload activities") { page(model.workspace?.page ?? 1) }
+            }.padding(.bottom, 15)
+        }
+    }
+    private func page(_ number: Int) {
         Task {
-            await model.refresh(page)
+            await model.refresh(number)
             model.track(.page_view)
         }
     }
-    private var rows: some View {
-        LazyVStack(spacing: 4) {
-            ForEach(matches) { activity in
-                let index = model.chosen.firstIndex(where: { $0.id == activity.id })
-                let block = activity.blocked(by: model.chosen)
-                Button {
-                    model.toggle(activity)
-                } label: {
-                    ActivityRow(activity: activity, index: index, block: block)
+}
+
+struct SelectionDock: View {
+    var compact = false
+    @EnvironmentObject private var model: StitchModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        let n = model.chosen.count
+        let distance = km(model.chosen.reduce(0) { $0 + $1.distance })
+        let time = shortDuration(model.chosen.reduce(0) { $0 + $1.moving })
+        let stack =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) : AnyLayout(HStackLayout())
+        return ActionDock {
+            if !compact {
+                stack {
+                    Text("\(n) selected").font(D.font(15, 650)).contentTransition(.numericText())
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                    if n > 0 {
+                        Text("\(distance) km · \(time)").font(D.font(15, 600)).contentTransition(
+                            .numericText())
+                        if !model.demo {
+                            Button {
+                                model.chosen = []
+                            } label: {
+                                Image(systemName: "xmark.circle.fill").font(.title3).frame(
+                                    width: 44, height: 44
+                                )
+                                .contentShape(Rectangle()).padding(-9)
+                            }
+                            .accessibilityLabel("Clear selection").disabled(model.busy)
+                        }
+                    } else if !model.demo {
+                        Text("Choose 2–8 of one sport").font(D.font(14, 450))
+                    }
                 }
-                .buttonStyle(Press())
-                .accessibilityValue(index != nil ? "Selected" : block?.caption ?? "Not selected")
-                .accessibilityHint(
-                    block != nil ? "Unavailable for this selection." : "Double tap to change selection."
-                )
-                .accessibilityAddTraits(index != nil ? .isSelected : [])
-                .disabled(model.busy)
+                .frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(D.green)
+                .animation(reduceMotion ? nil : .snappy, value: n)
             }
-        }.padding(.horizontal, -10)
+            ActionButton(
+                title: model.busy ? "Please wait…" : "Review stitch", pending: model.busy,
+                disabled: n < 2 && !model.busy
+            ) {
+                Task { await model.review() }
+            }.accessibilityIdentifier("review-selection")
+        }
     }
 }
 
-private struct ActivityRow: View {
+private struct ActivityPress: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(enabled && configuration.isPressed ? 0.72 : 1)
+    }
+}
+
+struct PickerRow: View {
+    @EnvironmentObject private var model: StitchModel
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let activity: Activity
-    let index: Int?
-    let block: Activity.Block?
+    var sample = false
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        let block = activity.blocked(by: model.chosen, demo: sample)
+        let picked = model.chosen.firstIndex { $0.id == activity.id }
+        let order = sample ? Preview.demo.activities.firstIndex { $0.id == activity.id } : picked
+        let tint =
+            picked != nil
+            ? D.labels[(order ?? 0) % D.labels.count] : block == nil ? Color.stitchText : D.unavailable
+        return Button {
+            model.toggle(activity)
+        } label: {
+            HStack(spacing: 11) {
+                if !typeSize.isAccessibilitySize { SportIcon(activity: activity, colour: tint) }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(activity.name).font(D.font(16, 640)).tracking(-0.3)
+                        .foregroundStyle(block == nil ? Color.stitchInk : Color.stitchText)
+                    Text(subtitle(block)).font(D.font(13, 460)).foregroundStyle(Color.stitchText)
+                }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                ZStack {
+                    if let picked {
+                        Circle().fill(tint)
+                        if sample && model.chosen.count == 1 {
+                            Image(systemName: "checkmark").font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(.white)
+                        } else {
+                            Text("\(picked+1)").font(D.font(14, 700)).foregroundStyle(.white)
+                        }
+                    } else if block != nil {
+                        Image(systemName: "lock").font(.system(size: 15, weight: .medium)).foregroundStyle(
+                            D.unavailable)
+                    } else {
+                        Circle().stroke(Color.stitchText.opacity(0.65), lineWidth: 1.3)
+                    }
+                }.frame(width: 27, height: 27).accessibilityHidden(true)
+                    .animation(reduceMotion ? nil : .spring(duration: 0.23, bounce: 0.20), value: picked)
+            }.padding(.vertical, 10).frame(minHeight: sample ? 79 : 70).contentShape(Rectangle())
+        }
+        .buttonStyle(ActivityPress())
+        .accessibilityIdentifier("activity-\(activity.id)")
+        .accessibilityValue(
+            picked.map { sample && model.chosen.count == 1 ? "Selected" : "Selected, part \($0+1)" } ?? block?
+                .caption ?? "Not selected"
+        )
+        .accessibilityHint(
+            block != nil ? "Unavailable for this selection." : "Double tap to change selection."
+        )
+        .accessibilityAddTraits(picked != nil ? .isSelected : [])
+        .disabled(model.busy || model.sending || block != nil)
+        .overlay {
             if block != nil {
-                Image(systemName: "lock").font(.footnote).frame(width: 17).foregroundStyle(D.unavailable)
-            } else {
-                Checkmark(checked: index != nil)
+                Color.clear.contentShape(Rectangle())
+                    .onTapGesture { model.toggle(activity) }
+                    .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    Text("\(activity.day) · \(activity.time)")
-                    Spacer()
-                    Text(index.map { "PART \($0 + 1)" } ?? activity.sportName)
-                        .font(D.font(10, 600)).tracking(0.4)
-                        .foregroundStyle(index.map { D.labels[$0] } ?? D.label)
-                }.font(D.font(10)).foregroundStyle(D.caption)
-                Text(activity.name).font(D.font(D.rowTitleSize, 600))
-                if index != nil { Text(activity.sportName).font(D.font(11)).foregroundStyle(D.label) }
-                HStack(spacing: 14) {
-                    Text("\(km(activity.distance)) km")
-                    Text(duration(activity.moving))
-                    Text("\(Int(activity.elevation.rounded())) m ↗︎")
-                }.font(D.font(11)).foregroundStyle(D.caption)
-                if let block, block != .sport {
-                    Text(block.caption).font(D.font(11, 500)).foregroundStyle(D.reason)
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-        }.padding(D.rowPadding).multilineTextAlignment(.leading)
-            .opacity(block == nil ? 1 : 0.66)
-            .background(index == nil ? D.white : D.selected, in: RoundedRectangle(cornerRadius: D.rowRadius))
-            .overlay(
-                RoundedRectangle(cornerRadius: D.rowRadius).strokeBorder(
-                    index == nil ? .clear : D.selectedBorder)
-            )
-            .contentShape(Rectangle())
+        }
+    }
+    private func subtitle(_ block: Activity.Block?) -> String {
+        if let block {
+            return (block == .sport ? activity.sportName : activity.time) + " · " + block.caption
+        }
+        return "\(activity.time) · \(activity.sportName) · \(km(activity.distance)) km"
     }
 }

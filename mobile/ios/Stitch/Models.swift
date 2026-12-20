@@ -56,7 +56,7 @@ struct Activity: Decodable, Identifiable {
         }
     }
 
-    func blocked(by chosen: [Activity]) -> Block? {
+    func blocked(by chosen: [Activity], demo: Bool = false) -> Block? {
         if chosen.contains(where: { $0.id == id }) { return nil }
         if let unavailable { return .invalid(unavailable) }
         guard let date, elapsed >= 0 else { return .invalid("Recording time unavailable.") }
@@ -67,6 +67,9 @@ struct Activity: Decodable, Identifiable {
             {
                 return .overlap(i)
             }
+        }
+        if demo && !Preview.demo.activities.contains(where: { $0.id == id }) {
+            return .invalid("Sample only")
         }
         return chosen.count >= 8 ? .limit : nil
     }
@@ -88,6 +91,55 @@ func duration(_ seconds: Double) -> String {
     return String(format: "%d:%02d:%02d", n / 3600, n / 60 % 60, n % 60)
 }
 
+extension Activity {
+    struct Group: Identifiable {
+        let id: String
+        let title: String
+        let activities: [Activity]
+    }
+
+    var sampleDay: String {
+        guard let local else { return "Date unavailable" }
+        let locale = Locale(identifier: "en_GB")
+        return local.formatted(Date.FormatStyle().weekday(.wide).locale(locale).timeZoneGMT) + ", "
+            + local.formatted(Date.FormatStyle().day().month(.wide).locale(locale).timeZoneGMT)
+    }
+    var fullDay: String {
+        guard let local else { return "Date unavailable" }
+        return sampleDay + " " + local.formatted(Date.FormatStyle().year().timeZoneGMT)
+    }
+    static func groups(_ activities: [Activity], matching query: String) -> [Group] {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = activities.filter { activity in
+            text.isEmpty
+                || [
+                    activity.name, activity.day, activity.fullDay, String(activity.start.prefix(10)),
+                    activity.sportName, activity.time,
+                ]
+                .joined(separator: " ").localizedStandardContains(text)
+        }
+        let days = Dictionary(grouping: matches) { String($0.start.prefix(10)) }
+        return days.keys.sorted(by: >).compactMap { key in
+            guard let values = days[key], let first = values.first else { return nil }
+            return Group(id: key, title: first.fullDay, activities: values)
+        }
+    }
+
+    var symbol: String {
+        if sport.contains("Ride") { return sport == "VirtualRide" ? "figure.indoor.cycle" : "bicycle" }
+        if sport.contains("Run") { return "figure.run" }
+        switch sport {
+        case "Walk": return "figure.walk"
+        case "Hike": return "figure.hiking"
+        case "Swim": return "figure.pool.swim"
+        case "Rowing": return "figure.rower"
+        case "Yoga": return "figure.yoga"
+        case "WeightTraining": return "dumbbell"
+        default: return "figure.mixed.cardio"
+        }
+    }
+}
+
 struct Workspace: Decodable {
     struct Recent: Decodable, Identifiable {
         let id, title: String
@@ -98,6 +150,10 @@ struct Workspace: Decodable {
     let page: Int
     let activities: [Activity]
     let recent: [Recent]
+}
+
+func shortDuration(_ seconds: Double) -> String {
+    seconds >= 3600 ? duration(seconds) : String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60)
 }
 
 enum Phase: String, Decodable {
