@@ -306,10 +306,24 @@ test('both apps use the existing preview, backup, explicit removal checks and a 
     request(upload, token, { ...form, removal: 'removed' }),
   ])
   assert.equal(uploads, 1)
-  assert.equal(
-    ((await (await request(path + '/status', token)).json()) as { state: string }).state,
-    'complete',
-  )
+  // After suspension or process death, the home screen must let the athlete
+  // reopen this exact job. A status read is sufficient to recover it.
+  const recent = async () => {
+    const result = await request('/workspace', token)
+    return ((await result.json()) as { recent: unknown[] }).recent
+  }
+  const summaryRow = { id: preview.id, title: form.title, state: 'processing' }
+  assert.deepEqual(await recent(), [summaryRow])
+  const pending = await request(path, token)
+  assert.equal(((await pending.json()) as { state: string }).state, 'processing')
+  const completed = await request(path + '/status', token)
+  assert.deepEqual(await completed.json(), {
+    state: 'complete',
+    activityId: 234,
+    title: form.title,
+    removalConfirmed: true,
+  })
+  assert.deepEqual(await recent(), [{ ...summaryRow, state: 'complete' }])
   assert.equal(
     ((await (await request(path, token)).json()) as { activityId: number }).activityId,
     234,
@@ -382,6 +396,26 @@ test('a private indoor preview opens on a second device with a FIT file and owne
   const other = await login()
   assert.equal((await request(photo, other)).status, 404)
 })
+
+test('native sample interactions and CTA placements are anonymous client events', async () => {
+  const events = [
+    { event: 'connect_click', page: 'home', placement: 'home' },
+    { event: 'example_click', page: 'home', placement: 'home' },
+    ...[
+      'example_choose_click',
+      'example_review_click',
+      'example_finish_click',
+      'connect_click',
+    ].map((event) => ({ event, page: 'example', placement: 'example' })),
+  ]
+  for (const platform of ['ios', 'android']) {
+    for (const event of events)
+      assert.equal((await request('/analytics', undefined, event, platform)).status, 204)
+    const forged = { event: 'preview_created', page: 'example', placement: 'example' }
+    assert.equal((await request('/analytics', undefined, forged, platform)).status, 400)
+  }
+})
+
 test('mobile interaction counts reject private fields, forged outcomes, browser origins and credentials', async () => {
   const event = { event: 'selection_pair', page: 'workspace', placement: 'unknown' }
   assert.equal((await request('/analytics', undefined, event, 'android')).status, 204)
@@ -398,12 +432,19 @@ test('mobile interaction counts reject private fields, forged outcomes, browser 
   assert.equal((await request('/analytics', nonce(), event)).status, 400)
   assert.equal((await request('/analytics', undefined, event, 'bad')).status, 403)
 })
-test('the two bundled examples match the web example and mobile response contract', () => {
+test('the native picker and preview match the web example and mobile response contract', () => {
   const fixture = (name: string) =>
     JSON.parse(readFileSync('mobile/fixtures/' + name + '.json', 'utf8'))
   const workspace = fixture('workspace'),
+    picker = fixture('picker'),
     preview = fixture('preview')
   assert.deepEqual(workspace.activities, [...examplePreview.activities].reverse())
+  assert.equal(picker.canUpload, false)
+  assert.deepEqual(picker.activities.slice(0, 2), workspace.activities)
+  for (const extra of picker.activities.slice(2)) {
+    assert.deepEqual(extra.coordinates, [])
+    assert.equal('description' in extra, false)
+  }
   const value = previewDetails(
     {
       id: 'example',
