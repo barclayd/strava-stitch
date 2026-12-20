@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { clientEvents, type ClientEvent } from '../../analytics.ts'
 
-// Guide returns and standalone example links stay in the browser. The old
-// upload button was replaced by separate continue, confirm and retry controls.
-const webOnly = new Set<ClientEvent>(['stitch_click', 'example_click', 'upload_click'])
+// Guide returns stay in the browser. Native uploads have separate continue,
+// confirm and retry controls.
+const webOnly = new Set<ClientEvent>(['stitch_click', 'upload_click'])
 
 // A source check catches new or renamed funnel events on hosts without either
 // SDK. Look for Swift member accesses and Kotlin
