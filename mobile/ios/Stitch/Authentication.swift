@@ -6,7 +6,7 @@ enum SessionKeychain {
     private static var query: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "com.barksoft.stitch", kSecAttrAccount as String: "session",
+            kSecAttrService as String: "com.danbarclay.stitch", kSecAttrAccount as String: "session",
         ]
     }
     static func load() -> Session? {
@@ -38,6 +38,7 @@ enum SessionKeychain {
 }
 
 struct SignIn {
+    // Both clients use the same callback scheme issued by the Stitch server.
     static let scheme = "com.barksoft.stitch"
     let state: String
     let verifier: String

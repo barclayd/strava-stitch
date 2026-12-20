@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Implementation | [SwiftUI project](ios/README.md) | [Kotlin and Jetpack Compose project](android/README.md) |
 | Development target | iOS 17+, version 1.0.0 (2) | API 28+ with Vulkan 1.0, version 1.0 (2) |
-| Proposed identifier | `com.barksoft.stitch` | `com.barksoft.stitch` |
+| App identifier | `com.danbarclay.stitch` | `com.barksoft.stitch` |
 | First distribution | Internal TestFlight | Google Play internal testing |
 
 ## What to verify against the website
