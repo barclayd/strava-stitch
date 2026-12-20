@@ -5,6 +5,7 @@ import { csrf } from 'remix/middleware/csrf'
 import { getConfig } from './data/config.ts'
 import { recordArrival } from './middleware/arrival.ts'
 import { sessionMiddleware } from './middleware/session.ts'
+import appAuthController from './actions/mobile/auth.ts'
 import authController from './actions/auth/controller.ts'
 import stitchesController from './actions/stitches/controller.tsx'
 import webhookController from './actions/webhooks/controller.ts'
@@ -39,7 +40,10 @@ export const router = createRouter<AppContext>({
         return new Response('Request too large.', { status: 413 })
       const response = await next()
       response.headers.set('Cache-Control', 'private, no-store')
-      response.headers.set('Referrer-Policy', 'same-origin')
+      response.headers.set(
+        'Referrer-Policy',
+        context.url.pathname.startsWith('/mobile/') ? 'no-referrer' : 'same-origin',
+      )
       response.headers.set('X-Content-Type-Options', 'nosniff')
       // A page that sets its own policy, such as assistant consent, keeps it.
       if (!response.headers.has('Content-Security-Policy'))
@@ -80,6 +84,7 @@ export const router = createRouter<AppContext>({
 
 router.map(routes, controller)
 router.map(routes.auth, authController)
+router.map(routes.appAuth, appAuthController)
 router.map(routes.stitches, stitchesController)
 router.map(routes.webhooks, webhookController)
 router.map(routes.oauth, oauthController)

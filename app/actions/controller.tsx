@@ -10,8 +10,8 @@ import { getCsrfToken } from 'remix/middleware/csrf'
 import { account, jobs } from '../data/store.ts'
 import { listActivities } from '../data/strava.ts'
 import { mergedTitle, toGpx } from './stitches/merge.ts'
-import { unavailableReason } from '../data/sports.ts'
-import { decodePolyline, type ActivitySummary } from './public/format.ts'
+import { activitySummary } from './stitches/summary.ts'
+import type { ActivitySummary } from './public/format.ts'
 import { exampleRecords, exampleMerge, examplePreview } from './example.ts'
 import { ExamplePage } from './example-page.tsx'
 import { TermsPage } from './terms-page.tsx'
@@ -59,19 +59,7 @@ export default createController(routes, {
         try {
           const results = await listActivities(auth.id, page)
           hasMore = results.length === 30
-          activities = results.map((r) => ({
-            id: r.id,
-            name: r.name,
-            start: r.start_date_local ?? r.start_date,
-            startUtc: r.start_date,
-            elapsed: r.elapsed_time,
-            distance: r.distance,
-            moving: r.moving_time,
-            elevation: r.total_elevation_gain,
-            sport: r.sport_type,
-            unavailable: unavailableReason(r),
-            coordinates: decodePolyline(r.map?.summary_polyline ?? ''),
-          }))
+          activities = results.map(activitySummary)
         } catch (e) {
           track('activity_list_failed', 'workspace')
           error = e instanceof Error ? e.message : 'Could not load your activities.'

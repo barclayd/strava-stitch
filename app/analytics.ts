@@ -93,7 +93,14 @@ export const analyticsPages = [
 export type AnalyticsPage = (typeof analyticsPages)[number]
 export const channels = ['direct', 'google', 'youtube', 'ai', 'assistant', 'other'] as const
 export const timings = ['under_2s', '2_5s', '5_10s', '10_30s', '30_60s', '60s_plus'] as const
-export type Attribution = { channel?: (typeof channels)[number]; guide?: AnalyticsPage }
+export type NativePlatform = 'ios' | 'android'
+export const nativePlatform = (value: unknown): NativePlatform | undefined =>
+  value === 'ios' || value === 'android' ? value : undefined
+export type Attribution = {
+  platform?: NativePlatform
+  channel?: (typeof channels)[number]
+  guide?: AnalyticsPage
+}
 export type PreviewMetrics = Attribution & { format: 'fit' | 'gpx' }
 export type Metrics = Partial<PreviewMetrics> & { timing?: (typeof timings)[number] }
 export const isGuide = (key: AnalyticsPage) => key === 'guide' || key.endsWith('Guide')

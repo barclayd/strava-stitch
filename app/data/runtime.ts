@@ -4,11 +4,13 @@ import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider'
 import type { AppConfig } from './config.ts'
 import type { Store } from './store.ts'
 import type { Analytics } from './analytics.ts'
+import type { MobileStorage } from './mobile.ts'
 import type { RideOnEvent } from './ride-on-events.ts'
 
 export type Runtime = {
   config: AppConfig
   store: Store
+  mobile?: MobileStorage
   sessions: SessionStorage
   analytics: Analytics
   onUploadComplete?: () => void

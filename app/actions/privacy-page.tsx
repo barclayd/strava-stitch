@@ -43,6 +43,19 @@ export function PrivacyPage(
           file contents, filenames or coordinates from this tool. The downloaded file contains
           location data.
         </p>
+        <h2 id="mobile">Using the mobile apps</h2>
+        <p>
+          When you connect from the iOS or Android app, you approve access in your browser. Stitch
+          keeps your Strava tokens on the server. Your device uses the iOS Keychain or Android
+          Keystore to protect a separate Stitch session that lasts up to seven days. Signing out
+          ends that session. Removing the connection also invalidates other mobile sessions for that
+          account.
+        </p>
+        <p>
+          The apps process local GPX files on your device. Preview photos are temporary. Save and
+          check your backups before removing any originals. Files you export to another app or
+          storage provider are under your control and can contain private locations and photos.
+        </p>
         <h2>What we access</h2>
         <p>
           With your permission, Stitch uses Strava’s API to read your profile and activities,
@@ -94,9 +107,11 @@ export function PrivacyPage(
           labels for errors, processing time ranges, file format, backups and bike assignment. We
           also record a broad device category (mobile, desktop, tablet, or unknown), inferred from
           browser headers, to understand which experience needs improvement. We do not store those
-          headers in analytics. Events do not contain your identity, IP address, activity details,
-          descriptions, GPS data, search terms, or full URLs. We do not use tracking cookies or
-          identifiers to follow you between visits. Events are kept for three months.
+          headers in analytics. The mobile apps report iOS or Android with the same event labels.
+          You can turn off analytics separately in each app. Events do not contain your identity, IP
+          address, activity details, descriptions, GPS data, search terms, or full URLs. We do not
+          use tracking cookies or identifiers to follow you between visits. Events are kept for
+          three months.
         </p>
         <p>
           For up to 30 minutes we use your existing session to remember a broad referral category

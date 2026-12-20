@@ -3,9 +3,8 @@ import { createController } from 'remix/router'
 import { Session } from 'remix/session'
 import { redirect } from 'remix/response/redirect'
 import { routes } from '../../routes.ts'
-import { getConfig } from '../../data/config.ts'
-import { exchange, SCOPES } from '../../data/strava.ts'
-import { saveAccount, forgetAccount } from '../../data/store.ts'
+import { connectAccount, requestAccess } from './connect.ts'
+import { forgetAccount } from '../../data/store.ts'
 import { placement, type AnalyticsPlacement } from '../../analytics.ts'
 import { track } from '../../data/analytics.ts'
 import { connectionFailureReason, type ConnectionStage } from './connection-failure.ts'
@@ -25,15 +24,7 @@ export default createController(routes.auth, {
         returnTo: takeReturn(session),
       })
       track('strava_connect_started', 'home', source)
-      const params = new URLSearchParams({
-        client_id: getConfig().clientId,
-        redirect_uri: getConfig().origin + routes.auth.callback.href(),
-        response_type: 'code',
-        approval_prompt: 'force',
-        scope: SCOPES.join(','),
-        state,
-      })
-      return redirect('https://www.strava.com/oauth/authorize?' + params, 303)
+      return requestAccess(state, routes.auth.callback.href())
     },
     async callback({ get, url }) {
       const session = get(Session)
@@ -73,30 +64,11 @@ export default createController(routes.auth, {
       }
       let stage: ConnectionStage = 'token_exchange_failed'
       try {
-        const data = await exchange({ grant_type: 'authorization_code', code })
-        stage = 'invalid_athlete'
-        const scope = String(data.scope ?? url.searchParams.get('scope') ?? '')
-          .split(/[ ,]+/)
-          .filter(Boolean)
-        if (!data.athlete || !Number.isSafeInteger(data.athlete.id))
-          throw new Error('Strava did not return an athlete account.')
-        stage = 'missing_activity_permission'
-        if (!scope.includes('activity:read_all'))
-          throw new Error(
-            'Allow access to your activities, including Only You activities, to use Stitch.',
-          )
-        stage = 'save_failed'
-        await saveAccount({
-          id: data.athlete.id,
-          firstname: String(data.athlete.firstname ?? 'Athlete'),
-          scope,
-          access_token: data.access_token,
-          refresh_token: data.refresh_token,
-          expires_at: data.expires_at,
+        const { athleteId, scope } = await connectAccount(code, url, (step) => {
+          stage = step
         })
-        stage = 'session_failed'
         session.regenerateId(true)
-        session.set('athleteId', data.athlete.id)
+        session.set('athleteId', athleteId)
         track('strava_connected', 'workspace', pending.source)
         if (!scope.includes('activity:write'))
           track('strava_write_missing', 'workspace', pending.source)

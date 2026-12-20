@@ -45,7 +45,7 @@ export function channelFor(request: Request): Attribution['channel'] {
 // Classify public landings only. OAuth return URLs must never overwrite the referring source.
 export function recordArrival(session: Session, request: Request) {
   const { analytics } = runtime()
-  if (request.method === 'HEAD') return
+  if (request.method === 'HEAD' || analytics.attribution?.platform) return
   let visit = session.get('arrival') as Visit | undefined
   if (visit && (!analytics.enabled || visit.expires <= Date.now())) {
     session.unset('arrival')

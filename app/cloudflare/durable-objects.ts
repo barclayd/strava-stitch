@@ -155,12 +155,21 @@ export class BrowserSession extends DurableObject<Env> {
       ? unseal<SessionData>(row.payload, this.key)
       : undefined
   }
-  async save(data: SessionData): Promise<boolean> {
+  // Synchronous read and removal in one Durable Object transaction. The existing
+  // expiry alarm also cleans up codes whose clients never finished sign-in.
+  consume(): SessionData | undefined {
+    return this.ctx.storage.transactionSync(() => {
+      const data = this.read()
+      if (data) this.ctx.storage.sql.exec('DELETE FROM session WHERE id=1')
+      return data
+    })
+  }
+  async save(data: SessionData, lifetime: 'session' | 'handoff' = 'session'): Promise<boolean> {
     const existing = this.ctx.storage.sql
       .exec<{ revoked: number; expires: number }>('SELECT revoked, expires FROM session WHERE id=1')
       .toArray()[0]
     if (existing && (existing.revoked || existing.expires <= Date.now())) return false
-    const expires = Date.now() + 604800000
+    const expires = Date.now() + (lifetime === 'handoff' ? 90000 : 604800000)
     this.ctx.storage.sql.exec(
       'INSERT INTO session VALUES (1, ?, ?, 0) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload, expires=excluded.expires',
       seal(data, this.key),
