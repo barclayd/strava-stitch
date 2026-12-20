@@ -1,35 +1,5 @@
-import {
-  analyticsOptedOut,
-  analyticsPages,
-  clientEvents,
-  placement,
-  type ClientEvent,
-} from '../../analytics.ts'
-
-// A small independent entry also covers reading pages without loading the Remix UI runtime.
-function page() {
-  const context = document.querySelector<HTMLMetaElement>('meta[name="stitch-analytics"]')
-  return { context, name: analyticsPages.find((name) => name === context?.content) }
-}
-function track(event: ClientEvent, source: unknown = 'unknown') {
-  const { name } = page()
-  if (
-    !name ||
-    analyticsOptedOut(document.cookie) ||
-    navigator.doNotTrack === '1' ||
-    ('globalPrivacyControl' in navigator && navigator.globalPrivacyControl === true)
-  )
-    return
-  // No URL, referrer, cookies, persistent identifiers, or form values accompany the event.
-  void fetch('/analytics', {
-    method: 'POST',
-    credentials: 'omit',
-    keepalive: true,
-    referrerPolicy: 'no-referrer',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ event, page: name, placement: placement(source) }),
-  }).catch(() => {})
-}
+import { clientEvents } from '../../analytics.ts'
+import { page, track } from './interactions.ts'
 document.addEventListener(
   'click',
   (event) => {

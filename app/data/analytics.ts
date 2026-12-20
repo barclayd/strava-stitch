@@ -1,4 +1,6 @@
 import type {
+  Attribution,
+  Metrics,
   AnalyticsEvent,
   AnalyticsPage,
   AnalyticsPlacement,
@@ -6,6 +8,10 @@ import type {
 } from '../analytics.ts'
 import {
   analyticsOptedOut,
+  analyticsPages,
+  channels,
+  isGuide,
+  timings,
   clientPoint,
   connectionFailureReasons,
   previewFailureReasons,
@@ -13,13 +19,22 @@ import {
 import { runtime } from './runtime.ts'
 import { analyticsDevice } from './analytics-device.ts'
 
+export function timing(start?: number) {
+  if (start === undefined) return
+  const elapsed = Date.now() - start
+  if (elapsed < 0) return
+  const index = [2000, 5000, 10000, 30000, 60000, Infinity].findIndex((limit) => elapsed < limit)
+  return timings[index]
+}
 export type Analytics = {
+  attribution?: Attribution
   enabled: boolean
   track(
     event: AnalyticsEvent,
     page: AnalyticsPage,
     placement?: AnalyticsPlacement,
     reason?: AnalyticsFailureReason,
+    metrics?: Metrics,
   ): void
 }
 
@@ -36,7 +51,7 @@ export function createAnalytics(
   const device = enabled ? analyticsDevice(request?.headers) : 'unknown'
   return {
     enabled,
-    track(event, page, placement = 'unknown', reason) {
+    track(event, page, placement = 'unknown', reason, metrics) {
       if (!enabled) return
       const reasons =
         event === 'preview_failed'
@@ -55,6 +70,14 @@ export function createAnalytics(
             'v1',
             reason && reasons.some((allowed) => allowed === reason) ? reason : '',
             device,
+            ...(metrics
+              ? [
+                  channels.find((value) => value === metrics.channel) ?? '',
+                  analyticsPages.find((value) => isGuide(value) && value === metrics.guide) ?? '',
+                  metrics.format === 'gpx' || metrics.format === 'fit' ? metrics.format : '',
+                  timings.find((value) => value === metrics.timing) ?? '',
+                ]
+              : []),
           ],
           doubles: [1],
         })
@@ -70,7 +93,15 @@ export const track = (
   page: AnalyticsPage,
   placement?: AnalyticsPlacement,
   reason?: AnalyticsFailureReason,
-) => runtime().analytics.track(event, page, placement, reason)
+  metrics?: Metrics,
+) =>
+  runtime().analytics.track(
+    event,
+    page,
+    placement,
+    reason,
+    metrics ?? runtime().analytics.attribution,
+  )
 
 // A stateless endpoint: it never loads an athlete, creates a session, or accepts conversion events.
 export async function receiveAnalytics(request: Request, analytics: Analytics): Promise<Response> {

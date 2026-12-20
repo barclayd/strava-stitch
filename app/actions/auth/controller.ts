@@ -48,10 +48,19 @@ export default createController(routes.auth, {
         !/^[a-f0-9]{64}$/.test(state) ||
         state.length !== pending.state.length ||
         !timingSafeEqual(Buffer.from(state), Buffer.from(pending.state))
-      )
+      ) {
+        track(
+          !pending
+            ? 'oauth_missing_session'
+            : pending.expires < Date.now()
+              ? 'oauth_expired'
+              : 'oauth_invalid_state',
+          'home',
+        )
         return new Response('This connection request expired. Return to Stitch and try again.', {
           status: 400,
         })
+      }
       if (url.searchParams.has('error')) {
         track('strava_connect_cancelled', 'home', pending.source)
         session.flash('error', 'Connection cancelled. You can still explore the example.')
@@ -89,6 +98,8 @@ export default createController(routes.auth, {
         session.regenerateId(true)
         session.set('athleteId', data.athlete.id)
         track('strava_connected', 'workspace', pending.source)
+        if (!scope.includes('activity:write'))
+          track('strava_write_missing', 'workspace', pending.source)
         return redirect(safeReturn(pending.returnTo) ?? routes.home.href(), 303)
       } catch (error) {
         track(

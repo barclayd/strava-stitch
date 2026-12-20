@@ -2,6 +2,8 @@ import { clientEntry, on, type Handle } from 'remix/component'
 import { routes } from '../../routes.ts'
 import { RouteMap } from '../../ui/public/route-map.tsx'
 import { colours, labelColours, duration, km, day, time, type ActivitySummary } from './format.ts'
+import { track } from './interactions.ts'
+import type { ClientEvent } from '../../analytics.ts'
 import { sportLabel } from '../../data/sports.ts'
 
 type WorkspaceProps = {
@@ -47,11 +49,25 @@ export function WorkspaceContent(
     selectionError = ''
   if (!handle.props.connected)
     selected = new Set(handle.props.activities.slice(0, 2).map((r) => r.id))
+  const counted = new Set<ClientEvent>()
+  function once(event: ClientEvent) {
+    if (!handle.props.connected || handle.props.example || counted.has(event)) return
+    counted.add(event)
+    track(event)
+  }
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  function matches(r: ActivitySummary) {
+    return (r.name + ' ' + day(r.start) + ' ' + sportLabel(r.sport))
+      .toLowerCase()
+      .includes(query.toLowerCase())
+  }
   function currentSelection() {
     return handle.props.example ? new Set(handle.props.example.selected) : selected
   }
   function updateSelection(value: Set<number>) {
     selected = value
+    if (value.size === 1) once('selection_first')
+    if (value.size === 2) once('selection_pair')
     handle.props.example?.onSelection([...value])
     handle.update()
   }
@@ -84,11 +100,7 @@ export function WorkspaceContent(
     const selectedSport = chosen[0]?.sport
     const showSportHint =
       selectedSport && activities.some((r) => !r.unavailable && r.sport !== selectedSport)
-    const visible = activities.filter((r) =>
-      (r.name + ' ' + day(r.start) + ' ' + sportLabel(r.sport))
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-    )
+    const visible = activities.filter(matches)
     const metres = chosen.reduce((n, r) => n + r.distance, 0),
       moving = chosen.reduce((n, r) => n + r.moving, 0)
     return (
@@ -125,6 +137,12 @@ export function WorkspaceContent(
                 value={query}
                 mix={on('input', (e) => {
                   query = e.currentTarget.value
+                  clearTimeout(searchTimer)
+                  if (query.trim())
+                    searchTimer = setTimeout(() => {
+                      if (!handle.signal.aborted && !handle.props.activities.some(matches))
+                        once('selection_empty_search')
+                    }, 500)
                   handle.update()
                 })}
               />
@@ -161,6 +179,10 @@ export function WorkspaceContent(
                       'ride-row' + (active ? ' selected' : '') + (unavailable ? ' unavailable' : '')
                     }
                     key={r.id}
+                    mix={on('click', (event) => {
+                      if (event.isTrusted && unavailable && !r.unavailable)
+                        once(differentSport ? 'selection_sport' : 'selection_overlap')
+                    })}
                   >
                     <input
                       type="checkbox"

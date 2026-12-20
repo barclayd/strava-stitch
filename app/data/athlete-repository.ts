@@ -1,3 +1,5 @@
+import type { Analytics } from './analytics.ts'
+import type { PreviewMetrics, ServerEvent } from '../analytics.ts'
 import { randomUUID } from 'node:crypto'
 import { seal, unseal } from './encryption.ts'
 import type { Account, Job, JobMetadata, JobPatch, JobSummary } from './store.ts'
@@ -9,6 +11,20 @@ export interface SqlDatabase {
   query<T extends Record<string, SqlValue>>(sql: string, ...values: SqlValue[]): T[]
   transaction<T>(action: () => T): T
 }
+function previewOutcome(job: JobMetadata): ServerEvent {
+  switch (job.state) {
+    case 'ready':
+      return job.downloaded ? 'outcome_download_only' : 'outcome_expired'
+    case 'complete':
+      return 'outcome_uploaded'
+    case 'duplicate':
+      return 'outcome_duplicate'
+    case 'failed':
+      return 'outcome_failed'
+    default:
+      return 'outcome_unresolved'
+  }
+}
 const ttl = 86400000
 const chunkSize = 250000
 
@@ -17,6 +33,7 @@ export class AthleteRepository {
   constructor(
     private db: SqlDatabase,
     private key: Uint8Array,
+    private analytics?: Analytics,
   ) {
     db.query('CREATE TABLE IF NOT EXISTS account (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)')
     db.query(
@@ -54,19 +71,45 @@ export class AthleteRepository {
     })
   }
   expire() {
-    this.db.transaction(() => {
-      this.db.query(
-        'DELETE FROM chunks WHERE job IN (SELECT id FROM jobs WHERE created<?)',
-        Date.now() - ttl,
-      )
-      this.db.query('DELETE FROM jobs WHERE created<?', Date.now() - ttl)
+    const cutoff = Date.now() - ttl
+    const expired = this.db.transaction(() => {
+      this.db.query('DELETE FROM chunks WHERE job IN (SELECT id FROM jobs WHERE created<?)', cutoff)
+      if (this.analytics?.enabled)
+        return this.db.query<{ metadata: string }>(
+          'DELETE FROM jobs WHERE created<? RETURNING metadata',
+          cutoff,
+        )
+      this.db.query('DELETE FROM jobs WHERE created<?', cutoff)
+      return []
     })
+    // Count the final state once, after deletion. Never reopen recordings for reporting.
+    for (const row of expired) {
+      try {
+        const job = unseal<JobMetadata>(row.metadata, this.key)
+        if (job.metrics)
+          this.analytics?.track(
+            previewOutcome(job),
+            'preview',
+            job.assistant ? 'assistant' : undefined,
+            undefined,
+            job.metrics,
+          )
+      } catch {
+        /* Even unreadable previews must expire. */
+      }
+    }
   }
-  newJob(owner: number, merge: StoredMerge, assistant?: boolean): JobMetadata {
+  newJob(
+    owner: number,
+    merge: StoredMerge,
+    assistant?: boolean,
+    metrics?: PreviewMetrics,
+  ): JobMetadata {
     if (this.account()?.id !== owner) throw new Error('Connect Strava to continue.')
     this.expire()
     const j: JobMetadata = {
       ...(assistant ? { assistant: true as const } : {}),
+      ...(metrics ? { metrics } : {}),
       id: randomUUID(),
       owner,
       created: Date.now(),
@@ -97,9 +140,15 @@ export class AthleteRepository {
     )[0]
     return row ? unseal<JobMetadata>(row.metadata, this.key) : undefined
   }
-  job(id: string, owner: number): StoredJob | undefined {
+  job(id: string, owner: number, exclude = false): StoredJob | undefined {
     const metadata = this.metadata(id)
     if (!metadata || metadata.owner !== owner || this.account()?.id !== owner) return undefined
+    if (exclude && metadata.metrics) {
+      delete metadata.metrics
+      delete metadata.uploadStartedAt
+      delete metadata.downloaded
+      this.updateMetadata(metadata)
+    }
     const bytes = this.db
       .query<{ payload: string }>('SELECT payload FROM chunks WHERE job=? ORDER BY part', id)
       .map((r) => r.payload)
@@ -174,6 +223,7 @@ export class AthleteRepository {
         title,
         description: description ?? metadata.description,
         state: 'submitting',
+        ...(metadata.metrics ? { uploadStartedAt: Date.now() } : {}),
         pendingBike: undefined,
         uploadId: undefined,
         activityId: undefined,

@@ -89,12 +89,21 @@ export default createController(routes.stitches, {
         />,
       )
     },
-    async download({ get, params }) {
+    async download({ get, params, request }) {
       const auth = await identity(get(Session)),
         j = auth ? await job(params.id, auth.id) : undefined
       if (!j) return new Response('Not found', { status: 404 })
       const file = downloadFile(j.merge.records, j.title)
-      track('activity_downloaded', 'preview')
+      track(
+        'activity_downloaded',
+        'preview',
+        j.assistant ? 'assistant' : undefined,
+        undefined,
+        j.metrics,
+      )
+      if (request.method !== 'HEAD' && j.metrics && !j.downloaded && runtime().analytics.enabled) {
+        await patchJob(j.id, j.owner, { downloaded: true }).catch(() => undefined)
+      }
       return new Response(file.data, {
         headers: {
           'Content-Type': file.contentType,
@@ -136,41 +145,47 @@ export default createController(routes.stitches, {
       const auth = await identity(get(Session)),
         j = auth ? await job(params.id, auth.id) : undefined
       if (!j) return new Response('Not found', { status: 404 })
-      const archive = new BackupArchive()
-      const stitched = archive.addActivity('stitched-activity', j.merge.records, j.title)
-      const files: Record<string, Uint8Array> = {
-        'activities.json': strToU8(
-          JSON.stringify(
-            {
-              title: j.title,
-              description: j.description ?? mergedDescription(j.merge),
-              sport_type: stitched.sport,
-              sources: j.merge.records.map((r) => ({
-                id: r.activity.id,
-                name: r.activity.name,
-                description: r.activity.description ?? '',
-                sport_type: r.activity.sport_type,
-              })),
-            },
-            null,
-            2,
+      track('backup_started', 'preview')
+      try {
+        const archive = new BackupArchive()
+        const stitched = archive.addActivity('stitched-activity', j.merge.records, j.title)
+        const files: Record<string, Uint8Array> = {
+          'activities.json': strToU8(
+            JSON.stringify(
+              {
+                title: j.title,
+                description: j.description ?? mergedDescription(j.merge),
+                sport_type: stitched.sport,
+                sources: j.merge.records.map((r) => ({
+                  id: r.activity.id,
+                  name: r.activity.name,
+                  description: r.activity.description ?? '',
+                  sport_type: r.activity.sport_type,
+                })),
+              },
+              null,
+              2,
+            ),
           ),
-        ),
-        'README.txt': strToU8(
-          'Stitch backup\n\nThese files were reconstructed from Strava streams, not original device files. GPS recordings use GPX; recordings without GPS use FIT. Original timestamps and available GPS, elevation, temperature, heart rate and cadence are included, at the precision supported by each format. Recorded distance is included when complete across all selected activities; FIT also includes summary distances. FIT laps mark source boundaries, not original laps. Photos, kudos, comments, original laps, pool lengths, workout sets, measured power and device metadata are not included. FIT timer pauses mark gaps between recordings; original within-activity pause events are unavailable.\n\nactivities.json records the exact Strava sport. Stitch sets it automatically for direct uploads. Check the sport when importing downloaded files yourself, because file-based sport detection varies. Download original files from Strava separately if you need a complete device recording.\n',
-        ),
+          'README.txt': strToU8(
+            'Stitch backup\n\nThese files were reconstructed from Strava streams, not original device files. GPS recordings use GPX; recordings without GPS use FIT. Original timestamps and available GPS, elevation, temperature, heart rate and cadence are included, at the precision supported by each format. Recorded distance is included when complete across all selected activities; FIT also includes summary distances. FIT laps mark source boundaries, not original laps. Photos, kudos, comments, original laps, pool lengths, workout sets, measured power and device metadata are not included. FIT timer pauses mark gaps between recordings; original within-activity pause events are unavailable.\n\nactivities.json records the exact Strava sport. Stitch sets it automatically for direct uploads. Check the sport when importing downloaded files yourself, because file-based sport detection varies. Download original files from Strava separately if you need a complete device recording.\n',
+          ),
+        }
+        for (const [name, data] of Object.entries(files)) archive.addBytes(name, data)
+        for (const r of j.merge.records)
+          archive.addActivity(`original-${r.activity.id}`, [r], r.activity.name)
+        const zip = archive.finish()
+        track('backup_downloaded', 'preview')
+        return new Response(zip, {
+          headers: {
+            'Content-Type': 'application/zip',
+            'Content-Disposition': 'attachment; filename="stitch-backup.zip"',
+          },
+        })
+      } catch (error) {
+        track('backup_failed', 'preview')
+        throw error
       }
-      for (const [name, data] of Object.entries(files)) archive.addBytes(name, data)
-      for (const r of j.merge.records)
-        archive.addActivity(`original-${r.activity.id}`, [r], r.activity.name)
-      const zip = archive.finish()
-      track('backup_downloaded', 'preview')
-      return new Response(zip, {
-        headers: {
-          'Content-Type': 'application/zip',
-          'Content-Disposition': 'attachment; filename="stitch-backup.zip"',
-        },
-      })
     },
     async confirmRemoval({ get, params }) {
       const session = get(Session),
@@ -191,6 +206,7 @@ export default createController(routes.stitches, {
         for (const r of j.merge.records) {
           try {
             await strava.activity(auth.id, r.activity.id)
+            track('originals_present', 'preview')
             return removalFailure(
               `${r.activity.name} is still on Strava. No upload was started.`,
               'present',
@@ -199,10 +215,12 @@ export default createController(routes.stitches, {
             if (!(error instanceof strava.StravaError && error.status === 404)) throw error
           }
         }
+        track('originals_removed', 'preview')
         const saved = await patchJob(j.id, j.owner, { removalConfirmed: true }, j.state)
         if (!saved) return fail(session, 'This preview changed. Review its latest status.', target)
         return redirect(target, 303)
       } catch (error) {
+        track('originals_check_failed', 'preview')
         return removalFailure(problem(error))
       }
     },
@@ -254,6 +272,7 @@ export default createController(routes.stitches, {
               if (!(error instanceof strava.StravaError && error.status === 404)) throw error
             }
           }
+          track(present ? 'originals_present' : 'originals_removed', 'preview')
           if (!confirmRemoval || present)
             return respond(
               saved,
@@ -265,6 +284,7 @@ export default createController(routes.stitches, {
           const verified = await patchJob(j.id, j.owner, { removalConfirmed: true }, j.state)
           if (!verified) return changed()
         } catch (error) {
+          track('originals_check_failed', 'preview')
           return respond(
             j,
             problem(error) + ' No upload was started.',
@@ -274,6 +294,8 @@ export default createController(routes.stitches, {
       }
       const claimed = await claimUpload(j.id, auth.id, title.trim(), description)
       if (!claimed) return changed()
+      const placement = claimed.assistant ? 'assistant' : undefined
+      track('upload_confirmed', 'preview', placement, undefined, claimed.metrics)
       // A local encoding failure is safe to retry. Once we contact Strava,
       // a lost response must still leave the upload in the unknown state.
       let file: UploadFile
@@ -289,10 +311,13 @@ export default createController(routes.stitches, {
           },
           'submitting',
         )
-        if (saved) trackUploadOutcome(saved.state, saved.assistant)
+        if (saved) {
+          track('upload_prepare_failed', 'preview', placement, undefined, saved.metrics)
+          trackUploadOutcome(saved)
+        }
         return saved ? respond(saved) : changed()
       }
-      track('upload_started', 'preview', claimed.assistant ? 'assistant' : undefined)
+      track('upload_started', 'preview', placement, undefined, claimed.metrics)
       try {
         const result = await strava.upload(
           auth.id,
@@ -324,7 +349,7 @@ export default createController(routes.stitches, {
           },
           'submitting',
         )
-        if (saved) trackUploadOutcome(saved.state, saved.assistant)
+        if (saved) trackUploadOutcome(saved)
         return saved ? respond(saved) : changed()
       }
       return respond(claimed)

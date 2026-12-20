@@ -1,0 +1,31 @@
+import { analyticsOptedOut, analyticsPages, placement, type ClientEvent } from '../../analytics.ts'
+
+// Shared by the small reading-page entry and the interactive components.
+export function page() {
+  const context = document.querySelector<HTMLMetaElement>('meta[name="stitch-analytics"]')
+  return { context, name: analyticsPages.find((name) => name === context?.content) }
+}
+export function track(event: ClientEvent, source: unknown = 'unknown') {
+  if (typeof document === 'undefined') return
+  try {
+    const { name } = page()
+    if (
+      !name ||
+      analyticsOptedOut(document.cookie) ||
+      navigator.doNotTrack === '1' ||
+      ('globalPrivacyControl' in navigator && navigator.globalPrivacyControl === true)
+    )
+      return
+    // No URL, referrer, cookies, persistent identifiers, or form values accompany the event.
+    void fetch('/analytics', {
+      method: 'POST',
+      credentials: 'omit',
+      keepalive: true,
+      referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event, page: name, placement: placement(source) }),
+    }).catch(() => {})
+  } catch {
+    /* Cookie access can be disabled. Never interrupt an interaction. */
+  }
+}

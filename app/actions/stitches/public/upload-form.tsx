@@ -1,3 +1,4 @@
+import { track } from '../../public/interactions.ts'
 import { clientEntry, on, ref, type Handle } from 'remix/component'
 import {
   PreviewUnavailable,
@@ -201,7 +202,13 @@ function UploadForm(
       <button
         id="upload-submit"
         class="button button-dark wide"
-        data-funnel="upload_click"
+        data-funnel={
+          !handle.props.removalConfirmed
+            ? 'upload_continue_click'
+            : handle.props.retry
+              ? 'upload_retry_click'
+              : 'upload_confirm_click'
+        }
         data-funnel-placement="preview"
         type="submit"
         disabled={handle.props.pending || (enhanced && (!confirmed || !gaps))}
@@ -258,8 +265,12 @@ function UploadPreparation(
           // `open` gives the native form a readable fallback before hydration.
           node.removeAttribute('open')
           node.showModal()
+          track('upload_dialog_open', 'preview')
         }),
-        on('close', () => handle.props.dismiss()),
+        on('close', () => {
+          track('upload_dialog_dismiss', 'preview')
+          handle.props.dismiss()
+        }),
       ]}
     >
       <div class="upload-dialog-heading">
@@ -359,7 +370,7 @@ function UploadPreparation(
         <button
           class="button button-dark wide"
           type="submit"
-          data-funnel="upload_click"
+          data-funnel="upload_confirm_click"
           data-funnel-placement="preview"
         >
           Verify and upload to Strava ↗
@@ -469,16 +480,20 @@ export const UploadPanel = clientEntry(
       clearTimeout(timer)
       checks++
       checking = true
+      const started = performance.now()
       try {
         const next = await requestUpload(handle.props.id, handle.signal)
         if (handle.signal.aborted) return
         apply(next)
       } catch (error) {
+        if (handle.signal.aborted) return
+        if (!checkError) track('upload_poll_interrupted', 'preview')
         unavailable = error instanceof PreviewUnavailable
         checkError = 'Couldn’t reach Strava. We’ll try again automatically.'
       } finally {
         checking = false
         if (!handle.signal.aborted) {
+          if (performance.now() - started >= 10000) track('upload_poll_slow', 'preview')
           schedule()
           handle.update()
         }
@@ -487,6 +502,7 @@ export const UploadPanel = clientEntry(
 
     async function submit(form: HTMLFormElement) {
       if (pending || checking || active() || unavailable) return
+      const started = performance.now()
       const data = new FormData(form)
       const sending = result.removalConfirmed || data.get('removal') === 'removed'
       pending = true
@@ -504,6 +520,7 @@ export const UploadPanel = clientEntry(
         apply(next)
       } catch (error) {
         if (handle.signal.aborted) return
+        track('upload_request_failed', 'preview')
         if (error instanceof PreviewUnavailable) unavailable = true
         else if (sending) {
           // Strava may already have received the file. Recover with GET only.
@@ -514,6 +531,8 @@ export const UploadPanel = clientEntry(
             error: 'Couldn’t check the originals. Check your connection and try again.',
           }
       } finally {
+        if (!handle.signal.aborted && performance.now() - started >= 10000)
+          track('upload_request_slow', 'preview')
         pending = false
       }
       schedule()

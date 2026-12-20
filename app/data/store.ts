@@ -1,3 +1,4 @@
+import type { PreviewMetrics } from '../analytics.ts'
 import type { Merge } from '../actions/stitches/merge.ts'
 import { runtime } from './runtime.ts'
 import type { PhotoManifest } from './photos.ts'
@@ -13,6 +14,9 @@ export type Account = {
 }
 export type Job = {
   assistant?: true
+  metrics?: PreviewMetrics
+  downloaded?: true
+  uploadStartedAt?: number
   id: string
   owner: number
   created: number
@@ -40,6 +44,7 @@ export type JobPatch = Partial<
     | 'error'
     | 'removalConfirmed'
     | 'photos'
+    | 'downloaded'
   >
 >
 export type JobSummary = Pick<Job, 'id' | 'title' | 'state'>
@@ -49,7 +54,12 @@ export interface Store {
   forgetAccount(id: number): Promise<void>
   invalidateAccount(id: number, accessToken: string): Promise<void>
   verifyDeauthorization(id: number): Promise<void>
-  newJob(owner: number, merge: Merge, assistant?: boolean): Promise<JobMetadata>
+  newJob(
+    owner: number,
+    merge: Merge,
+    assistant?: boolean,
+    metrics?: PreviewMetrics,
+  ): Promise<JobMetadata>
   job(id: string, owner: number): Promise<Job | undefined>
   jobs(owner: number): Promise<JobSummary[]>
   patchJob(
@@ -69,8 +79,12 @@ export interface Store {
 export const account = (id: number) => runtime().store.account(id)
 export const saveAccount = (value: Account) => runtime().store.saveAccount(value)
 export const forgetAccount = (id: number) => runtime().store.forgetAccount(id)
-export const newJob = (owner: number, merge: Merge, assistant?: boolean) =>
-  runtime().store.newJob(owner, merge, assistant)
+export const newJob = (
+  owner: number,
+  merge: Merge,
+  assistant?: boolean,
+  metrics?: PreviewMetrics,
+) => runtime().store.newJob(owner, merge, assistant, metrics)
 export const job = (id: string, owner: number) => runtime().store.job(id, owner)
 export const jobs = (owner: number) => runtime().store.jobs(owner)
 export const patchJob = (

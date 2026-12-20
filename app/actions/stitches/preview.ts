@@ -1,8 +1,8 @@
 import { runtime } from '../../data/runtime.ts'
 import { job, newJob, patchJob, type Job, type JobMetadata } from '../../data/store.ts'
 import * as strava from '../../data/strava.ts'
-import { track } from '../../data/analytics.ts'
-import type { AnalyticsPlacement, ServerEvent } from '../../analytics.ts'
+import { track, timing } from '../../data/analytics.ts'
+import type { AnalyticsPlacement, ServerEvent, Metrics } from '../../analytics.ts'
 import {
   merge,
   mergedBikeId,
@@ -13,7 +13,7 @@ import {
   RecordingValidationError,
   type Merge,
 } from './merge.ts'
-import { checkExport } from './export.ts'
+import { checkExport, activityFileInfo } from './export.ts'
 import { previewFailureReason, type PreviewStage } from './preview-failure.ts'
 
 export const selectionMessage = 'Choose between two and eight different activities.'
@@ -44,6 +44,10 @@ export async function createPreview(
   ids: number[],
   source?: AnalyticsPlacement,
 ): Promise<{ job: JobMetadata; merge: Merge }> {
+  const started = Date.now()
+  const analytics = runtime().analytics
+  const metrics: Metrics =
+    source === 'assistant' ? { channel: 'assistant' } : { ...analytics.attribution }
   let stage: PreviewStage = 'activity_load'
   try {
     const records = []
@@ -64,14 +68,31 @@ export async function createPreview(
     stage = 'merge_validation'
     const merged = merge(records)
     stage = 'export_failed'
-    checkExport(merged.records)
+    const info = activityFileInfo(merged.records)
+    const { format } = info
+    metrics.format = format
+    checkExport(merged.records, info)
     stage = 'save_failed'
-    const saved = await newJob(owner, merged, source === 'assistant')
-    track('preview_created', 'workspace', source)
+    const saved = await newJob(
+      owner,
+      merged,
+      source === 'assistant',
+      analytics.enabled ? { ...metrics, format } : undefined,
+    )
+    track('preview_created', 'workspace', source, undefined, {
+      ...metrics,
+      timing: timing(started),
+    })
     return { job: saved, merge: merged }
   } catch (error) {
     if (!(error instanceof ActivityOwnershipError))
-      track('preview_failed', 'workspace', source ?? 'unknown', previewFailureReason(error, stage))
+      track(
+        'preview_failed',
+        'workspace',
+        source ?? 'unknown',
+        previewFailureReason(error, stage),
+        { ...metrics, timing: timing(started) },
+      )
     throw error
   }
 }
@@ -128,7 +149,7 @@ export async function updateStatus(j: JobMetadata, result: strava.Upload, submit
     previous,
   )
   if (saved && saved.state !== previous) {
-    trackUploadOutcome(saved.state, saved.assistant)
+    trackUploadOutcome(saved)
     if (saved.state === 'complete' && runtime().analytics.enabled) runtime().onUploadComplete?.()
   }
   if (!saved) {
@@ -139,11 +160,22 @@ export async function updateStatus(j: JobMetadata, result: strava.Upload, submit
 
 /** Ask Strava how a processing upload is going, so status checks can finish the job. */
 export async function refreshUpload(j: JobMetadata) {
-  if (j.state === 'processing' && j.uploadId)
+  if (j.state !== 'processing' || !j.uploadId) return
+  try {
     await updateStatus(j, await strava.get<strava.Upload>(j.owner, `/uploads/${j.uploadId}`))
+  } catch (error) {
+    track(
+      'upload_poll_failed',
+      'preview',
+      j.assistant ? 'assistant' : undefined,
+      undefined,
+      j.metrics,
+    )
+    throw error
+  }
 }
 
-export function trackUploadOutcome(state: Job['state'], assistant?: boolean) {
+export function trackUploadOutcome({ state, assistant, metrics, uploadStartedAt }: JobMetadata) {
   const events: Partial<Record<Job['state'], ServerEvent>> = {
     processing: 'upload_accepted',
     complete: 'upload_completed',
@@ -152,5 +184,9 @@ export function trackUploadOutcome(state: Job['state'], assistant?: boolean) {
     unknown: 'upload_unknown',
   }
   const event = events[state]
-  if (event) track(event, 'preview', assistant ? 'assistant' : undefined)
+  if (event)
+    track(event, 'preview', assistant ? 'assistant' : undefined, undefined, {
+      ...metrics,
+      timing: timing(uploadStartedAt),
+    })
 }

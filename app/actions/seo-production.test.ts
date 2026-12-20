@@ -690,3 +690,45 @@ test('visitors and directory reviewers can reach the terms without signing in', 
   const api = (await (await get('/openapi.json')).json()) as { info: { termsOfService: string } }
   assert.equal(api.info.termsOfService, publicOrigin + '/terms')
 })
+
+test('a download records only the preview outcome flag and excluded previews stay out of expiry counts', async () => {
+  const { exampleMerge } = await import('./example.ts')
+  const env = await worker.getEnv()
+  const owner = 712345
+  const repo = env.ATHLETES.getByName(String(owner))
+  const session = createSession()
+  session.set('athleteId', owner)
+  await env.SESSIONS.getByName(createHash('sha256').update(session.id).digest('hex')).save(
+    session.data,
+  )
+  const Cookie = await sessionCookie(session)
+  await repo.saveAccount({
+    id: owner,
+    firstname: 'Tester',
+    scope: ['activity:read_all'],
+    access_token: 'test-access',
+    refresh_token: 'test-refresh',
+    expires_at: Date.now() / 1000 + 3600,
+  })
+  const saved = await repo.newJob(owner, exampleMerge, false, {
+    channel: 'google',
+    guide: 'rideGuide',
+    format: 'gpx',
+  })
+  const path = publicOrigin + '/stitches/' + saved.id
+  const download = await worker.fetch(path + '/download', { headers: { Cookie } })
+  assert.equal(download.status, 200)
+  await download.arrayBuffer()
+  assert.equal((await repo.job(saved.id, owner))?.downloaded, true)
+  const preview = await worker.fetch(path, { headers: { Cookie } })
+  assert.equal(preview.status, 200)
+  assert.doesNotMatch(await preview.text(), /rideGuide|uploadStartedAt|"downloaded":true/)
+  const excluded = await worker.fetch(path, { headers: { Cookie, 'Sec-GPC': '1' } })
+  assert.equal(excluded.status, 200)
+  assert.equal((await repo.job(saved.id, owner))?.metrics, undefined)
+  await repo.newJob(owner, exampleMerge, true, { channel: 'assistant', format: 'gpx' })
+  const sql = await server.getWorker().getDurableObjectStorage('ATHLETES', { name: String(owner) })
+  await sql.exec('UPDATE jobs SET created=0')
+  assert.equal((await repo.jobs(owner)).length, 0)
+  assert.equal((await sql.exec('SELECT job FROM chunks')).length, 0)
+})
