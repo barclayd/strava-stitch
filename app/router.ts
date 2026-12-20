@@ -3,6 +3,7 @@ import { render } from 'remix/middleware/render'
 import { formData } from 'remix/middleware/form-data'
 import { csrf } from 'remix/middleware/csrf'
 import { getConfig } from './data/config.ts'
+import { recordArrival } from './middleware/arrival.ts'
 import { sessionMiddleware } from './middleware/session.ts'
 import authController from './actions/auth/controller.ts'
 import stitchesController from './actions/stitches/controller.tsx'
@@ -53,6 +54,7 @@ export const router = createRouter<AppContext>({
     sessionMiddleware,
     async (context, next) => {
       const session = context.get(Session)
+      if (session) recordArrival(session, context.request)
       const personalized =
         typeof session?.get('athleteId') === 'number' ||
         (context.url.pathname === '/' && !!session?.get('error'))

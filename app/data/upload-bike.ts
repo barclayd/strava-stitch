@@ -1,3 +1,4 @@
+import type { Analytics } from './analytics.ts'
 import type { AthleteRepository } from './athlete-repository.ts'
 import type { Account, JobMetadata } from './store.ts'
 import { setUploadedBike, StravaError, uploadedActivity } from './strava.ts'
@@ -8,10 +9,12 @@ export async function applyBike(
   repository: AthleteRepository,
   job: JobMetadata,
   credentials: () => Promise<Account | undefined>,
+  analytics?: Analytics,
 ) {
   const { id, owner, uploadId, pendingBike: bike } = job
   if (!bike) return
   let retry = false
+  let outcome: 'bike_assigned' | 'bike_skipped' | 'bike_failed' = 'bike_skipped'
   try {
     if (!job.removalConfirmed || (job.state !== 'processing' && job.state !== 'complete')) return
     const auth = await credentials()
@@ -37,7 +40,9 @@ export async function applyBike(
     )
       return
     await setUploadedBike(auth, activityId, bike.id)
+    outcome = 'bike_assigned'
   } catch (error) {
+    outcome = 'bike_failed'
     retry = !(error instanceof StravaError) || error.status >= 500
     if (!retry || bike.attempts >= 3) console.warn('upload_bike_update_failed')
   } finally {
@@ -51,7 +56,15 @@ export async function applyBike(
               attempts: bike.attempts + 1,
             }
           : undefined
-      repository.patchJob(id, owner, { pendingBike })
+      const saved = repository.patchJob(id, owner, { pendingBike })
+      if (!pendingBike && saved?.metrics)
+        analytics?.track(
+          retry ? 'bike_failed' : outcome,
+          'preview',
+          saved.assistant ? 'assistant' : undefined,
+          undefined,
+          saved.metrics,
+        )
     }
   }
 }

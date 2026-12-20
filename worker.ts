@@ -22,6 +22,7 @@ export { AthleteData, BrowserSession } from './app/cloudflare/durable-objects.ts
 export function createRuntime(env: Env, request?: Request, ctx?: ExecutionContext): Runtime {
   const athlete = (owner: number) => env.ATHLETES.getByName(String(owner))
   const config = readConfig(env)
+  const analytics = createAnalytics(env, request)
   return {
     config,
     oauth: () => getOAuthApi(oauthOptions(config.origin), env),
@@ -33,7 +34,7 @@ export function createRuntime(env: Env, request?: Request, ctx?: ExecutionContex
             ),
           )
       : undefined,
-    analytics: createAnalytics(env, request),
+    analytics,
     publishRideOnEvent:
       String(env.RIDEON_IMPORT_ENABLED) === 'true'
         ? async (event) => {
@@ -46,10 +47,19 @@ export function createRuntime(env: Env, request?: Request, ctx?: ExecutionContex
       forgetAccount: (owner) => athlete(owner).forgetAccount(),
       invalidateAccount: (owner, token) => athlete(owner).invalidateAccount(token),
       verifyDeauthorization: (owner) => athlete(owner).verifyDeauthorization(),
-      newJob: (owner, merge, assistant) =>
-        athlete(owner).newJob(owner, packMerge(merge), assistant),
+      newJob: (owner, merge, assistant, metrics) =>
+        athlete(owner).newJob(
+          owner,
+          packMerge(merge),
+          assistant,
+          analytics.enabled ? metrics : undefined,
+        ),
       job: async (id, owner) => {
-        const stored = await athlete(owner).job(id, owner)
+        const stored = await athlete(owner).job(
+          id,
+          owner,
+          !analytics.enabled && request?.method !== 'HEAD',
+        )
         return stored && { ...stored, merge: unpackMerge(stored.merge) }
       },
       jobs: (owner) => athlete(owner).jobs(owner),

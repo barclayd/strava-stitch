@@ -73,6 +73,7 @@ export default createController(routes, {
             coordinates: decodePolyline(r.map?.summary_polyline ?? ''),
           }))
         } catch (e) {
+          track('activity_list_failed', 'workspace')
           error = e instanceof Error ? e.message : 'Could not load your activities.'
         }
       }

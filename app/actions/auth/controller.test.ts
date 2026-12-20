@@ -144,6 +144,7 @@ test('account and session failures keep their stage; successful callbacks still 
     assert.notEqual(success.session.id, oldId)
     assert.equal(success.session.get('athleteId'), tokenResponse.athlete.id)
     assert.equal(success.saved.length, 1)
+    assert.equal(success.points[1].blobs?.[0], 'strava_write_missing')
     assert.deepEqual(success.points[0].blobs, [
       'strava_connected',
       'workspace',
@@ -170,17 +171,17 @@ test('invalid OAuth state and cancellations never acquire failure reasons or exc
     'unknown',
   ])
   assert.equal((await missing.request({ state })).status, 400)
-  assert.equal(missing.points.length, 1)
+  assert.equal(missing.points[1].blobs?.[0], 'oauth_missing_session')
 
   for (const invalid of ['wrong', 'b'.repeat(64)]) {
     const f = fixture()
     assert.equal((await f.request({ state: invalid, code: 'private' })).status, 400)
-    assert.deepEqual(f.points, [])
+    assert.equal(f.points[0].blobs?.[0], 'oauth_invalid_state')
   }
   const expired = fixture()
   expired.session.set('oauth', { state, expires: Date.now() - 1000, source: 'header' })
   assert.equal((await expired.request()).status, 400)
-  assert.deepEqual(expired.points, [])
+  assert.equal(expired.points[0].blobs?.[0], 'oauth_expired')
 
   const cancelled = fixture()
   assert.equal((await cancelled.request({ state, error: 'access_denied' })).status, 303)

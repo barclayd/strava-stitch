@@ -262,3 +262,31 @@ test('a failed analytics binding does not interrupt the application or reveal er
   assert.doesNotThrow(() => analytics.track('preview_created', 'workspace'))
   assert.deepEqual(warning.mock.calls[0].arguments, ['{"event":"analytics_unavailable"}'])
 })
+
+test('only allowlisted coarse dimensions leave the server and browsers cannot spoof them', async () => {
+  const { analytics, points } = fixture()
+  analytics.track('upload_completed', 'preview', 'unknown', undefined, {
+    channel: 'ai',
+    guide: 'rideGuide',
+    format: 'fit',
+    timing: '10_30s',
+  })
+  assert.deepEqual(points[0].blobs?.slice(6), ['ai', 'rideGuide', 'fit', '10_30s'])
+  analytics.track('preview_failed', 'workspace', 'unknown', 'save_failed', {
+    channel: 'https://private',
+    guide: 'workspace',
+    format: 'private',
+    timing: '1234',
+  } as never)
+  assert.deepEqual(points[1].blobs?.slice(6), ['', '', '', ''])
+  for (const invalid of [
+    { ...point, channel: 'ai' },
+    { ...point, event: 'upload_confirmed' },
+    { ...point, event: 'outcome_uploaded' },
+    { ...point, event: 'arrival' },
+    { ...point, event: 'selection_empty_search', query: 'private' },
+  ]) {
+    assert.equal((await receiveAnalytics(request(invalid), analytics)).status, 400)
+  }
+  assert.equal(points.length, 2)
+})

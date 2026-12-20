@@ -1,3 +1,4 @@
+import { track } from '../../public/interactions.ts'
 import { clientEntry, on, ref, type Handle } from 'remix/component'
 import { strToU8, zipSync } from 'fflate'
 import { routes } from '../../../routes.ts'
@@ -32,10 +33,17 @@ function backupView(handle: Handle<Props>) {
     ready = false
   let lifetime: AbortSignal | undefined
   let clearing = false
+  let storageReported = false
+  const storageFailure = () => {
+    if (!storageReported && !lifetime?.aborted && !clearing)
+      track('backup_storage_failed', 'preview')
+    storageReported = true
+  }
   const refresh = async () => {
     try {
       value = await localBackup(handle.props.id, handle.props.expires)
     } catch (e) {
+      storageFailure()
       error = e instanceof Error ? e.message : 'Browser storage is unavailable.'
     }
     if (!lifetime?.aborted) {
@@ -66,20 +74,34 @@ function backupView(handle: Handle<Props>) {
     }, 10000)
     signal.addEventListener('abort', () => clearInterval(timer))
   })
+  let filePrepared = false
   const change = async (update: (v: LocalBackup) => void) => {
     if (clearing || lifetime?.aborted || Date.now() >= handle.props.expires)
       throw new Error('This preview is no longer available.')
-    value = await localBackup(handle.props.id, handle.props.expires, update)
+    try {
+      value = await localBackup(handle.props.id, handle.props.expires, update)
+    } catch (error) {
+      storageFailure()
+      throw error
+    }
     if (!lifetime?.aborted) handle.update()
   }
-  const run = async (label: string, task: () => Promise<void>) => {
+  const events = {
+    photos: ['photo_zip_started', 'photo_zip_failed'],
+    capture: ['photo_capture_started', 'photo_capture_failed'],
+    activities: ['backup_click', 'backup_download_failed'],
+  } as const
+  const run = async (action: keyof typeof events, label: string, task: () => Promise<void>) => {
     if (busy) return
+    filePrepared = false
+    track(events[action][0], 'preview')
     error = ''
     busy = label
     handle.update()
     try {
       await task()
     } catch (e) {
+      if (!lifetime?.aborted && !clearing && !filePrepared) track(events[action][1], 'preview')
       error = e instanceof Error ? e.message : 'Download failed. Please try again.'
     } finally {
       busy = ''
@@ -87,7 +109,7 @@ function backupView(handle: Handle<Props>) {
     }
   }
   const photos = () =>
-    run('Preparing photos…', async () => {
+    run('photos', 'Preparing photos…', async () => {
       await refresh()
       if (!value?.photos.length) throw new Error('Save your photos in the gallery first.')
       const snapshot = value,
@@ -122,13 +144,14 @@ function backupView(handle: Handle<Props>) {
         new Blob([new Uint8Array(zipSync(files, { level: 0 }))], { type: 'application/zip' }),
         complete ? 'stitch-photos.zip' : 'stitch-photos-incomplete.zip',
       )
+      filePrepared = true
       await change((v) => {
         v.photosDownloaded =
           complete && allPhotosSaved(v) && JSON.stringify(v.manifest) === fingerprint
       })
     })
   const activities = () =>
-    run('Preparing activities…', async () => {
+    run('activities', 'Preparing activities…', async () => {
       const response = await fetch(routes.stitches.backup.href({ id: handle.props.id }), {
         signal: lifetime,
       })
@@ -137,6 +160,7 @@ function backupView(handle: Handle<Props>) {
       const blob = await response.blob()
       if (!blob.size) throw new Error('The activity backup was empty. Please try again.')
       saveFile(blob, 'stitch-backup.zip')
+      filePrepared = true
       await change((v) => {
         v.activitiesDownloaded = true
       })
@@ -190,7 +214,7 @@ export const PhotoBackup = clientEntry(
       urls.clear()
     }
     async function capture() {
-      await view.run('Saving photos…', async () => {
+      await view.run('capture', 'Saving photos…', async () => {
         const response = await fetch(routes.stitches.photos.href({ id: handle.props.id }), {
           signal: view.signal,
         })
@@ -201,10 +225,12 @@ export const PhotoBackup = clientEntry(
           if (JSON.stringify(v.manifest) !== JSON.stringify(manifest)) v.photosDownloaded = false
           v.manifest = manifest
         })
-        let failed = false
+        let failed = false,
+          downloadFailed = false
         for (const item of manifest.items) {
           if (view.signal?.aborted) return
           if (view.value?.photos.some((p) => p.key === item.key)) continue
+          let downloaded = false
           try {
             const response = await fetch(
               routes.stitches.photo.href({ id: handle.props.id, photo: item.key }),
@@ -214,6 +240,7 @@ export const PhotoBackup = clientEntry(
             const blob = await response.blob()
             if (!['image/jpeg', 'image/png', 'image/webp'].includes(blob.type) || !blob.size)
               throw new Error('Invalid image')
+            downloaded = true
             if (
               (view.value?.photos.reduce((n, p) => n + p.blob.size, 0) ?? 0) + blob.size >
               maxLocalBytes
@@ -237,8 +264,10 @@ export const PhotoBackup = clientEntry(
             })
           } catch {
             failed = true
+            if (!downloaded) downloadFailed = true
           }
         }
+        if (downloadFailed && !view.signal?.aborted) track('photo_download_failed', 'preview')
         if (failed || !allPhotosSaved(view.value))
           throw new Error(
             'Some photos could not be saved or counted. Keep the originals until you have saved the missing photos yourself. Videos are not included.',

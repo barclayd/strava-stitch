@@ -91,6 +91,12 @@ export const analyticsPages = [
   'terms',
 ] as const
 export type AnalyticsPage = (typeof analyticsPages)[number]
+export const channels = ['direct', 'google', 'youtube', 'ai', 'assistant', 'other'] as const
+export const timings = ['under_2s', '2_5s', '5_10s', '10_30s', '30_60s', '60s_plus'] as const
+export type Attribution = { channel?: (typeof channels)[number]; guide?: AnalyticsPage }
+export type PreviewMetrics = Attribution & { format: 'fit' | 'gpx' }
+export type Metrics = Partial<PreviewMetrics> & { timing?: (typeof timings)[number] }
+export const isGuide = (key: AnalyticsPage) => key === 'guide' || key.endsWith('Guide')
 export const analyticsPlacements = [
   'header',
   'home',
@@ -116,11 +122,56 @@ export const clientEvents = [
   'guide_click',
   'video_click',
   'preview_click',
-  'upload_click',
+  'upload_click', // Cached pages before separate confirmation steps.
+  'selection_first',
+  'selection_pair',
+  'selection_overlap',
+  'selection_sport',
+  'selection_empty_search',
+  'upload_continue_click',
+  'upload_confirm_click',
+  'upload_retry_click',
+  'upload_dialog_open',
+  'upload_dialog_dismiss',
+  'upload_request_failed',
+  'upload_poll_interrupted',
+  'upload_poll_slow',
+  'upload_request_slow',
+  'backup_click',
+  'backup_download_failed',
+  'photo_capture_started',
+  'photo_capture_failed',
+  'photo_download_failed',
+  'photo_zip_started',
+  'photo_zip_failed',
+  'backup_storage_failed',
   'view_on_strava_click',
 ] as const
 export type ClientEvent = (typeof clientEvents)[number]
 export type ServerEvent =
+  | 'arrival'
+  | 'oauth_missing_session'
+  | 'oauth_expired'
+  | 'oauth_invalid_state'
+  | 'strava_write_missing'
+  | 'activity_list_failed'
+  | 'originals_present'
+  | 'originals_removed'
+  | 'originals_check_failed'
+  | 'upload_confirmed'
+  | 'upload_prepare_failed'
+  | 'upload_poll_failed'
+  | 'backup_started'
+  | 'backup_failed'
+  | 'bike_assigned'
+  | 'bike_failed'
+  | 'bike_skipped'
+  | 'outcome_download_only'
+  | 'outcome_expired'
+  | 'outcome_uploaded'
+  | 'outcome_failed'
+  | 'outcome_duplicate'
+  | 'outcome_unresolved'
   | 'mcp_plan'
   | 'mcp_sample'
   | 'api_plan'

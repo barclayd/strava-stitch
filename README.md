@@ -260,6 +260,7 @@ See [AGENTS.md](AGENTS.md) for code organization. Retain the DM Sans licence in
 Cloudflare Analytics Engine records aggregate CTA clicks, completed Strava connections,
 previews, downloads, and upload outcomes. It is enabled in production and disabled in
 development/staging by default. See [the event catalogue and reporting instructions](docs/analytics.md).
+Use `npm run health` for the two most recent complete UK weeks. A signed-in Wrangler session also works with `npm run health -- --wrangler`.
 Run `npm run analytics -- 7` with an Account Analytics Read token to view the last week's counts.
 The report separates real previews, merged-file downloads, and completed uploads from
 demo exploration. Before testing production, use **Exclude this browser** at

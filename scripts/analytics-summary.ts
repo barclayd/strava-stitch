@@ -6,6 +6,10 @@ export type AnalyticsRow = {
   placement: string
   reason?: string
   device?: string
+  channel?: string
+  guide?: string
+  encoding?: string
+  timing?: string
   total: number | string
 }
 

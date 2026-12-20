@@ -1,3 +1,5 @@
+import { createAnalytics } from '../data/analytics.ts'
+import type { PreviewMetrics } from '../analytics.ts'
 import { DurableObject } from 'cloudflare:workers'
 import type { SessionData } from '../data/sessions.ts'
 import { AthleteRepository, type SqlDatabase, type SqlValue } from '../data/athlete-repository.ts'
@@ -18,7 +20,11 @@ export class AthleteData extends DurableObject<Env> {
         this.ctx.storage.sql.exec<T>(sql, ...values).toArray(),
       transaction: (action) => this.ctx.storage.transactionSync(action),
     }
-    this.repository = new AthleteRepository(database, readConfig(env).encryptionKey)
+    this.repository = new AthleteRepository(
+      database,
+      readConfig(env).encryptionKey,
+      createAnalytics(env),
+    )
   }
   account() {
     return this.repository.account()
@@ -45,14 +51,14 @@ export class AthleteData extends DurableObject<Env> {
     if (response.status === 401) this.invalidateAccount(current.access_token)
     else if (!response.ok) throw new Error('Strava could not verify deauthorization.')
   }
-  async newJob(owner: number, merge: StoredMerge, assistant?: boolean) {
-    const result = this.repository.newJob(owner, merge, assistant)
+  async newJob(owner: number, merge: StoredMerge, assistant?: boolean, metrics?: PreviewMetrics) {
+    const result = this.repository.newJob(owner, merge, assistant, metrics)
     if ((await this.ctx.storage.getAlarm()) === null)
       await this.ctx.storage.setAlarm(Date.now() + 3600000)
     return result
   }
-  job(id: string, owner: number) {
-    return this.repository.job(id, owner)
+  job(id: string, owner: number, exclude = false) {
+    return this.repository.job(id, owner, exclude)
   }
   jobs(owner: number) {
     return this.repository.jobs(owner)
@@ -75,7 +81,8 @@ export class AthleteData extends DurableObject<Env> {
     const check = this.repository.nextBikeCheck()
     if (check && check.due <= Date.now()) {
       const job = this.repository.metadata(check.job)
-      if (job?.pendingBike) await applyBike(this.repository, job, () => this.credentials())
+      if (job?.pendingBike)
+        await applyBike(this.repository, job, () => this.credentials(), createAnalytics(this.env))
       else this.ctx.storage.sql.exec('DELETE FROM bike_checks WHERE job=?', check.job)
     }
     const remaining = this.ctx.storage.sql.exec('SELECT id FROM jobs LIMIT 1').toArray()

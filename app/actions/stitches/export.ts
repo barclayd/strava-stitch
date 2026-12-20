@@ -198,8 +198,7 @@ export function activityFileInfo(records: Recording[]): ActivityFileInfo {
 
 // Preflight still exercises both encoders before a preview can be saved.
 // Consume the XML a chunk at a time, without building a throwaway file.
-export function checkExport(records: Recording[]) {
-  const { format } = activityFileInfo(records)
+export function checkExport(records: Recording[], { format } = activityFileInfo(records)) {
   try {
     if (format === 'fit') {
       toFit(records)

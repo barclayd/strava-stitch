@@ -17,6 +17,70 @@ Local development and staging disable tracking by default and use separate datas
 Branch version uploads do not receive production traffic. To disable tracking, set
 the production `ANALYTICS_ENABLED` value to `false` and deploy the configuration.
 
+## Weekly health report
+
+Run `npm run health` with the read token below or `npm run health -- --wrangler`
+with a signed-in local Wrangler account. The token stays in the reporting process.
+The report compares the two most recent complete Monday–Sunday weeks in London,
+including clock changes. The scheduled Monday 08:30 UK review uses the same command.
+The production query weights counts for sampling and fails if the result reaches its row limit.
+
+Review conversion changes in percentage points alongside the denominators.
+Check new or increasing failures, mobile and desktop differences, and the shares of
+previews taking at least 10 seconds and uploads taking at least 30 seconds.
+Timing covers the start of preview processing to the saved result or failure,
+and the successful upload claim to the first observed outcome. The latter includes
+encoding, Strava processing, polling delays and time away from the page. Failed
+polls and browser interruptions can describe the same incident. Never add them together.
+Missing history, including the rollout week, can distort comparisons.
+
+### Additional signals from 20 December 2026
+
+- **Connection.** `oauth_expired`, `oauth_missing_session` and `oauth_invalid_state`
+  count rejected callbacks separately. Unsolicited returns and replays can appear here.
+  The gap between starts and validated returns is an estimate. `strava_write_missing`
+  is a subset of successful connections without upload permission.
+  `activity_list_failed` covers a failed workspace load.
+- **Selection.** `selection_first`, `selection_pair`, `selection_sport` and
+  `selection_overlap` count the first single selection, eligible pair and attempts
+  to activate a locked sport or overlap row, once per real picker. A non-empty
+  search with no matches after 500 ms emits `selection_empty_search` once per picker.
+- **Confirmation.** `upload_continue_click`, `upload_dialog_open`,
+  `upload_dialog_dismiss`, `upload_confirm_click` and `upload_retry_click` count
+  browser actions. `originals_present`, `originals_removed` and `originals_check_failed`
+  count server checks, which can repeat. `upload_confirmed` requires a successful
+  atomic claim. `upload_prepare_failed` is a subset of upload failures before submission.
+  `upload_request_failed` and `upload_poll_interrupted` cover browser request errors,
+  the latter once per interruption. `upload_request_slow` and `upload_poll_slow` count
+  browser requests taking at least ten seconds, including the network round trip. `upload_poll_failed` counts failed server checks.
+- **Backups.** `backup_click` and `backup_download_failed` cover browser transfers.
+  `backup_started`, `backup_failed` and `backup_downloaded` cover the server ZIP.
+  `photo_capture_started` and `photo_capture_failed` include automatic attempts,
+  incomplete downloads and unavailable photos. `photo_download_failed` flags a
+  capture with one or more failed image transfers. `photo_zip_started` and
+  `photo_zip_failed` cover manual photo archives. `backup_storage_failed` counts
+  a local storage problem once per backup view. Multiple signals can coincide.
+- **Final outcome.** The existing expiry cleanup emits one of `outcome_download_only`,
+  `outcome_uploaded`, `outcome_failed`, `outcome_duplicate`, `outcome_unresolved`
+  or `outcome_expired` for eligible previews. A backup ZIP alone does not qualify
+  as a merged download. Expiry lags creation by about 24–25 hours. Disconnecting
+  early, exclusion, unreadable metadata or a missed write can leave outcomes absent.
+- **Reliability.** Format comparisons start once a merge reaches its export check.
+  `bike_assigned`, `bike_failed` and `bike_skipped` count the final result of a
+  scheduled assignment after any retries. No bike or recording identifiers are sent.
+- **Acquisition.** `arrival` describes the first public page in a 30-minute window
+  in the existing session. The source and most recent guide are carried through
+  OAuth and into the encrypted preview. A guide's arrivals count initial landings,
+  while completions can also follow an internal visit to the guide. A recognised
+  source tag or referring host supplies the category. Direct includes hidden
+  referrers. Crawler traffic can inflate landings. Assistant previews are separate
+  from website referrals by AI assistants. Source and guide totals overlap.
+
+Only previews created with collection enabled can produce background metrics.
+Opening a preview with browser exclusion, DNT or GPC removes those metrics from
+that preview. Existing session labels cease to apply after 30 minutes and are
+discarded on the next request. The preview copy expires with the encrypted job.
+
 ## Reading the funnel
 
 Create a Cloudflare API token with **Account → Account Analytics → Read** for the
@@ -132,7 +196,7 @@ unique completed stitches, or treat demo clicks as new signups.
 | `example_finish_click` | The example’s Bring it together tab or button is activated |
 | `guide_click` | A guide CTA is activated |
 | `preview_click` | The preview button is activated |
-| `upload_click` | The confirmed-upload button is activated |
+| `upload_click` | Legacy combined continue and confirm clicks from cached clients |
 | `view_on_strava_click` | The completed activity link is activated |
 | `strava_connect_started` | A valid, CSRF-protected connection request starts OAuth |
 | `strava_connected` | OAuth succeeds, required permissions are granted, and the account is saved |
@@ -143,11 +207,11 @@ unique completed stitches, or treat demo clicks as new signups.
 | `example_downloaded` | The illustrative example file is served |
 | `activity_downloaded` | An account-owned stitched file is served |
 | `backup_downloaded` | An account-owned backup bundle is served |
-| `upload_started` | An explicitly confirmed upload acquires the atomic claim; retries count as new attempts |
+| `upload_started` | The file is ready for Strava submission after confirmation, including retries |
 | `upload_accepted` | Strava returns a processing upload identifier |
 | `upload_completed` | Strava confirms a created activity, once per stored state transition |
 | `upload_duplicate` | Strava identifies a duplicate |
-| `upload_failed` | Strava confirms an upload failure |
+| `upload_failed` | Local file preparation or Strava submission fails |
 | `upload_unknown` | The outcome is uncertain and automatic retries are blocked |
 
 Downloads mean the server served a file, not proof it was saved on a device.
@@ -175,7 +239,9 @@ contents, file names or local preview events are collected.
 
 Each row contains `blob1 = event`, `blob2 = page`, `blob3 = placement`,
 `blob4 = schema version (v1)`, `blob5 = failure reason or empty string`,
-`blob6 = device category`, and `double1 = 1`. The device field is additive: existing
+`blob6 = device category`, and `double1 = 1`. Optional server dimensions are
+`blob7 = source category`, `blob8 = guide`, `blob9 = fit or gpx`, and
+`blob10 = duration band` (boundaries at 2, 5, 10, 30 and 60 seconds). Existing
 event names, dimension positions and v1 queries remain valid. Older rows have an
 empty device field. `index1` is the event name and
 Cloudflare supplies the timestamp and sampling weight. Page labels are `home`,
@@ -199,9 +265,8 @@ rejections, rate limits (429), and Strava server errors (5xx). Other exchange fa
 including network errors and malformed/incomplete token responses, use
 `token_exchange_failed`. Storage and session failures keep their own stage even when
 their error resembles a Strava or timeout error. No response bodies, codes, tokens,
-granted scopes, account details, or exception messages are recorded. Invalid or expired
-OAuth state still produces no event; cancellations keep their separate event without
-a failure reason.
+granted scopes, account details, or exception messages are recorded. Rejected states and cancellations
+have separate events with no failure reason or callback parameters.
 
 For `preview_failed`, `blob5` contains an optional fixed failure reason: `activity_load`,
 `streams_load`, `recording_validation`, `merge_validation`, `overlapping_activities`,

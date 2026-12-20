@@ -90,15 +90,20 @@ export function PrivacyPage(
         <h2 id="analytics">Understanding how Stitch is used</h2>
         <p>
           We use Cloudflare Analytics Engine to count page views, button clicks, successful Strava
-          connections, previews, downloads, and upload outcomes. These events contain fixed page,
-          action, and error labels to help diagnose connection and preview problems. We count how
-          often previews started through the account connector reach an upload confirmed by the
-          athlete. We also record a broad device category (mobile, desktop, tablet, or unknown),
-          inferred from browser headers, to understand which experience needs improvement. We do not
-          store those headers in analytics. Events do not contain your identity, IP address,
-          activity details, descriptions, GPS data, search terms, or full URLs. We do not use
-          tracking cookies or identifiers to follow you between visits. Events are kept for three
-          months.
+          connections, selection problems, previews, downloads and upload outcomes. We use fixed
+          labels for errors, processing time ranges, file format, backups and bike assignment. We
+          also record a broad device category (mobile, desktop, tablet, or unknown), inferred from
+          browser headers, to understand which experience needs improvement. We do not store those
+          headers in analytics. Events do not contain your identity, IP address, activity details,
+          descriptions, GPS data, search terms, or full URLs. We do not use tracking cookies or
+          identifiers to follow you between visits. Events are kept for three months.
+        </p>
+        <p>
+          For up to 30 minutes we use your existing session to remember a broad referral category
+          (such as Google or YouTube) and the last Stitch guide you visited. These labels can
+          accompany a private preview until it expires. We count its final outcome at expiry,
+          including downloads without uploads. We also count uploads from assistant previews. No
+          referral address or bike identifier goes into analytics.
         </p>
         <p>
           We honour your browser’s Do Not Track and Global Privacy Control signals. Cloudflare still
