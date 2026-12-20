@@ -1,102 +1,193 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.barksoft.stitch
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.barksoft.stitch.StitchDesign as D
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Composable
 fun Review(model: StitchModel, save: (Save) -> Unit) {
     val preview = model.preview ?: model.example
     val context = LocalContext.current
-    if (preview.joins.any { (it.metres ?: 0.0) > 1000 })
-        Banner(
-            "These activities end and restart over a kilometre apart. Check they belong together. The gap stays unconnected.",
-            true,
-        )
-    RouteMap(preview.activities, review = true)
-    Stats(preview.distance, preview.moving, preview)
-    Copy("Strava may recalculate totals after import.", 11)
-    var expanded by remember { mutableStateOf(false) }
-    Link(if (expanded) "What comes along?  −" else "What comes along?  +") { expanded = !expanded }
-    if (expanded) {
-        Copy(
-            "${preview.pointCount} samples and their original timestamps. Available GPS, elevation, temperature, heart rate and cadence are included in ${preview.format.uppercase()}, at the precision it supports."
-        )
-        Space(10)
-        Copy(
-            "Photos, kudos, comments, original laps, pool lengths, workout sets, measured power and device metadata aren’t transferred. Check the sport when importing a file yourself."
-        )
-        Space(10)
+    val sheet = rememberBottomSheetScaffoldState()
+    val scope = rememberCoroutineScope()
+    val open = sheet.bottomSheetState.currentValue == SheetValue.Expanded
+    val detailsScroll = rememberScrollState()
+    val toggle: () -> Unit = {
+        scope.launch {
+            if (open) {
+                sheet.bottomSheetState.partialExpand()
+                detailsScroll.scrollTo(0)
+            } else sheet.bottomSheetState.expand()
+        }
     }
-    if (model.signedIn) {
-        Download(preview, model, save)
-        Space(15)
-        Backups(model, save)
-    }
-    Space(20)
-    Panel(D.soft, D.line) {
-        Heading("Every part, in its place.", 22)
-        Space(8)
-        Copy("One timeline. The pause stays exactly where it belongs.")
-        Space(21)
-        preview.activities.forEachIndexed { index, item ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    Modifier.size(28.dp).background(D.labels[index], CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Copy("${index+1}", 12, D.white, 600)
-                }
-                Column(Modifier.weight(1f)) {
-                    Heading(item.name, 15)
-                    Space(4)
-                    Copy(
-                        "${item.clock} · ${km(item.distance)} km · ${duration(item.moving)} moving",
-                        12,
-                    )
-                    if (model.signedIn)
-                        Link("View on Strava ↗", color = D.orange) {
-                            context.browse("https://www.strava.com/activities/${item.id}")
+    BackHandler(open, onBack = toggle)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val peek =
+            minOf(maxHeight * .50f, (268 * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)).dp)
+        val mapHeight = maxHeight - peek + 24.dp
+        BottomSheetScaffold(
+            scaffoldState = sheet,
+            sheetPeekHeight = peek,
+            sheetContainerColor = surface,
+            sheetShadowElevation = 1.dp,
+            sheetDragHandle = null,
+            sheetContent = {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = if (open) "Collapse details" else "Expand details",
+                                onClick = toggle,
+                            )
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Box(
+                                Modifier.width(36.dp)
+                                    .height(4.dp)
+                                    .align(Alignment.CenterHorizontally)
+                                    .background(D.border, CircleShape)
+                            )
+                            Space(12)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    sportIcon(preview.activities.first().sport),
+                                    null,
+                                    tint = D.green,
+                                )
+                                Heading(
+                                    if (
+                                        preview.activities.size == 2 &&
+                                            preview.activities.first().sport == "Ride" &&
+                                            preview.activities.all { it.route.size > 1 }
+                                    )
+                                        "Two rides, one route"
+                                    else "${preview.activities.size} activities",
+                                    21,
+                                )
+                            }
                         }
-                    else
-                        item.description?.let {
+                        Icon(
+                            if (open) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                            if (open) "Collapse details" else "Expand details",
+                            tint = D.green,
+                        )
+                    }
+                    Column(Modifier.verticalScroll(detailsScroll)) {
+                        Space(4)
+                        Totals(preview.distance, preview.moving, preview.elevation)
+                        Space(12)
+                        Space(7)
+                        preview.activities.forEachIndexed { i, item ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(11.dp),
+                            ) {
+                                PartNumber(i)
+                                Copy(item.name, 15, D.ink, 600, 20f, modifier = Modifier.weight(1f))
+                                Copy("${km(item.distance)} km", 13)
+                            }
+                            preview.joins.getOrNull(i)?.let { gap ->
+                                Copy(
+                                    "${gapTime(gap.seconds)} gap · " +
+                                        (gap.metres?.let { "${it.roundToInt()} m" } ?: "No GPS"),
+                                    14,
+                                    if ((gap.metres ?: 0.0) > 1000) D.danger else D.reason,
+                                    500,
+                                    modifier =
+                                        Modifier.padding(start = 37.dp, top = 7.dp, bottom = 7.dp),
+                                )
+                            }
+                        }
+                        Space(if (open) 20 else 74)
+                        Rule()
+                        Space(16)
+                        if (preview.joins.any { (it.metres ?: 0.0) > 1000 })
+                            Banner(
+                                "The activities restart over a kilometre apart. Check that they belong together.",
+                                true,
+                            )
+                        Copy("Elapsed time  ·  ${duration(preview.elapsed)}", 14, D.reason, 600)
+                        Copy(
+                            "Original times and gaps are preserved. No connecting points are added.",
+                            14,
+                        )
+                        Space(12)
+                        preview.activities.forEachIndexed { i, item ->
+                            Copy(
+                                "Part ${i+1}  ·  ${item.clock}  ·  ${duration(item.moving)} moving",
+                                14,
+                                D.labels[i],
+                                600,
+                            )
+                            if (model.signedIn)
+                                Link("View on Strava", color = D.green) {
+                                    context.browse("https://www.strava.com/activities/${item.id}")
+                                }
+                        }
+                        Space(10)
+                        Copy("Strava may recalculate totals after import.", 13)
+                        Space(12)
+                        var info by remember { mutableStateOf(false) }
+                        Link(if (info) "Hide export details" else "What comes along?") {
+                            info = !info
+                        }
+                        if (info) {
+                            Copy(
+                                "${preview.pointCount} samples and original timestamps. Available GPS, elevation, temperature, heart rate and cadence go into the ${preview.format.uppercase()} file at the precision it supports."
+                            )
                             Space(8)
-                            Copy(it, 12)
+                            Copy(
+                                "Photos, kudos, comments, original laps, pool lengths, workout sets, measured power and device metadata don’t transfer. Check the sport when importing manually."
+                            )
+                            Space(14)
                         }
+                        if (model.signedIn) {
+                            Download(preview, model, save)
+                            Space(12)
+                            Backups(model, save)
+                        }
+                        Space(24)
+                    }
                 }
-            }
-            preview.joins.getOrNull(index)?.let { gap ->
-                Column(Modifier.padding(start = 40.dp, top = 20.dp, bottom = 20.dp)) {
-                    Copy("Ⅱ   ${duration(gap.seconds)} between activities", 12, D.reason, 650)
-                    Space(6)
-                    Copy(
-                        (gap.metres?.let { "Endpoints are ${it.roundToInt()} m apart. " }
-                            ?: "No GPS at this join. ") +
-                            "The gap stays in elapsed time. No connecting points are added.",
-                        11,
-                    )
-                }
+            },
+        ) {
+            Box(Modifier.fillMaxWidth().height(mapHeight)) {
+                RouteMap(preview.activities)
             }
         }
-        Space(22)
-        Action("Bring it together    →", enabled = !model.busy) { model.navigate(Step.Finish) }
     }
 }
 
@@ -108,12 +199,15 @@ private fun Download(preview: Preview, model: StitchModel, save: (Save) -> Unit)
 }
 
 @Composable
-private fun Editor(model: StitchModel) {
-    Input(model.title, "Title", enabled = !model.busy) { if (it.length <= 100) model.title = it }
+fun Editor(model: StitchModel) {
+    Input(model.title, "Activity name", enabled = !model.busy) {
+        if (it.length <= 100 || it.length < model.title.length) model.title = it
+    }
     Space(16)
     Input(model.description, "Description", multiline = true, enabled = !model.busy) {
         model.description = it
     }
+    if (compactHeight()) return
     Space(6)
     Copy(
         "Existing descriptions are combined in activity order, one per line. Edit, add to them, or leave this blank.",
@@ -122,127 +216,122 @@ private fun Editor(model: StitchModel) {
 }
 
 @Composable
-fun Finish(model: StitchModel, save: (Save) -> Unit) {
-    if (!model.signedIn) {
-        Heading("Your title and story, together.", 22)
-        Space(12)
-        Copy(
-            "Both original titles are combined for you. The descriptions come along too. Try editing them, just as you can before uploading your own stitch to Strava."
-        )
-        Space(20)
-        Editor(model)
-        Link("Reset example details") { model.resetTitle() }
-        Space(16)
-        Panel(D.finish) {
-            Copy("↗", 26, D.green)
-            Heading("Ready when you are.", 23)
-            Space(14)
-            Copy(
-                "Download the sample GPX to see the combined recording. This example won’t upload anything to Strava."
-            )
-            Space(18)
-            Action("Download sample GPX    ↓", enabled = !model.busy, outline = true) {
-                save(Save.Sample)
-            }
-            Space(22)
-            Heading("Try it with your own activities", 17)
-            Space(12)
-            Copy(
-                "Connect Strava to preview, edit and combine your own activities. Free to use, always."
-            )
-            Space(14)
-            Connect(model, "example")
-        }
-        return
-    }
-    val preview = model.preview ?: return
-    val status = model.status
-    val context = LocalContext.current
-    Panel(D.finish) {
-        if (status.canSubmit) Link("← Review the join") { model.navigate(Step.Review) }
-        status.error?.takeIf { it.isNotBlank() }?.let { Banner(it, true) }
+fun FinishDock(model: StitchModel) {
+    Dock {
         when {
-            status.polling -> {
-                Loading(
-                    if (status.state == "processing") "Processing on Strava…"
-                    else "Uploading to Strava…"
-                )
-                Copy(
-                    if (model.pollError) "Couldn’t reach Strava. We’ll try again automatically."
-                    else "Waiting for Strava to confirm your upload."
-                )
-            }
-            status.state == "complete" && status.activityId != null -> {
-                Heading("Your stitch is on Strava.", 22)
-                Space(10)
-                Copy(status.title ?: model.title)
-                Space(15)
-                Action("View on Strava    ↗") {
-                    model.event("view_on_strava_click", "preview")
-                    context.browse("https://www.strava.com/activities/${status.activityId}")
-                }
-                Space(14)
-                Copy("Add your saved photos in Strava with Edit Activity → Media.")
-            }
-            !status.canSubmit -> {
-                Heading("Check your Strava activity")
-                Space(12)
-                Copy("The result is uncertain. Check your account before starting another upload.")
-                Link("Check Strava ↗", color = D.orange) {
-                    context.browse("https://www.strava.com/athlete/training")
-                }
-            }
-            !preview.canUpload -> {
-                Heading("Allow uploads to send this activity to Strava.")
-                Space(16)
-                Connect(model, "preview")
-            }
-            else -> {
-                Heading(
-                    when (status.state) {
-                        "failed" -> "Upload unsuccessful"
-                        "duplicate" -> "Duplicate activity"
-                        else -> "Ready when you are."
-                    },
-                    23,
-                )
-                Space(18)
-                Editor(model)
-                Space(14)
-                Check(
-                    model.gaps,
-                    "I’ve reviewed the gaps. Keep the original times and leave unrecorded sections blank.",
-                    !model.busy,
-                ) {
-                    model.gaps = it
-                }
-                Check(
-                    model.confirmed,
-                    "Upload this stitched activity using my Strava account’s default visibility.",
-                    !model.busy,
-                ) {
-                    model.confirmed = it
-                }
-                Space(15)
+            model.preview?.canUpload != true -> Connect(model, "preview")
+            else ->
                 Action(
                     when {
-                        model.busy -> "Checking originals…"
-                        !status.removalConfirmed -> "Continue to upload    ↗"
-                        status.state == "failed" -> "Retry upload    ↗"
-                        else -> "Upload to Strava    ↗"
+                        model.busy -> "Please wait…"
+                        !model.status.removalConfirmed -> "Continue to upload"
+                        model.status.state == "failed" -> "Retry upload"
+                        else -> "Upload to Strava"
                     },
-                    enabled = model.confirmed && model.gaps && model.title.isNotBlank(),
+                    enabled =
+                        model.confirmed && model.gaps && model.title.isNotBlank() &&
+                            model.title.length <= 100,
                     loading = model.busy,
+                    icon = Icons.Rounded.CloudUpload,
                 ) {
                     model.upload(false)
                 }
+        }
+    }
+}
+
+@Composable
+fun Finish(model: StitchModel, save: (Save) -> Unit) {
+    val preview = model.preview ?: return
+    var backup by remember { mutableStateOf(false) }
+    val rides = preview.activities.all { it.sport == "Ride" }
+    val compact = compactHeight()
+    Column(
+        Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = if (compact) 6.dp else 20.dp)
+    ) {
+        model.status.error?.takeIf { it.isNotBlank() }?.let { Banner(it, true) }
+        Editor(model)
+        Space(if (compact) 10 else 18)
+        SummaryButton(
+            Icons.Rounded.Download,
+            "Save a backup",
+            "${preview.format.uppercase()} file · Optional",
+        ) {
+            backup = true
+        }
+        Space(if (compact) 10 else 20)
+        Heading("Before you upload", if (compact) 20 else 23)
+        Space(if (compact) 8 else 14)
+        if (preview.canUpload) {
+            OutlinedCard(
+                colors = CardDefaults.outlinedCardColors(containerColor = D.white),
+                border = BorderStroke(1.dp, D.border),
+                shape = RoundedCornerShape(15.dp),
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    Check(
+                        model.gaps,
+                        if (rides) "I’ve reviewed the gaps between rides."
+                        else "I’ve reviewed the gaps between activities.",
+                        !model.busy,
+                    ) {
+                        model.gaps = it
+                    }
+                    Rule()
+                    Check(
+                        model.confirmed,
+                        "Upload this merged ${if(rides)"ride" else "activity"} to Strava.",
+                        !model.busy,
+                    ) {
+                        model.confirmed = it
+                    }
+                }
+            }
+            Space(14)
+            Copy(
+                "Uses your default Strava visibility. Stitch never removes your originals. You confirm removal separately.",
+                13,
+            )
+        } else Banner("Reconnect to Strava and allow uploads to send your activity.")
+        Space(24)
+    }
+    if (backup)
+        ModalBottomSheet(onDismissRequest = { backup = false }, containerColor = D.paper) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
+                Heading("Save a backup", 24)
+                Space(14)
+                model.error?.let { Banner(it, true) }
+                model.message?.let { Banner(it) }
+                Download(preview, model, save)
+                Space(14)
+                Backups(model, save)
             }
         }
-        Space(18)
-        Download(preview, model, save)
+}
+
+@Composable
+fun SummaryButton(icon: ImageVector, title: String, detail: String, action: () -> Unit) {
+    Surface(
+        onClick = action,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, D.border),
+        color = D.paper,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(icon, null, tint = D.green)
+            Column(Modifier.weight(1f)) {
+                Copy(title, 16, D.green, 600, 21f)
+                Copy(detail, 13, D.reason, 480, 19f)
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = D.green)
+        }
     }
-    Space(18)
-    Backups(model, save)
 }
 
 @Composable
@@ -297,7 +386,7 @@ fun Originals(model: StitchModel, save: (Save) -> Unit) {
                 12,
             )
             preview.activities.forEachIndexed { i, source ->
-                Link("Part ${i+1} · ${source.name} · View on Strava ↗", color = D.orange) {
+                Link("Part ${i+1} · ${source.name} · View on Strava ↗", color = D.green) {
                     context.browse("https://www.strava.com/activities/${source.id}")
                 }
             }
@@ -358,7 +447,7 @@ private fun PhotoView(photo: Photo, large: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Backups(model: StitchModel, save: (Save) -> Unit) {
+fun Backups(model: StitchModel, save: (Save) -> Unit) {
     var viewer by remember { mutableStateOf<Photo?>(null) }
     Panel(D.soft, inset = 14) {
         Heading("Activity backup", 15)

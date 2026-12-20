@@ -37,6 +37,53 @@ class StitchTest {
     }
 
     @Test
+    fun sampleRequiresBothRidesInTimeOrder() {
+        val empty = emptyList<Recording>()
+        val (first, last) = preview.activities
+        assertFalse(canMergeSample(empty, preview))
+        assertFalse(canMergeSample(listOf(last), preview))
+        assertFalse(canMergeSample(listOf(first, first), preview))
+        val chosen = listOf(last, first).fold(empty, ::selectActivity)
+        assertTrue(canMergeSample(chosen, preview))
+        assertEquals("35:00", shortTime(last.moving))
+        assertEquals("3 min 08 sec", gapTime(preview.joins.single().seconds))
+        assertEquals("Sunday, 6 September", first.dateLabel)
+    }
+
+    @Test
+    fun pagesKeepSelectionByIdAndDropNewlyIneligibleItems() {
+        val (first, last) = preview.activities
+        val renamed = first.copy(name = "Renamed")
+        val refreshed = refreshedSelection(listOf(first, last), listOf(renamed))
+        assertEquals(listOf(renamed, last), refreshed)
+        assertEquals(listOf(last), selectActivity(refreshed, first))
+        assertEquals(
+            listOf(last),
+            refreshedSelection(refreshed, listOf(first.copy(unavailable = "Manual entry"))),
+        )
+        assertEquals(
+            listOf(renamed),
+            refreshedSelection(refreshed, listOf(last.copy(sport = "VirtualRide"))),
+        )
+        assertEquals(
+            listOf(renamed),
+            refreshedSelection(refreshed, listOf(last.copy(startUtc = first.startUtc))),
+        )
+    }
+
+    @Test
+    fun recentCountsAndUploadPhasesNeverClaimAnUnverifiedSuccess() {
+        val data = fixture<Workspace>("picker")
+        assertEquals("1 processing · 1 complete", recentSummary(data.recent))
+        assertEquals(UploadStage.Sending, Status("submitting").stage())
+        assertEquals(UploadStage.Processing, Status("processing").stage())
+        assertEquals(UploadStage.Complete, Status("complete", activityId = 10).stage())
+        listOf("unknown", "duplicate", "failed", "complete").forEach {
+            assertEquals(UploadStage.Issue, Status(it).stage())
+        }
+    }
+
+    @Test
     fun idsAreDecimalStringsEvenForLargeActivities() {
         val id = 9_007_199_254_740_993
         val item =

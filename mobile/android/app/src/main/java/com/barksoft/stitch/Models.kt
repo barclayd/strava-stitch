@@ -40,6 +40,12 @@ data class Recording(
     val coordinates: List<List<Double>> = emptyList(),
 ) {
     @kotlinx.serialization.Transient
+    val route =
+        coordinates.takeIf { points ->
+            points.size >= 2 &&
+                points.all { it.size == 2 && it[0] in -90.0..90.0 && it[1] in -180.0..180.0 }
+        }.orEmpty()
+    @kotlinx.serialization.Transient
     private val utc: Long? = runCatching { Instant.parse(startUtc).toEpochMilli() }.getOrNull()
     @kotlinx.serialization.Transient
     private val local = runCatching { Instant.parse(start) }.getOrNull()
@@ -51,6 +57,9 @@ data class Recording(
 
     val localDay
         get() = local?.let(dayFormat::format) ?: "Date unavailable"
+
+    val dateLabel
+        get() = local?.let(fullDayFormat::format) ?: "Date unavailable"
 
     val clock
         get() = local?.let(timeFormat::format) ?: "–"
@@ -171,6 +180,8 @@ fun pollInterval(checks: Int) =
         else -> 300_000L
     }
 
+private val fullDayFormat =
+    DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.UK).withZone(ZoneOffset.UTC)
 private val dayFormat = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK).withZone(ZoneOffset.UTC)
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.UK).withZone(ZoneOffset.UTC)
 
@@ -193,3 +204,74 @@ fun sportLabel(sport: String) =
                 it.uppercase()
             }
     }
+
+fun activityGroups(items: List<Recording>, query: String): Map<String, List<Recording>> {
+    val needle = query.trim()
+    return items
+        .filter { item ->
+            needle.isEmpty() ||
+                "${item.name} ${item.label} ${item.localDay} ${item.start.take(4)} ${item.dateLabel} ${item.start.take(4)} ${item.start.take(10)} ${item.clock}"
+                    .contains(needle, true)
+        }
+        .groupBy { it.start.take(10) }
+}
+
+fun Recording.pickerBlocker(chosen: List<Recording>, demo: Boolean): Blocker? =
+    blocker(chosen) ?: if (demo && id !in 1L..2L) Blocker("Sample only") else null
+
+fun selectActivity(previous: List<Recording>, item: Recording): List<Recording> =
+    when {
+        previous.any { it.id == item.id } -> previous.filterNot { it.id == item.id }
+        item.blocker(previous) != null -> previous
+        else -> (previous + item).sortedBy { it.timestamp }
+    }
+
+enum class UploadStage {
+    Sending,
+    Processing,
+    Complete,
+    Issue,
+}
+
+fun Status.stage(): UploadStage =
+    when (state) {
+        "submitting" -> UploadStage.Sending
+        "processing" -> UploadStage.Processing
+        "complete" -> if (activityId != null) UploadStage.Complete else UploadStage.Issue
+        else -> UploadStage.Issue
+    }
+
+fun refreshedSelection(chosen: List<Recording>, page: List<Recording>): List<Recording> {
+    val latest = page.associateBy { it.id }
+    return chosen.map { latest[it.id] ?: it }.fold(emptyList(), ::selectActivity)
+}
+
+fun shortTime(seconds: Double) = duration(seconds).removePrefix("0:")
+
+fun gapTime(seconds: Double): String {
+    val s = seconds.roundToLong()
+    return if (s >= 3600) duration(seconds)
+    else "${s/60} min ${(s%60).toString().padStart(2,'0')} sec"
+}
+
+fun canMergeSample(chosen: List<Recording>, sample: Preview) =
+    chosen.map { it.id } == sample.activities.map { it.id } && chosen.size == 2
+
+fun recentLabel(state: String) =
+    when (state) {
+        "complete" -> "Complete"
+        "submitting",
+        "processing" -> "Processing"
+        "ready" -> "Ready to review"
+        else -> "Needs attention"
+    }
+
+fun recentSummary(jobs: List<Recent>): String =
+    jobs
+        .groupingBy { recentLabel(it.state) }
+        .eachCount()
+        .entries
+        .joinToString(" · ") { (label, count) ->
+            if (label == "Needs attention") "$count to check"
+            else "$count ${label.lowercase(Locale.UK)}"
+        }

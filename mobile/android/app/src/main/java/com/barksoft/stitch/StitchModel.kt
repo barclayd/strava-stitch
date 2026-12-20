@@ -14,10 +14,13 @@ import java.util.zip.ZipOutputStream
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.*
 
-enum class Step(val label: String, val event: String) {
-    Choose("Choose activities", "example_choose_click"),
-    Review("Review the join", "example_review_click"),
-    Finish("Bring it together", "example_finish_click"),
+enum class Step {
+    Welcome,
+    Choose,
+    Review,
+    Finish,
+    Upload,
+    SampleResult,
 }
 
 enum class Save(val filename: String, val type: String) {
@@ -38,6 +41,7 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
         app.assets.open("preview.json").bufferedReader().use {
             wire.decodeFromString<Preview>(it.readText())
         }
+    var search by mutableStateOf("")
     var workspace by mutableStateOf<Workspace?>(null)
         private set
 
@@ -53,7 +57,7 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
     var status by mutableStateOf(example.status)
         private set
 
-    var step by mutableStateOf(Step.Choose)
+    var step by mutableStateOf(Step.Welcome)
         private set
 
     var local by mutableStateOf(false)
@@ -62,7 +66,7 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
     var analytics by mutableStateOf(session.analytics)
         private set
 
-    var selection by mutableStateOf(example.activities)
+    var selection by mutableStateOf(emptyList<Recording>())
         private set
 
     var busy by mutableStateOf(false)
@@ -70,7 +74,7 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
 
     var error by mutableStateOf<String?>(null)
     var message by mutableStateOf<String?>(null)
-    var title by mutableStateOf(example.title)
+    var title by mutableStateOf("Sunday in the Peaks")
     var description by mutableStateOf(example.description)
     var gaps by mutableStateOf(false)
     var confirmed by mutableStateOf(false)
@@ -120,6 +124,7 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
                 local -> "files"
                 preview != null -> "preview"
                 signedIn -> "workspace"
+                step != Step.Welcome -> "example"
                 else -> "home"
             }
 
@@ -158,8 +163,14 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
         checkedToast = true
         viewModelScope.launch {
             delay(5_000)
+            if (local || step !in listOf(Step.Welcome, Step.Choose)) return@launch
             val minutes = runCatching { api.notice()?.minutesAgo }.getOrNull() ?: return@launch
-            if (page !in listOf("home", "workspace") || minutes !in 0..1439) return@launch
+            if (
+                page !in listOf("home", "workspace") ||
+                    step !in listOf(Step.Welcome, Step.Choose) ||
+                    minutes !in 0..1439
+            )
+                return@launch
             age =
                 when (minutes) {
                     0 -> "Just now"
@@ -233,10 +244,11 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun use(value: Credentials) {
+        signedIn = true
         resetPreview()
         workspace = null
+        search = ""
         selection = emptyList()
-        signedIn = true
         account = value
         tokenExpiry?.cancel()
         tokenExpiry = viewModelScope.launch {
@@ -255,7 +267,8 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
         account = null
         signedIn = false
         workspace = null
-        selection = example.activities
+        selection = emptyList()
+        search = ""
         resetPreview()
         openFiles(false)
     }
@@ -275,23 +288,27 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
         val token = account?.token ?: return
         val data = api.workspace(token, number)
         currentCoroutineContext().ensureActive()
+        val updated = refreshedSelection(selection, data.activities)
+        if (updated.size < selection.size)
+            message =
+                "A recording changed and can no longer be included. Review the remaining selection."
+        selection = updated
         workspace = data
+        search = ""
         seen.clear()
-        selection = emptyList()
     }
 
     fun changePage(number: Int) = act { load(number) }
 
     fun toggle(item: Recording) {
-        if (busy) return
-        val blocker = item.blocker(selection)
+        if (busy || step != Step.Choose) return
+        if (!signedIn && example.activities.none { it.id == item.id }) return
+        val blocker = item.pickerBlocker(selection, !signedIn)
         if (blocker != null) {
             blocker.event?.let { once(it) }
             return
         }
-        selection =
-            if (item in selection) selection - item
-            else (selection + item).sortedBy { it.timestamp }
+        selection = selectActivity(selection, item)
         if (selection.size == 1) once("selection_first")
         if (selection.size == 2) once("selection_pair")
     }
@@ -302,20 +319,62 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
 
     fun navigate(next: Step) {
         if (busy || next == step) return
-        if (!signedIn) {
-            event(next.event, "example")
-            if (next != Step.Choose) selection = example.activities
-        }
-        if (signedIn && next == Step.Choose) {
-            resetPreview()
-            changePage(workspace?.page ?: 1)
-        } else step = next
+        age = null
         error = null
         message = null
+        if (!signedIn) {
+            when (next) {
+                Step.Welcome -> {
+                    selection = emptyList()
+                    resetPreview()
+                }
+                Step.Choose -> {
+                    if (step == Step.Welcome || step == Step.SampleResult) {
+                        selection = emptyList()
+                        resetTitle()
+                        if (step == Step.Welcome) event("example_click", "home")
+                        else event("example_choose_click", "example")
+                    }
+                    step = next
+                }
+                Step.Review -> {
+                    if (!canMergeSample(selection, example)) return
+                    event("example_review_click", "example")
+                    step = next
+                }
+                Step.SampleResult -> {
+                    if (step != Step.Review || !canMergeSample(selection, example)) return
+                    event("example_finish_click", "example")
+                    step = next
+                }
+                else -> return
+            }
+            return
+        }
+        when (next) {
+            Step.Choose -> {
+                if (status.state == "complete") {
+                    val uploaded = preview?.activities?.map { it.id }.orEmpty()
+                    selection = selection.filterNot { it.id in uploaded }
+                }
+                resetPreview()
+                changePage(workspace?.page ?: 1)
+            }
+            Step.Review,
+            Step.Finish -> if (preview != null && status.canSubmit) {
+                if (step == Step.Upload) {
+                    gaps = false
+                    confirmed = false
+                }
+                step = next
+            }
+            else -> return
+        }
     }
 
     fun showPreview(id: String? = null) {
         if (!signedIn) {
+            if (id != null) return
             navigate(Step.Review)
             return
         }
@@ -330,7 +389,7 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
             status = result.status
             title = result.title
             description = result.description
-            step = if (status.canSubmit) Step.Review else Step.Finish
+            step = if (status.state == "ready") Step.Review else Step.Upload
             expiry = viewModelScope.launch {
                 delay((result.expires - System.currentTimeMillis()).coerceAtLeast(1))
                 operation?.cancel()
@@ -342,14 +401,14 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resetTitle() {
-        title = example.title
+        title = "Sunday in the Peaks"
         description = example.description
     }
 
     private fun resetPreview() {
         expiry?.cancel()
         capturing?.cancel()
-        step = Step.Choose
+        step = if (signedIn) Step.Choose else Step.Welcome
         preview = null
         status = example.status
         gaps = false
@@ -390,17 +449,24 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
         val started = SystemClock.elapsedRealtime()
         act {
             try {
-                if (sending) status = Status("submitting")
+                if (sending) {
+                    status = Status("submitting")
+                    step = Step.Upload
+                }
                 val next = api.submit(token, item.id, form)
                 currentCoroutineContext().ensureActive()
                 if (next.preparation != null && before.preparation == null)
                     event("upload_dialog_open", "preview")
                 status = next
+                step =
+                    if (next.preparation != null || next.state == "ready") Step.Finish
+                    else Step.Upload
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 event("upload_request_failed", "preview")
                 if (!sending || (e is ApiError && e.status in listOf(400, 401, 403, 404, 422))) {
                     status = before
+                    step = Step.Finish
                     throw e
                 }
                 // A submission might have succeeded. Recover by GET only.
@@ -428,6 +494,9 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
                 currentCoroutineContext().ensureActive()
                 if (preview !== item) return
                 status = next
+                step =
+                    if (next.preparation != null || next.state == "ready") Step.Finish
+                    else Step.Upload
                 pollError = false
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
