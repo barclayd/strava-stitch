@@ -38,6 +38,6 @@ Previews and photos are temporary in-memory data. A process restart requires reo
 
 Version 1.0 (2) passed 22 JVM tests, debug assembly, debug lint and unsigned release bundling. Tests cover shared fixtures, malformed timestamps and coordinates, selection limits and conflicts, callback validation, upload consent, one-shot requests, polling, anonymous events, storage errors and GPX parsing. Lint reported seven upgrade suggestions and three Kotlin style suggestions.
 
-Android 17 (API 37, arm64) emulator checks covered the sample flow with live Stitch map tiles, selection from the map and rows, dragging and reopening the sheet, pan, pinch, fit, review, simulated merge and retry. Earlier document picker checks merged two synthetic GPX files and confirmed separate segments and ordered timestamps in the saved XML.
+Android 17 (API 37, arm64) emulator checks covered the sample flow with live Stitch map tiles, selection from the map and rows, dragging and reopening the sheet, pan, pinch, fit, review, simulated merge and retry. The sample also merged offline with an empty map cache. Compact landscape and 200% text checks covered sheet scrolling and the map attribution dialog. Earlier document picker checks merged two synthetic GPX files and confirmed separate segments and ordered timestamps in the saved XML.
 
 Physical-device checks, real Strava OAuth, private API uploads, account removal, release signing and Play distribution remain release checks. Keep credentials, private recordings, screenshots of real accounts and signing files out of the repository.

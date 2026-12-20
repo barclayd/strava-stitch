@@ -540,8 +540,12 @@ fun RouteMap(
                     Surface(
                         onClick = { open = true },
                         modifier =
-                            Modifier.align(Alignment.BottomStart)
-                                .padding(start = 10.dp, bottom = if (picker) 8.dp else 28.dp)
+                            Modifier.align(
+                                    if (picker && maxHeight < 124.dp) Alignment.BottomEnd
+                                    else Alignment.BottomStart
+                                )
+                                .padding(horizontal = 10.dp)
+                                .padding(bottom = if (picker) 8.dp else 28.dp)
                                 .size(48.dp),
                         color = D.paper,
                         shape = CircleShape,
