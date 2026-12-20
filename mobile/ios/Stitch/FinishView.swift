@@ -2,133 +2,121 @@ import SwiftUI
 
 struct FinishView: View {
     @EnvironmentObject private var model: StitchModel
-    @Environment(\.openURL) private var openURL
-    @FocusState private var editing: Bool
+    @FocusState private var editing: Field?
+    enum Field { case title, story }
+
+    private var canSubmit: Bool {
+        !model.demo && model.preview.canUpload && model.reviewed && model.confirmed && model.validTitle
+            && model.status.state.canSubmit && !model.busy
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            if model.demo {
-                VStack(alignment: .leading, spacing: 14) {
-                    Heading(text: "Your title and story, together.", size: 24)
-                    Copy(
-                        text:
-                            "Both original titles are combined for you. The descriptions come along too. Try editing them, just as you can before uploading your own stitch to Strava."
-                    )
-                    fields
-                    Copy(text: "Demo edits aren’t saved or included in the sample download.")
-                    Button("Reset example") {
-                        model.title = Preview.demo.title
-                        model.story = Preview.demo.description
-                    }.font(D.font(13, 600))
-                }
-            }
-            VStack(alignment: .leading, spacing: 16) {
-                let state = model.status.state
-                let active = model.sending || state.waiting
-                ZStack {
-                    Circle().fill(D.note)
-                    if active {
-                        ProgressView()
-                    } else {
-                        Image(systemName: state == .complete ? "checkmark" : "arrow.up.right").font(.title3)
-                            .foregroundStyle(D.green)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        fieldLabel("Activity name")
+                        Spacer()
+                        if editing == .title || !model.validTitle {
+                            Text("\(model.title.utf16.count)/100").font(D.font(13, 500))
+                                .foregroundStyle(model.validTitle ? Color.stitchText : D.danger)
+                        }
                     }
-                }.frame(width: 46, height: 46)
-                Heading(text: model.sending ? "Checking your activities…" : state.heading, size: 25)
-                if model.demo {
-                    Copy(
-                        text:
-                            "Download the sample GPX to see the combined recording. This example won’t upload anything to Strava."
-                    )
-                    DownloadButton(format: "gpx")
-                    Heading(text: "Try it with your own activities", size: 18)
-                    Copy(
-                        text:
-                            "Connect Strava to preview, edit and combine your own activities. Free to use, always."
-                    )
-                    Connect(source: .example)
-                } else if active {
-                    Copy(
-                        text: model.statusMessage
-                            ?? "This can take a few minutes. We’ll update this page automatically.")
-                } else if state == .complete, let id = model.status.activityId {
-                    Copy(text: "\(model.title) is now on Strava.")
-                    ActionButton(title: "View on Strava", icon: "arrow.up.right") {
-                        model.track(.view_on_strava_click, .preview)
-                        openURL(URL(string: "https://www.strava.com/activities/\(id)")!)
-                    }
-                    Copy(text: "Add your saved photos in Strava with Edit Activity → Media.")
-                    DownloadButton(format: model.preview.format)
-                } else if state == .unknown || state == .complete {
-                    Warning(message: model.status.error ?? "Check Strava before starting another upload.")
-                    Link(
-                        "Check Strava ↗︎", destination: URL(string: "https://www.strava.com/athlete/training")!
-                    )
-                } else if !model.preview.canUpload {
-                    Copy(
-                        text:
-                            "Allow uploads in Strava to send this activity. Reopen your preview after connecting."
-                    )
-                    Connect(source: .preview)
+                    TextField("Activity name", text: $model.title, axis: .vertical)
+                        .lineLimit(1...5).focused($editing, equals: .title)
+                }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 18))
+                VStack(alignment: .leading, spacing: 8) {
+                    fieldLabel("Description")
+                    TextField("Tell the story of this activity", text: $model.story, axis: .vertical)
+                        .lineLimit(2...10).focused($editing, equals: .story)
+                }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 18))
+                Button {
+                    model.showBackup = true
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "arrow.down.to.line").font(.system(size: 19, weight: .medium))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Save a backup").font(D.font(16, 650))
+                            Text("\(model.preview.format.uppercased()) file and photos · Optional").font(
+                                D.font(13, 450)
+                            ).foregroundStyle(Color.stitchText)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote)
+                    }.foregroundStyle(D.green).padding(16).background(
+                        .white, in: RoundedRectangle(cornerRadius: 18))
+                }.buttonStyle(.plain)
+                if let error = model.status.error, !error.isEmpty { Warning(message: error) }
+                if !model.preview.canUpload {
+                    Copy(text: "Reconnect Strava and allow uploads. Reopen this preview after connecting.")
                 } else {
-                    if state == .duplicate {
-                        Warning(
-                            message: "Strava found a duplicate. Review your originals before trying again.")
-                    }
-                    if let error = model.status.error { Warning(message: error) }
-                    Copy(
-                        text:
-                            "Uploads to Strava as \(model.preview.activities.first?.sportName ?? "your chosen sport")."
+                    Heading(text: "Before you upload", size: 21).padding(.top, 9)
+                    VStack(spacing: 0) {
+                        Consent(label: "I’ve reviewed the gaps and original times.", checked: $model.reviewed)
+                        Divider()
+                        Consent(label: "Upload this merged activity to Strava.", checked: $model.confirmed)
+                    }.padding(.horizontal, 16).padding(.vertical, 8)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 18))
+                    Text(
+                        "Uploads use your default Strava visibility. Stitch never removes your originals. You’ll check them separately before the first upload."
                     )
-                    fields
-                    Consent(
-                        label:
-                            "I’ve reviewed the gaps. Keep the original times and leave unrecorded sections blank.",
-                        checked: $model.reviewed)
-                    Consent(
-                        label: "Upload this stitched activity using my Strava account’s default visibility.",
-                        checked: $model.confirmed)
-                    ActionButton(
-                        title: model.status.removalConfirmed == true
-                            ? (state != .ready ? "Retry upload" : "Upload to Strava") : "Continue to upload",
-                        icon: "arrow.up.right", disabled: !canSubmit || model.busy
-                    ) {
-                        editing = false
-                        Task { await model.upload() }
-                    }.accessibilityIdentifier("upload-submit")
+                    .font(D.font(14, 450)).foregroundStyle(Color.stitchText).lineSpacing(3)
                 }
-            }.panel(background: D.finish, padding: 24)
-            if !model.demo { BackupView() }
+            }.font(D.font(17)).frame(maxWidth: 620)
+                .padding(.horizontal, 20).padding(.vertical, 12).frame(maxWidth: .infinity)
         }
-        .task(id: model.preview.id) { await model.capturePhotos() }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Activity details").navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(model.sending)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { editing = false }
+                Button("Done") { editing = nil }
             }
         }
-    }
-
-    private var canSubmit: Bool {
-        Upload(
-            title: model.title, description: model.story, reviewed: model.reviewed,
-            confirmed: model.confirmed, removed: false, state: model.status.state) != nil
-    }
-
-    private var fields: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text("Activity title").font(D.font(13, 600))
-                Spacer()
-                Text("\(model.title.utf16.count)/100").font(D.font(11)).foregroundStyle(
-                    model.title.utf16.count > 100 ? D.danger : D.caption)
+        .background(Color.stitchPaper.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if editing == nil {
+                ActionDock {
+                    if model.preview.canUpload {
+                        ActionButton(title: buttonTitle, pending: model.sending, disabled: !canSubmit) {
+                            Task { await model.upload() }
+                        }.accessibilityIdentifier("upload-submit")
+                    } else {
+                        Connect(source: .preview)
+                    }
+                }
             }
-            TextField("Activity title", text: $model.title, axis: .vertical)
-                .focused($editing).lineLimit(1...5).entryField()
-            Text("Description").font(D.font(13, 600)).padding(.top, 8)
-            TextField("Tell the story of this activity", text: $model.story, axis: .vertical)
-                .focused($editing).lineLimit(5...12).entryField()
-            Text("Edit or clear the combined descriptions.").font(D.font(11)).foregroundStyle(D.caption)
-        }.font(D.font(15))
+        }
+        .sheet(isPresented: $model.showBackup) {
+            NavigationStack {
+                ScrollView {
+                    VStack(spacing: 15) {
+                        DownloadButton(format: model.preview.format)
+                        BackupView()
+                        if let failure = model.problem { Warning(message: failure) }
+                    }.padding(20)
+                }
+                .navigationTitle("Save a backup").navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Done") { model.showBackup = false } }
+            }.modifier(
+                ExportModifier(file: $model.file) { backup in
+                    if backup { model.storageFailure() }
+                    model.problem = "Couldn’t save this file. Check the free space on your device."
+                })
+        }
+        .task(id: model.preview.id) { await model.capturePhotos() }
+    }
+
+    private func fieldLabel(_ text: String) -> some View {
+        Text(text).font(D.font(14, 650)).foregroundStyle(D.green)
+    }
+    private var buttonTitle: String {
+        if model.sending { return "Checking originals…" }
+        if model.status.removalConfirmed == true {
+            return model.status.state == .ready ? "Upload to Strava" : "Retry upload"
+        }
+        return "Continue to upload"
     }
 }
 
@@ -178,6 +166,10 @@ struct RemovalView: View {
                 Heading(text: "Upload your stitch", size: 18)
                 Copy(text: "Uses your default Strava visibility. Previews expire after 24 hours.")
                 Consent(label: "I’ve deleted these originals in Strava.", checked: $removed)
+            }.padding(22).disabled(model.sending)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ActionDock {
                 ActionButton(
                     title: model.sending ? "Verifying and uploading…" : "Verify and upload to Strava",
                     icon: "arrow.up.right", pending: model.sending, disabled: !removed || model.busy
@@ -188,7 +180,7 @@ struct RemovalView: View {
                     }
                 }
                 Button("Back to preview") { model.dismissRemoval() }.frame(minHeight: 44)
-            }.padding(22).disabled(model.sending)
+            }
         }
         .tint(D.green).foregroundStyle(D.ink).font(D.font(13))
         .modifier(

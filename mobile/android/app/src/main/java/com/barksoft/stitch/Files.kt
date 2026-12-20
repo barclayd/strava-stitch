@@ -10,7 +10,7 @@ import com.barksoft.stitch.StitchDesign as D
 import kotlin.math.roundToInt
 
 @Composable
-fun LocalFiles(model: StitchModel, save: (Save) -> Unit) {
+fun LocalFiles(model: StitchModel) {
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files
             ->
@@ -18,10 +18,6 @@ fun LocalFiles(model: StitchModel, save: (Save) -> Unit) {
         }
     var options by remember { mutableStateOf(false) }
     Space(16)
-    Link("← Return to Stitch") { if (!model.busy) model.openFiles(false) }
-    Space(18)
-    Heading("Merge GPX files on your device", 31)
-    Space(15)
     Copy(
         "Combine two to eight GPX tracks privately. Your files stay on this device. We preserve timestamps, coordinates, elevation and track boundaries."
     )
@@ -74,20 +70,28 @@ fun LocalFiles(model: StitchModel, save: (Save) -> Unit) {
                     500,
                 )
             }
-            Space(18)
-            Action("Download merged GPX   ↓", enabled = !model.busy) { save(Save.Local) }
-        } else
-            Action(
-                if (model.busy) "Checking files…" else "Preview merge   →",
-                enabled = model.localFiles.isNotEmpty(),
-                loading = model.busy,
-            ) {
-                model.combine()
-            }
+        }
     }
     Space(16)
     Copy(
         "Up to 24 MB or 200,000 recorded points in total. Sensor extensions, photos and personal metadata are excluded from this local export.",
         12,
     )
+    Space(22)
+}
+
+@Composable
+fun FileDock(model: StitchModel, save: (Save) -> Unit) {
+    Dock {
+        if (model.merged != null)
+            Action("Save merged GPX", enabled = !model.busy) { save(Save.Local) }
+        else
+            Action(
+                if (model.busy) "Checking files…" else "Preview merge",
+                enabled = model.localFiles.isNotEmpty(),
+                loading = model.busy,
+            ) {
+                model.combine()
+            }
+    }
 }

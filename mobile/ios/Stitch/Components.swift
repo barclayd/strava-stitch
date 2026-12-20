@@ -4,24 +4,23 @@ typealias D = StitchDesign
 
 struct ActionButton: View {
     let title: String
-    var icon = "arrow.right"
+    var icon = ""
     var outline = false
     var pending = false
     var disabled = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                if pending { ProgressView().controlSize(.small) }
-                Text(title).font(D.font(D.buttonSize, 600)).multilineTextAlignment(.leading)
-                Spacer()
-                Image(systemName: icon).font(.footnote)
+            HStack(spacing: 9) {
+                if pending { ProgressView().tint(.white) }
+                Text(title).font(D.font(17, 650)).multilineTextAlignment(.center).fixedSize(
+                    horizontal: false, vertical: true)
+                if !pending && !icon.isEmpty { Image(systemName: icon).font(.subheadline.weight(.semibold)) }
             }
-            .foregroundStyle(disabled ? D.disabledText : outline ? D.ink : D.white)
-            .padding(.horizontal, 20).padding(.vertical, 10).frame(minHeight: D.buttonHeight)
-            .background(disabled ? D.disabled : outline ? D.white : D.ink)
-            .clipShape(RoundedRectangle(cornerRadius: D.buttonRadius))
-            .overlay(RoundedRectangle(cornerRadius: D.buttonRadius).strokeBorder(outline ? D.border : .clear))
+            .foregroundStyle(disabled ? D.body : outline ? D.green : D.white)
+            .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 54)
+            .background(disabled ? D.disabled : outline ? D.white : D.green, in: Capsule())
+            .overlay(Capsule().strokeBorder(outline ? D.border : .clear))
         }.buttonStyle(Press()).disabled(disabled || pending)
     }
 }
@@ -46,7 +45,7 @@ struct Heading: View {
 struct Copy: View {
     let text: String
     var body: some View {
-        Text(text).font(D.font(13)).foregroundStyle(D.body).lineSpacing(4)
+        Text(text).font(D.font(15)).foregroundStyle(D.body).lineSpacing(3)
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -63,11 +62,6 @@ struct Warning: View {
 }
 
 extension View {
-    func entryField() -> some View {
-        self.padding(12).frame(maxWidth: .infinity, alignment: .leading)
-            .background(D.white, in: RoundedRectangle(cornerRadius: D.fieldRadius))
-            .overlay(RoundedRectangle(cornerRadius: D.fieldRadius).strokeBorder(D.fieldBorder))
-    }
     func panel(background: Color = D.white, padding: CGFloat = 20) -> some View {
         self.padding(padding).frame(maxWidth: .infinity, alignment: .leading)
             .background(background, in: RoundedRectangle(cornerRadius: D.panelRadius))
@@ -84,20 +78,8 @@ struct Connect: View {
             Task { await model.connect(source) }
         } label: {
             Image("StravaConnect").resizable().scaledToFit().frame(width: width).frame(minHeight: 44)
-        }.buttonStyle(Press()).accessibilityLabel("Connect with Strava").disabled(model.busy)
-    }
-}
-
-struct Checkmark: View {
-    let checked: Bool
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 4).fill(checked ? D.check : D.white)
-                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(checked ? D.check : D.checkboxBorder))
-            if checked {
-                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-            }
-        }.frame(width: 17, height: 17)
+        }.buttonStyle(.plain).accessibilityLabel("Connect with Strava").disabled(
+            model.busy || model.sending || model.mergingSample)
     }
 }
 
@@ -109,42 +91,44 @@ struct Consent: View {
             checked.toggle()
         } label: {
             HStack(alignment: .top, spacing: 10) {
-                Checkmark(checked: checked)
-                Text(label).font(D.font(12, 500)).lineSpacing(4).multilineTextAlignment(.leading)
+                Image(systemName: checked ? "checkmark.circle.fill" : "circle").font(.system(size: 22))
+                    .foregroundStyle(checked ? D.green : D.unavailable)
+                Text(label).font(D.font(15, 500)).lineSpacing(3).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true).foregroundStyle(D.body)
             }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(Press()).accessibilityValue(checked ? "Checked" : "Unchecked")
     }
 }
 
-struct Totals: View {
-    let distance: Double
-    let moving: Double
-    var elapsed: Double?
-    var elevation: Double?
+struct ActionDock<Content: View>: View {
+    @ViewBuilder var content: Content
     var body: some View {
-        Grid(alignment: .leading, horizontalSpacing: 15, verticalSpacing: 22) {
-            GridRow {
-                metric(km(distance), "km", "Combined distance")
-                metric(duration(moving), "", "Moving time")
-            }
-            if let elapsed, let elevation {
-                GridRow {
-                    metric(duration(elapsed), "", "Elapsed time")
-                    metric(String(Int(elevation.rounded())), "m", "Climbing")
-                }
-            }
-        }.padding(.horizontal, 3)
+        VStack(spacing: 12) { content }
+            .fixedSize(horizontal: false, vertical: true)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .frame(maxWidth: 620)
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(.background)
+            .overlay(alignment: .top) { Divider() }
     }
-    private func metric(_ value: String, _ units: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value).font(D.font(elapsed == nil ? D.statisticSize : D.reviewStatisticSize, 500))
-                    .tracking(-1).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.65)
-                if !units.isEmpty { Text(units).font(D.font(12)).foregroundStyle(D.stats) }
-            }
-            Text(label).font(D.font(10)).foregroundStyle(D.caption)
-        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+}
+
+struct DemoTag: View {
+    var body: some View {
+        Text("Sample").font(D.font(13, 650)).fixedSize().padding(.horizontal, 11).padding(.vertical, 5)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .foregroundStyle(D.green).background(D.green.opacity(0.1), in: Capsule())
+    }
+}
+
+struct SportIcon: View {
+    let activity: Activity
+    var colour = D.green
+    var body: some View {
+        Image(systemName: activity.symbol)
+            .font(.system(size: 20, weight: .medium)).foregroundStyle(colour)
+            .frame(width: 42, height: 42).background(colour.opacity(0.10), in: Circle())
+            .accessibilityHidden(true)
     }
 }

@@ -1,293 +1,427 @@
+@file:OptIn(
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+)
+
 package com.barksoft.stitch
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.*
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import com.barksoft.stitch.StitchDesign as D
-import kotlin.math.roundToInt
+import kotlin.math.*
 import kotlinx.coroutines.delay
 
+fun sportIcon(sport: String): ImageVector =
+    when {
+        sport == "VirtualRide" -> Icons.Rounded.PedalBike
+        sport.endsWith("Ride") || sport == "Handcycle" -> Icons.AutoMirrored.Rounded.DirectionsBike
+        sport.endsWith("Run") -> Icons.AutoMirrored.Rounded.DirectionsRun
+        sport == "Walk" -> Icons.AutoMirrored.Rounded.DirectionsWalk
+        sport == "Swim" -> Icons.Rounded.Pool
+        sport == "Hike" -> Icons.Rounded.Hiking
+        sport == "WeightTraining" -> Icons.Rounded.FitnessCenter
+        sport.endsWith("Ski") -> Icons.Rounded.DownhillSkiing
+        sport == "Rowing" || sport == "VirtualRow" -> Icons.Rounded.Rowing
+        else -> Icons.Rounded.MonitorHeart
+    }
+
 @Composable
-fun Stats(distance: Double, moving: Double, review: Preview? = null) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 3.dp)) {
-        Space(23)
-        Row(horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-            Statistic(km(distance), " km", "Combined distance", review != null)
-            Statistic(duration(moving), "", "Moving time", review != null)
-        }
-        if (review != null) {
-            Space(20)
-            Row(horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-                Statistic(duration(review.elapsed), "", "Elapsed time", true)
-                Statistic(review.elevation.roundToInt().toString(), " m", "Climbing", true)
+fun Totals(distance: Double, moving: Double, elevation: Double? = null) {
+    val large = LocalDensity.current.fontScale > 1.25f
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val values =
+            listOfNotNull(
+                km(distance) + " km" to "Distance",
+                duration(moving) to "Moving time",
+                elevation?.let { "${it.roundToInt()} m" to "Climbing" },
+            )
+        values.forEach { (value, label) ->
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Copy(value, if (large) 17 else 21, D.ink, 650, 26f, -.6f)
+                Copy(label, 12, D.reason, 480, 17f)
             }
         }
-        Space(20)
     }
 }
 
 @Composable
-private fun RowScope.Statistic(value: String, unit: String, label: String, review: Boolean) {
-    Column(Modifier.weight(1f)) {
-        Text(
-            buildAnnotatedString {
-                append(value)
-                withStyle(
-                    SpanStyle(
-                        color = D.stats,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Normal,
-                        letterSpacing = 0.sp,
-                    )
-                ) {
-                    append(unit)
-                }
-            },
-            fontSize = if (review) D.reviewStatisticSize else D.statisticSize,
-            fontWeight = FontWeight.Medium,
-            fontFamily = D.font,
-            color = D.ink,
-            letterSpacing = (-1).sp,
-            lineHeight = 32.sp,
-        )
-        Space(4)
-        Copy(label, 10)
-    }
-}
-
-@Composable
-fun WorkspaceView(model: StitchModel) {
-    val workspace = model.workspace
-    val items = workspace?.activities ?: model.example.activities
+fun SelectionDock(model: StitchModel) {
     val selected = model.selection
-    var query by remember(workspace) { mutableStateOf("") }
-    val filtered =
-        remember(query, items) {
-            if (query.isBlank()) items
-            else
-                items.filter {
-                    "${it.name} ${it.localDay} ${it.label}"
-                        .contains(query.trim(), ignoreCase = true)
-                }
+    val keyboard = WindowInsets.isImeVisible
+    Dock {
+        if (!keyboard) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(bottom = 11.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                },
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Copy("${selected.size} selected", 15, D.green, 650, 20f)
+                if (selected.isNotEmpty())
+                    Copy(
+                        "${km(selected.sumOf { it.distance })} km  ·  ${shortTime(selected.sumOf { it.moving })}",
+                        15,
+                        D.green,
+                        650,
+                        20f,
+                    )
+            }
         }
-    LaunchedEffect(query, filtered.size) {
-        if (query.isNotBlank() && filtered.isEmpty()) {
+        val enough = selected.size in 2..8
+        Action(
+            if (model.busy) "Preparing…" else "Review stitch",
+            enabled = enough,
+            loading = model.busy,
+            icon = Icons.AutoMirrored.Rounded.ArrowForward,
+        ) {
+            model.showPreview()
+        }
+    }
+}
+
+@Composable
+fun WorkspaceView(model: StitchModel, state: LazyListState) {
+    val workspace = model.workspace
+    val items = workspace?.activities.orEmpty()
+    val groups = remember(model.search, items) { activityGroups(items, model.search) }
+    var history by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val keyboard = WindowInsets.isImeVisible
+    val constrained = LocalDensity.current.fontScale > 1.4f
+    LaunchedEffect(model.search, workspace?.page) {
+        if (model.search.isNotEmpty() || state.firstVisibleItemIndex > items.size)
+            state.scrollToItem(0)
+        if (model.search.isNotBlank() && groups.isEmpty()) {
             delay(500)
             model.once("selection_empty_search")
         }
     }
-    RouteMap(selected)
-    Stats(selected.sumOf { it.distance }, selected.sumOf { it.moving })
-    Rule()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp)) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(15.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            selected.forEachIndexed { i, _ ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(Modifier.size(6.dp).background(D.routes[i], CircleShape))
-                    Copy("Part ${i+1}", 9)
-                }
-            }
+    if (workspace == null) {
+        Column(Modifier.padding(20.dp)) {
+            if (model.busy) Loading("Reading your activities…")
+            else Action("Load activities") { model.changePage(1) }
         }
-        Space(12)
-        Copy(
-            if (workspace == null) "Illustrative sample · no account needed"
-            else "Preview uses Strava’s route summaries.",
-            10,
-        )
+        return
     }
-    Space(22)
-    Panel(inset = 0) {
-        Column(Modifier.padding(horizontal = 22.dp, vertical = 21.dp)) {
+    Column(Modifier.fillMaxSize()) {
+        if (!keyboard)
             Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Heading(
-                    if (workspace == null) "Try it with a sample ride" else "Your activities",
-                    16,
-                )
-                Box(
-                    Modifier.size(22.dp).background(D.badge, RoundedCornerShape(4.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Copy("${items.size}", 10)
-                }
+                Box(Modifier.weight(1f)) { Heading("Your activities", if (constrained) 21 else 28) }
+                if (model.selection.isNotEmpty())
+                    TextButton(onClick = model::deselect, enabled = !model.busy) {
+                        Copy("Clear", 14, D.green, 650)
+                    }
+                else Spacer(Modifier.height(48.dp))
             }
-            Space(9)
-            val sport = selected.firstOrNull()
+        if (!keyboard && !constrained)
             Copy(
-                if (
-                    sport != null && items.any { it.unavailable == null && it.sport != sport.sport }
-                )
-                    "Only ${sport.label} activities can be added. Clear your selection to switch sports."
-                else "Choose two to eight activities of the same sport. We’ll put them in order.",
-                12,
-                line = 20.4f,
+                "Choose 2–8 activities of the same sport.",
+                14,
+                D.reason,
+                modifier = Modifier.padding(horizontal = 20.dp),
             )
-            Space(20)
-            if (workspace != null)
-                Input(query, "Search activities", "Search by name, date, or sport…") { query = it }
-            else
-                Row(
-                    Modifier.fillMaxWidth()
-                        .background(D.demoBackground)
-                        .border(1.dp, D.demoBorder)
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Copy("EXAMPLE ACTIVITIES", 10, D.label, 650, tracking = 1.1f)
-                    Copy("Peak District, UK", 11)
+        Space(12)
+        TextField(
+            model.search,
+            { model.search = it },
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics {
+                contentDescription = "Search activities"
+            },
+            placeholder = {
+                Copy("Search by name, date or sport", 15, D.reason, 400, 21f, lines = 1)
+            },
+            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = D.reason) },
+            trailingIcon =
+                if (model.search.isEmpty()) null
+                else {
+                    {
+                        IconButton({ model.search = "" }) {
+                            Icon(Icons.Rounded.Close, "Clear search")
+                        }
+                    }
+                },
+            textStyle = TextStyle(fontFamily = D.font, fontSize = 16.sp),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            shape = CircleShape,
+            colors =
+                TextFieldDefaults.colors(
+                    focusedContainerColor = D.soft,
+                    unfocusedContainerColor = D.soft,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+        )
+        Space(4)
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = state,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 18.dp),
+        ) {
+            if (model.search.isEmpty() && workspace.recent.isNotEmpty())
+                item {
+                    Space(10)
+                    SummaryButton(
+                        Icons.Rounded.History,
+                        "Recent stitches",
+                        recentSummary(workspace.recent),
+                    ) {
+                        history = true
+                    }
                 }
-        }
-        key(workspace?.page, query) {
-            Column(
-                Modifier.padding(horizontal = 8.dp)
-                    .heightIn(max = 390.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                filtered.forEach { item ->
-                    ActivityRow(item, selected, model)
-                }
-                if (filtered.isEmpty())
-                    Column(Modifier.padding(24.dp)) {
+            if (groups.isEmpty())
+                item {
+                    Column(Modifier.padding(20.dp)) {
                         Heading(
                             if (items.isEmpty()) "No activities here yet"
-                            else "No matching activities",
-                            15,
+                            else "No matching activities"
                         )
-                        Space(5)
+                        Space(4)
                         Copy(
                             if (items.isEmpty()) "Try another page or record an activity in Strava."
-                            else "Try a different name, date, or sport.",
-                            12,
+                            else "Check the name, date or sport. Your selection is still here."
                         )
+                        if (model.search.isNotEmpty()) Link("Clear search") { model.search = "" }
                     }
-            }
-        }
-        Space(13)
-        Rule()
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-            if (workspace != null && (workspace.page > 1 || workspace.hasMore)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (workspace.page > 1) Link("← Newer") { model.changePage(workspace.page - 1) }
-                    else Spacer(Modifier.width(55.dp))
-                    Copy("Page ${workspace.page}", 11)
-                    if (workspace.hasMore) Link("Older →") { model.changePage(workspace.page + 1) }
-                    else Spacer(Modifier.width(55.dp))
+                }
+            for ((date, rows) in groups) {
+                item(key = date) {
+                    Copy(
+                        rows.first().dateLabel +
+                            if (
+                                date.length == 10 && date.take(4) != java.time.Year.now().toString()
+                            )
+                                " ${date.take(4)}"
+                            else "",
+                        14,
+                        D.green,
+                        650,
+                        20f,
+                        modifier =
+                            Modifier.padding(start = 4.dp, top = 17.dp, bottom = 9.dp).semantics {
+                                heading()
+                            },
+                    )
+                }
+                items(rows, key = { it.id }) { item ->
+                    ActivityRow(item, model)
+                    Space(7)
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 45.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            if (model.selection.size == 2 && model.search.isBlank())
+                item {
+                    SelectionSummary(model.selection)
+                }
+            if (workspace.page > 1 || workspace.hasMore)
+                item {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = { model.changePage(workspace.page - 1) },
+                            enabled = workspace.page > 1 && !model.busy,
+                        ) {
+                            Copy("Newer", 14, LocalContentColor.current, 650)
+                        }
+                        Copy("Page ${workspace.page}")
+                        TextButton(
+                            onClick = { model.changePage(workspace.page + 1) },
+                            enabled = workspace.hasMore && !model.busy,
+                        ) {
+                            Copy("Older", 14, LocalContentColor.current, 650)
+                        }
+                    }
+                }
+        }
+    }
+
+    if (history)
+        ModalBottomSheet(onDismissRequest = { history = false }, containerColor = D.paper) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+                Heading("Recent stitches", 23)
+                Space(14)
+                workspace.recent.forEach { job ->
+                    SummaryButton(Icons.Rounded.History, job.title, recentLabel(job.state)) {
+                        history = false
+                        model.showPreview(job.id)
+                    }
+                    Space(10)
+                }
+                Space(20)
+            }
+        }
+}
+
+@Composable
+private fun SelectionSummary(selected: List<Recording>) {
+    val (a, b) = selected
+    val gap = gapTime((b.timestamp - a.end) / 1000.0)
+    val from = a.route.lastOrNull()
+    val to = b.route.firstOrNull()
+    Space(10)
+    Panel(sampleGreen) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(15.dp),
+        ) {
+            if (from != null && to != null) RouteSketch(selected, Modifier.size(55.dp))
+            Column {
                 Copy(
-                    if (selected.size == 1) "1 activity selected"
-                    else "${selected.size} activities selected",
-                    11,
+                    "Two ${if(a.sport=="Ride")"rides" else "activities"}, $gap apart",
+                    15,
+                    D.green,
+                    600,
                 )
-                if (selected.isNotEmpty()) Link("Clear selection") { model.deselect() }
+                Copy(
+                    if (from != null && to != null) {
+                        val gapMetres =
+                            Sample(from[0], from[1], 0, null)
+                                .metres(Sample(to[0], to[1], 0, null))
+                                .roundToInt()
+                        "${b.name} starts about $gapMetres m from the end of ${a.name}."
+                    } else "The gap remains in elapsed time.",
+                    13,
+                )
             }
-            Space(5)
-            Action(
-                if (model.busy) "Reading your activities…"
-                else if (workspace == null) "Review this join     →"
-                else "Preview stitched activity     →",
-                enabled = selected.size in 2..8,
-                loading = model.busy,
-            ) {
-                model.showPreview()
-            }
-            Space(8)
         }
     }
 }
 
 @Composable
-private fun ActivityRow(item: Recording, selected: List<Recording>, model: StitchModel) {
-    val part = selected.indexOf(item)
+fun ActivityRow(item: Recording, model: StitchModel) {
+    val selected = model.selection
+    val sample = !model.signedIn
+    val part = selected.indexOfFirst { it.id == item.id }
     val active = part >= 0
-    val blocker = item.blocker(selected)
-    val shape = RoundedCornerShape(D.rowRadius)
-    val tint = if (blocker != null) D.unavailable else D.caption
+    val blocker = item.pickerBlocker(selected, sample)
+    val routeIndex =
+        if (sample) model.example.activities.indexOfFirst { it.id == item.id } else part
+    val tone = if (active) D.labels[routeIndex] else D.green
+    val tint = if (blocker != null) D.unavailable else D.ink
+    val background by
+        animateColorAsState(
+            when {
+                blocker != null -> D.search
+                !active -> D.paper
+                routeIndex == 0 -> sampleGreen
+                routeIndex == 1 -> sampleAmber
+                else -> tone.copy(alpha = .09f).compositeOver(D.white)
+            },
+            tween(175),
+        )
+    val haptic = LocalHapticFeedback.current
+    val focus = LocalFocusManager.current
+    val shape = RoundedCornerShape(18.dp)
+    val wideType = LocalDensity.current.fontScale > 1.25f
     Row(
         Modifier.fillMaxWidth()
-            .background(if (active) D.selected else D.paper, shape)
-            .border(1.dp, if (active) D.selectedBorder else Color.Transparent, shape)
-            .clickable(enabled = !model.busy, role = Role.Checkbox) { model.toggle(item) }
+            .clip(shape)
+            .background(background)
+            .then(
+                if (!active && blocker == null) Modifier.border(1.dp, D.border, shape) else Modifier
+            )
             .semantics(mergeDescendants = true) {
                 toggleableState = ToggleableState(active)
+                if (active && selected.size > 1) stateDescription = "Selected, part ${part+1}"
                 if (blocker != null) disabled()
             }
-            .padding(D.rowPadding),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.padding(top = 22.dp)) { Tick(active, blocker != null) }
-        Column(Modifier.weight(1f)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            .clickable(
+                enabled = !model.busy,
+                role = Role.Checkbox,
+                interactionSource = null,
+                indication = if (blocker == null) ripple() else null,
             ) {
-                Copy("${item.localDay} · ${item.clock}", 10, tint)
-                Copy(
-                    if (active) "PART ${part+1}" else item.label,
-                    9,
-                    if (active) D.labels[part] else tint,
-                    650,
-                    tracking = .6f,
-                )
-            }
-            Space(7)
-            Copy(
-                item.name,
-                15,
-                if (blocker != null) tint else D.ink,
-                if (blocker != null) 500 else 600,
-                19.5f,
-                -.2f,
-            )
-            Space(9)
-            if (active) {
-                Copy(item.label, 12, D.reason)
-                Space(6)
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                listOf(
-                        km(item.distance) + " km",
-                        duration(item.moving),
-                        "${item.elevation.roundToInt()} m ↗",
+                if (blocker == null) {
+                    haptic.performHapticFeedback(
+                        if (active) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
                     )
-                    .forEach {
-                        Copy(it, 12, if (blocker != null) tint else D.stats)
-                    }
+                    focus.clearFocus()
+                }
+                model.toggle(item)
             }
-            if (blocker != null && blocker.event != "selection_sport") {
-                Space(8)
-                Copy(blocker.reason, 12, D.reason)
-            }
+            .heightIn(min = if (sample && !compactHeight()) 82.dp else 68.dp)
+            .padding(horizontal = 15.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
+    ) {
+        if (!wideType)
+            Icon(
+                sportIcon(item.sport),
+                null,
+                Modifier.size(23.dp),
+                if (blocker == null) tone else D.unavailable,
+            )
+        Column(Modifier.weight(1f)) {
+            Copy(item.name, 16, tint, if (blocker == null) 600 else 500, 21f, -.2f, lines = 2)
+            Space(4)
+            Copy(
+                when (blocker?.event) {
+                    "selection_sport" -> "${item.label} · Different sport"
+                    "selection_overlap" -> "${item.clock} · ${blocker.reason}"
+                    else ->
+                        blocker?.reason ?: "${item.clock} · ${item.label} · ${km(item.distance)} km"
+                },
+                13,
+                D.reason,
+                480,
+                18f,
+            )
+        }
+        if ((sample || active) && !wideType && item.route.size > 1)
+            RouteSketch(listOf(item), Modifier.size(30.dp, 45.dp), D.routes[routeIndex])
+        when {
+            blocker != null -> Icon(Icons.Rounded.Lock, null, Modifier.size(20.dp), D.unavailable)
+            active && selected.size > 1 -> PartNumber(part)
+            active ->
+                Box(
+                    Modifier.size(26.dp).background(tone, RoundedCornerShape(7.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Check, null, Modifier.size(18.dp), D.paper)
+                }
+            else ->
+                Box(
+                    Modifier.size(23.dp)
+                        .border(1.2.dp, D.accent.copy(alpha = .65f), RoundedCornerShape(6.dp))
+                )
         }
     }
 }

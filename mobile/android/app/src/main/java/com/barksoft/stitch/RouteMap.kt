@@ -1,18 +1,26 @@
 package com.barksoft.stitch
 
+import android.animation.ValueAnimator
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -20,6 +28,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.barksoft.stitch.StitchDesign as D
 import kotlin.math.*
+import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -32,18 +41,23 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
-private data class Track(val color: Color, val points: List<Point>)
+private const val STACKED_MIN = 216
+private const val STACKED_MAX = 405
+
+private data class Track(val recording: Recording, val color: Color, val points: List<Point>)
+
+private val pending = Color(0xff63776e)
 
 private fun tracks(activities: List<Recording>): List<Track> {
     val anchor =
-        activities.firstOrNull { it.coordinates.size > 1 }?.coordinates?.first()?.get(1)
-            ?: return emptyList()
+        activities.firstOrNull { it.route.size > 1 }?.route?.first()?.get(1) ?: return emptyList()
     return activities.mapIndexedNotNull { i, part ->
-        if (part.coordinates.size < 2) null
+        if (part.route.size < 2) null
         else
             Track(
+                part,
                 D.routes[i],
-                part.coordinates.map { (lat, lon) ->
+                part.route.map { (lat, lon) ->
                     Point.fromLngLat(
                         lon + round((anchor - lon) / 360) * 360,
                         lat.coerceIn(-85.0, 85.0),
@@ -53,7 +67,7 @@ private fun tracks(activities: List<Recording>): List<Track> {
     }
 }
 
-private fun Style.addTrack(index: Int, track: Track) {
+private fun Style.addTrack(index: Int, track: Track, picker: Boolean) {
     val key = "route-$index"
     addSource(GeoJsonSource(key, LineString.fromLngLats(track.points)))
     val colour = track.color.toArgb()
@@ -65,6 +79,18 @@ private fun Style.addTrack(index: Int, track: Track) {
                     lineCap("round"),
                     lineColor(tint),
                     lineWidth(width),
+                )
+        )
+    }
+    if (picker) {
+        addLayer(
+            LineLayer("$key-dashes", key)
+                .withProperties(
+                    lineColor(pending.toArgb()),
+                    lineWidth(3.5f),
+                    lineCap("round"),
+                    lineJoin("round"),
+                    lineDasharray(arrayOf(1.4f, 2.4f)),
                 )
         )
     }
@@ -83,17 +109,48 @@ private fun Style.addTrack(index: Int, track: Track) {
     }
 }
 
+// Keep sources, camera and gestures alive when a ride is toggled.
+private fun Style.highlight(index: Int, selected: Boolean) {
+    val key = "route-$index"
+    getLayer("$key-line-1")?.setProperties(visibility(if (selected) "visible" else "none"))
+    getLayer("$key-dashes")?.setProperties(visibility(if (selected) "none" else "visible"))
+    (0..1).forEach {
+        getLayer("$key-marker-$it")?.setProperties(visibility(if (selected) "visible" else "none"))
+    }
+}
+
 // The native vector renderer requests the same first-party PMTiles archive as the website.
 // No routes or identifiers enter its style JSON or the network.
 @Composable
 private fun StreetMap(
     paths: List<Track>,
+    selected: List<Boolean>?,
+    covered: Dp,
+    onSelect: (Recording) -> Unit,
     ready: (MapLibreMap, () -> Unit) -> Unit,
     failed: () -> Unit,
 ) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val picker = selected != null
+    val choice by rememberUpdatedState(selected)
+    val select by rememberUpdatedState(onSelect)
+    val sheet by rememberUpdatedState(covered)
+    val safeTop = WindowInsets.safeDrawing.getTop(LocalDensity.current)
+    var current by remember { mutableStateOf<Style?>(null) }
+    var fit by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var explored by remember { mutableStateOf(false) }
+    LaunchedEffect(current, selected) {
+        selected?.forEachIndexed { i, active -> current?.highlight(i, active) }
+    }
+    // Refit at rest only until the athlete moves or zooms the map.
+    LaunchedEffect(covered) {
+        if (picker) {
+            delay(100)
+            if (!explored) fit?.invoke()
+        }
+    }
     val view = remember {
         MapLibre.getInstance(context.applicationContext)
         MapView(
@@ -130,21 +187,71 @@ private fun StreetMap(
                 LatLngBounds.Builder()
                     .includes(coords.map { LatLng(it.latitude(), it.longitude()) })
                     .build()
-            val padding = (55 * resources.displayMetrics.density).roundToInt()
+            val density = resources.displayMetrics.density
             map.setStyle(Style.Builder().fromJson(style)) { loaded ->
                 if (!alive) return@setStyle
-                paths.forEachIndexed(loaded::addTrack)
+                paths.forEachIndexed { i, track -> loaded.addTrack(i, track, picker) }
+                if (picker) {
+                    current = loaded
+                    choice?.forEachIndexed(loaded::highlight)
+                    map.addOnCameraMoveStartedListener { reason ->
+                        if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE)
+                            explored = true
+                    }
+                    map.addOnMapClickListener { location ->
+                        if (!alive) return@addOnMapClickListener false
+                        val at = map.projection.toScreenLocation(location)
+                        // Test the casing, which also spans the gaps in an unselected line.
+                        // At a join we prefer no hit over selecting an ambiguous recording.
+                        for (dp in listOf(4f, 14f)) {
+                            val r = dp * density
+                            val area =
+                                android.graphics.RectF(at.x - r, at.y - r, at.x + r, at.y + r)
+                            val hits =
+                                paths.indices.filter { i ->
+                                    map.queryRenderedFeatures(area, "route-$i-line-0").isNotEmpty()
+                                }
+                            if (hits.size == 1) {
+                                select(paths[hits.first()].recording)
+                                return@addOnMapClickListener true
+                            }
+                        }
+                        false
+                    }
+                }
                 val reset: () -> Unit = {
                     if (alive && view.width > 0 && view.height > 0) {
+                        val heightDp = (view.height / density).roundToInt()
+                        val stacked = heightDp in STACKED_MIN..STACKED_MAX
+                        fun padding(dp: Int) =
+                            min((dp * density).roundToInt(), min(view.width, view.height) / 3)
+                        val available =
+                            (view.height - (sheet.value * density).roundToInt()).coerceAtLeast(1)
+                        val margin = min((46 * density).roundToInt(), available / 4)
+                        val top = min(safeTop + (70 * density).roundToInt(), available / 2)
                         map.setMaxZoomPreference(15.0)
-                        map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding))
+                        map.moveCamera(
+                            CameraUpdateFactory.newLatLngBounds(
+                                bounds,
+                                padding(if (picker) 28 else 35),
+                                if (picker) top
+                                else padding(if (heightDp < STACKED_MIN) 16 else 44),
+                                padding(if (picker || stacked) 76 else 50),
+                                if (picker) view.height - available + margin
+                                else padding(if (stacked) 65 else 118),
+                            )
+                        )
                         map.setMaxZoomPreference(18.0)
                     }
                 }
                 view.post {
                     if (alive) {
                         reset()
-                        ready(map, reset)
+                        fit = reset
+                        ready(map) {
+                            explored = false
+                            reset()
+                        }
                     }
                 }
             }
@@ -161,7 +268,7 @@ private fun StreetMap(
 }
 
 @Composable
-private fun GridMap(paths: List<Track>, zoom: Float) {
+private fun GridMap(paths: List<Track>, zoom: Float, selected: List<Boolean>?) {
     Canvas(Modifier.fillMaxSize()) {
         val gap = 40.dp.toPx()
         for (i in 0..(size.width / gap).toInt()) drawLine(
@@ -208,6 +315,20 @@ private fun GridMap(paths: List<Track>, zoom: Float) {
                 D.white,
                 style = Stroke(8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
+            if (selected?.get(i) == false) {
+                drawPath(
+                    path,
+                    pending,
+                    style =
+                        Stroke(
+                            width = 3.5.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            pathEffect =
+                                PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 8.dp.toPx())),
+                        ),
+                )
+                return@forEachIndexed
+            }
             drawPath(
                 path,
                 paths[i].color,
@@ -222,125 +343,243 @@ private fun GridMap(paths: List<Track>, zoom: Float) {
 }
 
 @Composable
-fun RouteMap(activities: List<Recording>, review: Boolean = false) {
+fun RouteMap(
+    activities: List<Recording>,
+    selection: List<Recording>? = null,
+    covered: Dp = 0.dp,
+    onSelect: (Recording) -> Unit = {},
+) {
+    val picker = selection != null
     val paths = remember(activities) { tracks(activities) }
+    val selected = selection?.let { chosen -> paths.map { it.recording in chosen } }
     val context = LocalContext.current
-    val shape = RoundedCornerShape(D.panelRadius)
-    val chip =
-        Modifier.background(D.white.copy(alpha = .93f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 8.dp, vertical = 5.dp)
-    key(paths) {
-        var map by remember { mutableStateOf<MapLibreMap?>(null) }
-        var reset by remember { mutableStateOf<() -> Unit>({}) }
-        var failed by remember { mutableStateOf(false) }
-        var scale by remember { mutableFloatStateOf(1f) }
-        Box(
-            Modifier.fillMaxWidth()
-                .height(if (review) D.reviewMapHeight else D.mapHeight)
-                .clip(shape)
-                .background(D.map)
-                .border(1.dp, D.mapBorder, shape)
-                .semantics { contentDescription = "Selected routes. Gaps are not connected." }
-        ) {
-            if (paths.isEmpty() || failed || map == null) GridMap(paths, scale)
-            if (paths.isNotEmpty() && !failed)
-                StreetMap(
-                    paths,
-                    { value, action ->
-                        map = value
-                        reset = action
-                    },
-                ) {
-                    failed = true
-                    map = null
-                }
-            Row(
-                Modifier.padding(start = 15.dp, top = 18.dp).then(chip),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(5.dp).background(D.dot, CircleShape))
-                Spacer(Modifier.width(7.dp))
-                Copy("Route preview", 9, D.ink, 500, 12f, .3f)
-            }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var reset by remember { mutableStateOf<() -> Unit>({}) }
+    var failed by remember { mutableStateOf(false) }
+    var scale by remember { mutableFloatStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().clipToBounds().background(D.map).semantics {
+            contentDescription =
+                if (picker) "Sample routes. Tap a route or a ride to select it."
+                else "Selected routes. Gaps stay unconnected."
+        }
+    ) {
+        val available = (maxHeight - covered).coerceAtLeast(0.dp)
+        if (paths.isEmpty()) {
             Column(
-                Modifier.align(Alignment.TopEnd).padding(end = 22.dp, top = 17.dp).then(chip),
+                Modifier.align(Alignment.Center).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Copy("N", 9, D.ink)
-                Copy("↑", 21, D.ink, 500, 24f)
+                Icon(Icons.Rounded.LocationOff, null, Modifier.size(44.dp), D.accent)
+                Space(12)
+                Heading("No GPS route to preview")
+                Space(6)
+                Copy("The recorded times and gaps are still included.", align = TextAlign.Center)
             }
-            if (paths.isEmpty()) {
-                Column(
-                    Modifier.align(Alignment.Center).padding(horizontal = 36.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            return@BoxWithConstraints
+        }
+        if (!failed)
+            StreetMap(
+                paths,
+                selected,
+                covered,
+                onSelect,
+                { value, action ->
+                    map = value
+                    reset = action
+                },
+            ) {
+                failed = true
+                map = null
+            }
+        BoxWithConstraints(
+            Modifier.fillMaxWidth()
+                .height(available)
+                .windowInsetsPadding(
+                    if (picker)
+                        WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Horizontal + WindowInsetsSides.Top
+                        )
+                    else WindowInsets(0)
+                )
+        ) {
+            if (failed || map == null)
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(D.map)
+                        .then(
+                            if (failed)
+                                Modifier.pointerInput(Unit) {
+                                    detectTransformGestures { _, offset, zoom, _ ->
+                                        pan += offset
+                                        scale = (scale * zoom).coerceIn(.5f, 10f)
+                                    }
+                                }
+                            else Modifier
+                        )
                 ) {
-                    Copy("↗", 28, D.green)
-                    Heading(
-                        if (activities.isEmpty()) "Every part takes shape here."
-                        else "No GPS route to preview.",
-                        16,
-                    )
-                    Space(8)
-                    Copy(
-                        if (activities.isEmpty()) "Select activities to see their routes together."
-                        else
-                            "Indoor activities can still be stitched when Strava has recorded timestamps.",
-                        12,
-                        align = TextAlign.Center,
-                    )
-                }
-            } else {
-                if (failed || paths.size < activities.size)
-                    Copy(
-                        if (failed) "Street map unavailable. Your routes are still shown."
-                        else "Some selected activities have no route to preview.",
-                        10,
-                        D.body,
-                        modifier =
-                            Modifier.align(Alignment.BottomStart)
-                                .padding(start = 14.dp, bottom = 90.dp, end = 14.dp)
-                                .then(chip),
-                    )
-                Row(
-                    Modifier.align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = 38.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(D.line),
-                    horizontalArrangement = Arrangement.spacedBy(1.dp),
-                ) {
-                    listOf("+" to "Zoom in", "−" to "Zoom out", "↺" to "Reset map")
-                        .forEachIndexed { i, (sign, label) ->
-                            Box(
-                                Modifier.size(44.dp)
-                                    .background(D.paper)
-                                    .semantics { contentDescription = label }
-                                    .clickable(role = Role.Button) {
-                                        when (i) {
-                                            0 -> {
-                                                map?.easeCamera(CameraUpdateFactory.zoomIn(), 180)
-                                                scale = (scale * 1.33f).coerceAtMost(10f)
-                                            }
-                                            1 -> {
-                                                map?.easeCamera(CameraUpdateFactory.zoomOut(), 180)
-                                                scale = (scale / 1.33f).coerceAtLeast(.3f)
-                                            }
-                                            else -> {
-                                                reset()
-                                                scale = 1f
-                                            }
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Copy(sign, 21, D.label, 500)
-                            }
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            translationX = pan.x
+                            translationY = pan.y
                         }
+                    ) {
+                        GridMap(paths, scale, selected)
+                    }
                 }
-                if (!failed)
+            val compact = maxHeight < STACKED_MIN.dp
+            val stacked = picker || maxHeight.value.roundToInt() in STACKED_MIN..STACKED_MAX
+            if (!compact && !picker) {
+                Surface(
+                    Modifier.padding(16.dp),
+                    shape = RoundedCornerShape(5.dp),
+                    color = D.paper,
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(Modifier.size(5.dp).background(D.dot, CircleShape))
+                        Copy("Route preview", 10, D.ink, 600, 13f)
+                    }
+                }
+                if (maxHeight >= 292.dp)
+                    Surface(
+                        Modifier.align(Alignment.TopEnd).padding(16.dp),
+                        shape = RoundedCornerShape(5.dp),
+                        color = D.paper,
+                    ) {
+                        Column(
+                            Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Copy("N", 10, D.ink, 600, 12f)
+                            Icon(Icons.Rounded.ArrowUpward, "North", Modifier.size(18.dp), D.ink)
+                        }
+                    }
+            }
+            if (failed || paths.size < activities.size)
+                Copy(
+                    if (failed) "Street map unavailable" else "Some activities have no GPS",
+                    12,
+                    D.reason,
+                    modifier =
+                        Modifier.align(Alignment.BottomStart)
+                            .padding(start = 12.dp, bottom = if (compact) 35.dp else 123.dp)
+                            .background(D.paper, CircleShape)
+                            .padding(8.dp),
+                )
+            if (!picker || maxHeight > 126.dp)
+                Surface(
+                    Modifier.align(Alignment.BottomEnd)
+                        .padding(
+                            end = 12.dp,
+                            bottom = if (picker) 40.dp else if (compact) 48.dp else 61.dp,
+                        ),
+                    shape = RoundedCornerShape(7.dp),
+                    color = D.paper,
+                    shadowElevation = 2.dp,
+                ) {
+                    val actions: @Composable () -> Unit = {
+                        listOf(
+                                Icons.Rounded.Add to "Zoom in",
+                                Icons.Rounded.Remove to "Zoom out",
+                                Icons.Rounded.Refresh to "Fit route",
+                            )
+                            .forEachIndexed { i, (icon, label) ->
+                                val resetOnly = picker && maxHeight < 208.dp
+                                if (resetOnly && i < 2) return@forEachIndexed
+                                if (i > 0 && !resetOnly) {
+                                    if (stacked)
+                                        HorizontalDivider(Modifier.width(46.dp), color = D.line)
+                                    else VerticalDivider(Modifier.height(46.dp), color = D.line)
+                                }
+                                IconButton({
+                                    if (i == 2) {
+                                        reset()
+                                        scale = 1f
+                                        pan = Offset.Zero
+                                    } else {
+                                        val update =
+                                            if (picker)
+                                                CameraUpdateFactory.zoomBy(
+                                                    if (i == 0) 1.0 else -1.0,
+                                                    android.graphics.Point(
+                                                        constraints.maxWidth / 2,
+                                                        constraints.maxHeight / 2,
+                                                    ),
+                                                )
+                                            else if (i == 0) CameraUpdateFactory.zoomIn()
+                                            else CameraUpdateFactory.zoomOut()
+                                        if (ValueAnimator.areAnimatorsEnabled())
+                                            map?.easeCamera(update, 180)
+                                        else map?.moveCamera(update)
+                                        scale =
+                                            (scale * (if (i == 0) 1.33f else 1f / 1.33f)).coerceIn(
+                                                .5f,
+                                                10f,
+                                            )
+                                    }
+                                }) {
+                                    Icon(icon, label, tint = D.green)
+                                }
+                            }
+                    }
+                    if (stacked)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) { actions() }
+                    else Row(verticalAlignment = Alignment.CenterVertically) { actions() }
+                }
+            if (!failed) {
+                val compactCredits =
+                    LocalDensity.current.fontScale * 224f > maxWidth.value ||
+                        (picker && maxHeight < 124.dp)
+                if (compactCredits) {
+                    var open by remember { mutableStateOf(false) }
+                    Surface(
+                        onClick = { open = true },
+                        modifier =
+                            Modifier.align(
+                                    if (picker && maxHeight < 124.dp) Alignment.BottomEnd
+                                    else Alignment.BottomStart
+                                )
+                                .padding(horizontal = 10.dp)
+                                .padding(bottom = if (picker) 8.dp else 28.dp)
+                                .size(48.dp),
+                        color = D.paper,
+                        shape = CircleShape,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Copyright,
+                            "Map attribution",
+                            Modifier.padding(12.dp),
+                            D.green,
+                        )
+                    }
+                    if (open)
+                        AlertDialog(
+                            onDismissRequest = { open = false },
+                            title = { Heading("Map attribution", 19) },
+                            text = {
+                                Column(Modifier.verticalScroll(rememberScrollState())) {
+                                    Link("© OpenStreetMap contributors") {
+                                        context.browse("https://www.openstreetmap.org/copyright")
+                                    }
+                                    Link("Protomaps") { context.browse("https://protomaps.com") }
+                                }
+                            },
+                            confirmButton = { Link("Close") { open = false } },
+                        )
+                } else
                     Row(
                         Modifier.align(Alignment.BottomEnd)
-                            .background(D.white.copy(alpha = .93f))
-                            .padding(5.dp)
+                            .padding(
+                                end = if (picker) 10.dp else 8.dp,
+                                bottom = if (picker) 8.dp else 30.dp,
+                            )
+                            .background(D.white.copy(alpha = .94f), CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Copy(
                             "© OpenStreetMap contributors",

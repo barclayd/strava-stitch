@@ -33,20 +33,38 @@ struct RouteGeometry {
     }
 }
 
-private struct Basemap: UIViewRepresentable {
-    let center: CGPoint
-    let zoom: Double
-
-    func makeUIView(context: Context) -> MLNMapView {
+enum StitchBasemap {
+    static func make() -> MLNMapView {
         let map = MLNMapView(
             frame: CGRect(x: 0, y: 0, width: 360, height: 300),
             styleURL: Bundle.main.url(forResource: "basemap", withExtension: "json")!)
         map.logoView.isHidden = true
         map.attributionButton.isHidden = true
         map.compassView.isHidden = true
-        map.isUserInteractionEnabled = false
         map.automaticallyAdjustsContentInset = false
         map.maximumZoomLevel = 18
+        return map
+    }
+
+    static var attribution: some View {
+        HStack(spacing: 5) {
+            Link(
+                "© OpenStreetMap contributors",
+                destination: URL(string: "https://www.openstreetmap.org/copyright")!)
+            Text("·")
+            Link("Protomaps", destination: URL(string: "https://protomaps.com")!)
+        }.font(.system(size: 11, weight: .medium)).foregroundStyle(.primary)
+            .padding(.horizontal, 9).padding(.vertical, 5).background(.white.opacity(0.94))
+    }
+}
+
+private struct Basemap: UIViewRepresentable {
+    let center: CGPoint
+    let zoom: Double
+
+    func makeUIView(context: Context) -> MLNMapView {
+        let map = StitchBasemap.make()
+        map.isUserInteractionEnabled = false
         return map
     }
 
@@ -59,95 +77,75 @@ private struct Basemap: UIViewRepresentable {
 
 struct RouteMap: View {
     let activities: [Activity]
-    var review = false
     @State private var pan: CGSize = .zero
     @State private var zoom: Double = 0
     @GestureState private var drag: CGSize = .zero
     @GestureState private var magnification: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let route = RouteGeometry(activities)
         ZStack {
             D.map
             if route.segments.isEmpty {
-                Canvas { context, size in
-                    var grid = Path()
-                    for x in stride(from: 0.0, through: size.width, by: 40.0) {
-                        grid.move(to: CGPoint(x: x, y: 0))
-                        grid.addLine(to: CGPoint(x: x, y: size.height))
-                    }
-                    for y in stride(from: 0.0, through: size.height, by: 40.0) {
-                        grid.move(to: CGPoint(x: 0, y: y))
-                        grid.addLine(to: CGPoint(x: size.width, y: y))
-                    }
-                    context.stroke(grid, with: .color(D.label.opacity(0.08)), lineWidth: 1)
-                }
-                VStack(spacing: 10) {
-                    Image(systemName: "arrow.up.right").font(.title2).foregroundStyle(D.green)
-                    Text(activities.isEmpty ? "Every part takes shape here." : "No GPS route to preview.")
-                        .font(D.font(18, 600))
-                    Text(
-                        activities.isEmpty
-                            ? "Select activities to see their routes together."
-                            : "Indoor activities can still be stitched when Strava has recorded timestamps."
-                    )
-                    .font(D.font(12)).foregroundStyle(D.body)
-                }.padding(24).multilineTextAlignment(.center)
+                VStack(spacing: 12) {
+                    Image(systemName: "location.slash").font(.system(size: 32)).foregroundStyle(D.green)
+                    Heading(text: "No GPS recorded", size: 22)
+                    Copy(
+                        text:
+                            "Check the times and gaps below. Stitch won’t add a route to an indoor activity.")
+                }.padding(28)
             } else {
-                GeometryReader { proxy in
-                    drawing(route, size: proxy.size)
+                GeometryReader { proxy in drawing(route, size: proxy.size) }
+                GeometryReader { geo in
+                    let compact = geo.size.height < 330
+                    ZStack(alignment: .topTrailing) {
+                        if !compact {
+                            HStack(alignment: .top) {
+                                Label {
+                                    Text("Route preview").font(D.font(10, 550))
+                                } icon: {
+                                    Circle().fill(D.dot).frame(width: 6, height: 6)
+                                }.padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(.white.opacity(0.94), in: RoundedRectangle(cornerRadius: 5))
+                                Spacer()
+                                VStack(spacing: 2) {
+                                    Text("N").font(D.font(10, 550))
+                                    Image(systemName: "arrow.up")
+                                }
+                                .padding(8).background(
+                                    .white.opacity(0.94), in: RoundedRectangle(cornerRadius: 5))
+                            }.padding(.horizontal, 16).padding(.top, 18).allowsHitTesting(false)
+                        }
+                        VStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            let stack =
+                                compact
+                                ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 1))
+                            stack {
+                                control("plus", "Zoom in") { zoom = min(16, zoom + 1) }
+                                control("minus", "Zoom out") { zoom = max(-5, zoom - 1) }
+                                control("arrow.counterclockwise", "Reset map") { reset() }
+                            }.background(D.line).clipShape(RoundedRectangle(cornerRadius: 7)).padding(
+                                .trailing, 15
+                            ).padding(.bottom, 8)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                            StitchBasemap.attribution
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                    }
                 }
-                VStack(alignment: .trailing, spacing: 12) {
-                    Spacer()
-                    if route.segments.count < activities.count {
-                        Text("Some selected activities have no route to preview.").font(D.font(10))
-                            .padding(6).background(
-                                .white.opacity(0.94), in: RoundedRectangle(cornerRadius: 4)
-                            )
-                            .padding(.horizontal, 16)
-                    }
-                    HStack(spacing: 1) {
-                        mapButton("plus", "Zoom in") { zoom = min(16, zoom + 1) }
-                        mapButton("minus", "Zoom out") { zoom = max(-5, zoom - 1) }
-                        mapButton("arrow.counterclockwise", "Reset map") { reset() }
-                    }.background(D.line).clipShape(RoundedRectangle(cornerRadius: 5)).padding(.trailing, 16)
-                    HStack(spacing: 4) {
-                        Link(
-                            "© OpenStreetMap contributors",
-                            destination: URL(string: "https://www.openstreetmap.org/copyright")!)
-                        Text("·")
-                        Link("Protomaps", destination: URL(string: "https://protomaps.com")!)
-                    }
-                    .font(.system(size: 10)).padding(.horizontal, 7).padding(.vertical, 4)
-                    .background(.white.opacity(0.94))
-                }.frame(maxWidth: .infinity, alignment: .trailing)
             }
-            VStack {
-                HStack(alignment: .top) {
-                    HStack(spacing: 7) {
-                        Circle().fill(D.dot).frame(width: 5, height: 5)
-                        Text("Route preview").font(D.font(9, 500)).tracking(0.3)
-                    }.padding(.horizontal, 8).padding(.vertical, 5)
-                        .background(.white.opacity(0.94), in: RoundedRectangle(cornerRadius: 4))
-                    Spacer()
-                    VStack(spacing: 3) {
-                        Text("N").font(D.font(9))
-                        Image(systemName: "arrow.up")
-                    }
-                    .padding(7).background(.white.opacity(0.94), in: RoundedRectangle(cornerRadius: 4))
-                }.padding(.horizontal, 16).padding(.top, 18)
-                Spacer()
-            }.allowsHitTesting(false)
         }
-        .frame(height: review ? D.reviewMapHeight : D.mapHeight)
-        .clipShape(RoundedRectangle(cornerRadius: D.panelRadius))
-        .overlay(RoundedRectangle(cornerRadius: D.panelRadius).strokeBorder(D.mapBorder, lineWidth: 1))
-        .onChange(of: activities.map(\.id)) { reset() }
+        .clipped().onChange(of: activities.map(\.id)) { reset() }
     }
-
-    private func mapButton(_ icon: String, _ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: icon).frame(width: 44, height: 44).background(.white) }
-            .buttonStyle(.plain).foregroundStyle(D.body).accessibilityLabel(title)
+    private func control(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .snappy, action)
+        } label: {
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44)
+                .background(.white)
+        }.foregroundStyle(D.green).buttonStyle(.plain).accessibilityLabel(name)
     }
     private func reset() {
         pan = .zero
@@ -157,12 +155,12 @@ struct RouteMap: View {
     private func drawing(_ route: RouteGeometry, size: CGSize) -> some View {
         let bounds = route.bounds
         let fit = min(
-            max(1, size.width - 110) / max(bounds.width, 1e-9),
-            max(1, size.height - 110) / max(bounds.height, 1e-9))
+            max(1, size.width - 138) / max(bounds.width, 1e-9),
+            max(1, size.height - 122) / max(bounds.height, 1e-9))
         let level = min(18, max(1, min(15, log2(fit / 512)) + zoom + log2(magnification)))
         let scale = 512 * pow(2.0, level)
         let cx = bounds.midX - pan.width - drag.width / scale
-        let cy = min(1, max(0, bounds.midY - pan.height - drag.height / scale))
+        let cy = min(1, max(0, bounds.midY - pan.height - (drag.height - 17) / scale))
         let center = CGPoint(x: cx, y: cy)
         return ZStack {
             Basemap(center: center, zoom: level).accessibilityHidden(true)
@@ -198,9 +196,8 @@ struct RouteMap: View {
         )
         .simultaneousGesture(
             DragGesture().updating($drag) { value, state, _ in
-                if zoom > 0 { state = value.translation }
+                state = value.translation
             }.onEnded { value in
-                guard zoom > 0 else { return }
                 pan.width += value.translation.width / scale
                 pan.height += value.translation.height / scale
             })
