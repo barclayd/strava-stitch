@@ -73,7 +73,7 @@ production resource usage and failure categories before any further increase.
 The hosted runtime rejects the Garmin SDK's default 500 MiB maximum buffer
 size at construction, even for a small file. Local workerd accepts it. The
 Wrangler aliases in `wrangler.jsonc` keep Garmin's encoder and set the output
-stream maximum to 16 MiB. Even a full record (25 bytes including its header)
+stream maximum to 16 MiB. Even a full record (26 bytes including its header)
 and a fresh definition (36 bytes) per sample fit with room for summaries.
 The SDK grows the buffer in 512 KiB increments.
 
