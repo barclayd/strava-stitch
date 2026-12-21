@@ -1,5 +1,7 @@
 import { clientEntry, on, ref, type Handle } from 'remix/component'
 
+const seenKey = 'stitch-recent-shown'
+
 function elapsed(minutes: number) {
   if (minutes === 0) return 'Just now'
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`
@@ -34,7 +36,7 @@ export const RecentStitch = clientEntry(
       handle.update()
     }
     async function show(signal: AbortSignal) {
-      if (document.hidden || sessionSeen()) return
+      if (document.hidden || phase !== 'waiting') return
       try {
         const response = await fetch(handle.props.source, {
           signal,
@@ -49,17 +51,20 @@ export const RecentStitch = clientEntry(
           minutes < 0 ||
           minutes >= 1440 ||
           signal.aborted ||
+          phase !== 'waiting' ||
           document.hidden ||
           document.querySelector('dialog[open]')
         )
           return
+        const minute = unseenCompletionMinute(response.headers.get('Date'), minutes, lastSeen())
+        if (minute === null) return
         age = elapsed(minutes)
         phase = 'open'
         await handle.update()
         if (signal.aborted) return
         card.showPopover?.()
         try {
-          sessionStorage.setItem('stitch-recent-shown', '1')
+          sessionStorage.setItem(seenKey, String(minute))
         } catch {
           /* Storage is optional. */
         }
@@ -69,12 +74,17 @@ export const RecentStitch = clientEntry(
       }
     }
     function mount(_node: Element, signal: AbortSignal) {
+      const schedule = () => {
+        if (phase !== 'waiting') return arm()
+        window.clearTimeout(timer)
+        if (!document.hidden) timer = window.setTimeout(() => void show(signal), 5000)
+      }
       const start = () => {
-        timer = window.setTimeout(() => void show(signal), 5000)
+        document.addEventListener('visibilitychange', schedule, { signal })
+        schedule()
       }
       if (document.readyState === 'complete') start()
       else window.addEventListener('load', start, { once: true, signal })
-      document.addEventListener('visibilitychange', arm, { signal })
       signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
     }
     return () => (
@@ -140,10 +150,21 @@ export const RecentStitch = clientEntry(
   },
 )
 
-function sessionSeen() {
+// Use the response time so a cached age still identifies the same completion minute.
+export function unseenCompletionMinute(
+  date: string | null,
+  minutesAgo: number,
+  seen: string | null,
+) {
+  const time = Date.parse(date ?? '')
+  const minute = Math.floor((Number.isFinite(time) ? time : Date.now()) / 60000) - minutesAgo
+  return Number(seen) >= minute ? null : minute
+}
+
+function lastSeen() {
   try {
-    return sessionStorage.getItem('stitch-recent-shown') === '1'
+    return sessionStorage.getItem(seenKey)
   } catch {
-    return false
+    return null
   }
 }

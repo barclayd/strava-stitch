@@ -1007,7 +1007,7 @@ main,
   height: auto;
 }
 .free-forever-ribbon {
-  position: absolute;
+  position: fixed;
   right: 0;
   bottom: 0;
   z-index: 3;
@@ -1059,6 +1059,14 @@ main,
   font-size: max(8px, 0.7em);
   font-weight: 500;
   letter-spacing: 0.05em;
+}
+/* Keep controls and credits clear of the fixed corner while the map scrolls past. */
+.visual-panel .map-tools {
+  right: 100px;
+}
+.visual-panel .map-attribution {
+  right: auto;
+  left: 0;
 }
 @media (max-width: 1100px) {
   .site-footer,
@@ -1854,6 +1862,13 @@ main,
 @media (max-width: 780px) {
   :root {
     --page-gutter: 24px;
+  }
+  .visual-panel .map-tools {
+    right: 50%;
+    transform: translateX(50%);
+  }
+  .visual-panel .map-caption {
+    bottom: 88px;
   }
   .site-header {
     min-height: 80px;
@@ -3065,6 +3080,9 @@ body:has(.photo-viewer[open]) {
   }
 }
 @media (max-width: 520px) {
+  body:has(#stitch-toast:not([hidden])) .free-forever-ribbon {
+    visibility: hidden;
+  }
   #stitch-toast {
     inset-inline: 12px;
     bottom: max(12px, env(safe-area-inset-bottom));
