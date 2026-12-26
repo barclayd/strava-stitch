@@ -175,6 +175,7 @@ export type ServerEvent =
   | 'originals_present'
   | 'originals_removed'
   | 'originals_check_failed'
+  | 'upload_blocked_originals'
   | 'upload_confirmed'
   | 'upload_prepare_failed'
   | 'upload_poll_failed'

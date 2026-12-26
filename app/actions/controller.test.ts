@@ -300,8 +300,8 @@ test('the final confirmation verifies all three originals and uploads once witho
   assert.match(prepared.text, /<dialog open/)
   assert.match(prepared.text, /Your stitch is ready/)
   assert.match(prepared.text, /class="info-banner"/)
-  assert.match(prepared.text, /One tiny thing before you can upload/)
-  assert.match(prepared.text, /apps can.t override existing activities \(at least, not yet\)/)
+  assert.match(prepared.text, /Strava still has your originals/)
+  assert.match(prepared.text, /Strava treats your stitch as a duplicate/)
   assert.doesNotMatch(prepared.text, /never deletes activities/)
   assert.match(prepared.text, /Strava keeps deleted activities for 30 days/)
   assert.match(prepared.text, /value="One whole ride"/)
@@ -317,6 +317,7 @@ test('the final confirmation verifies all three originals and uploads once witho
   assert.match(finalForm, /name="title" value="One whole ride"/)
   assert.match(finalForm, /name="description" value="A story worth keeping ☀️"/)
   assert.match(finalForm, /name="removal" value="removed" required/)
+  assert.doesNotMatch(finalForm, /disabled|data-funnel="upload_confirm_click"/)
   assert.equal((await job(j.id, 12))?.description, draft.description)
   assert.equal((await job(j.id, 12))?.state, 'ready')
   assert.equal(uploads, before)
@@ -327,14 +328,14 @@ test('the final confirmation verifies all three originals and uploads once witho
   assert.equal(JSON.parse(strFromU8(files['activities.json'])).description, draft.description)
   await c.post(path, finalConfirmation)
   const stillPresent = (await c.page(show)).text
-  assert.match(stillPresent, /An original activity is still on Strava/)
+  assert.match(stillPresent, /Part 1 is still on Strava/)
   assert.ok(!(await job(j.id, 12))?.removalConfirmed)
   removedActivityIds.add(101)
   removedActivityIds.add(102)
   try {
     await c.post(path, finalConfirmation)
     assert.ok(!(await job(j.id, 12))?.removalConfirmed)
-    assert.match((await c.page(show)).text, /An original activity is still on Strava/)
+    assert.match((await c.page(show)).text, /Part 3 is still on Strava/)
     assert.equal(uploads, before)
   } finally {
     removedActivityIds.clear()
@@ -346,7 +347,8 @@ test('the final confirmation verifies all three originals and uploads once witho
     const unavailable = (await c.page(show)).text
     assert.match(unavailable, /No upload was started/)
     assert.match(unavailable, /<dialog open/)
-    assert.match(unavailable, /One tiny thing before you can upload/)
+    assert.match(unavailable, /Check your originals/)
+    assert.doesNotMatch(unavailable, /Strava still has your originals/)
     assert.doesNotMatch(unavailable, /originals are no longer on Strava/)
   } finally {
     activityStatus = 200
@@ -647,7 +649,8 @@ test('inline uploads keep the same confirmations and report progress without red
   assert.deepEqual(await blocked.json(), {
     state: 'ready',
     preparation: 'present',
-    error: 'An original activity is still on Strava. No upload was started.',
+    error:
+      'Part 1 is still on Strava. No upload was started. If you just deleted it, give Strava a moment to update before trying again.',
   })
   assert.equal(uploads, before)
   try {
