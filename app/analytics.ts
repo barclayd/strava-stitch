@@ -65,7 +65,14 @@ export const connectionFailureReasons = [
   'session_failed',
 ] as const
 export type ConnectionFailureReason = (typeof connectionFailureReasons)[number]
-export type AnalyticsFailureReason = PreviewFailureReason | ConnectionFailureReason
+export const missingSessionReasons = [
+  'no_cookie',
+  'no_pending_request',
+  'already_connected',
+  'malformed_callback',
+] as const
+export type AnalyticsFailureReason =
+  PreviewFailureReason | ConnectionFailureReason | (typeof missingSessionReasons)[number]
 
 export const analyticsPages = [
   'home',
@@ -108,6 +115,7 @@ export type Metrics = Partial<PreviewMetrics> & { timing?: (typeof timings)[numb
 export const isGuide = (key: AnalyticsPage) => key === 'guide' || key.endsWith('Guide')
 export const analyticsPlacements = [
   'header',
+  'reconnect',
   'home',
   'example',
   'preview',

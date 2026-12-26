@@ -6,7 +6,7 @@ import { getConfig } from './data/config.ts'
 import { recordArrival } from './middleware/arrival.ts'
 import { sessionMiddleware } from './middleware/session.ts'
 import appAuthController from './actions/mobile/auth.ts'
-import authController from './actions/auth/controller.ts'
+import authController from './actions/auth/controller.tsx'
 import stitchesController from './actions/stitches/controller.tsx'
 import webhookController from './actions/webhooks/controller.ts'
 
@@ -42,7 +42,11 @@ export const router = createRouter<AppContext>({
       response.headers.set('Cache-Control', 'private, no-store')
       response.headers.set(
         'Referrer-Policy',
-        context.url.pathname.startsWith('/mobile/') ? 'no-referrer' : 'same-origin',
+        context.url.pathname.startsWith('/mobile/')
+          ? 'no-referrer'
+          : context.url.pathname === routes.auth.callback.href()
+            ? 'strict-origin'
+            : 'same-origin',
       )
       response.headers.set('X-Content-Type-Options', 'nosniff')
       // A page that sets its own policy, such as assistant consent, keeps it.

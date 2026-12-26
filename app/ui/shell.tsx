@@ -7,6 +7,22 @@ import type { PageSeo } from '../seo.ts'
 import type { ClientFeatures } from '../assets.ts'
 import type { AnalyticsPage } from '../analytics.ts'
 
+export function Brand() {
+  return () => (
+    <a class="brand" href={routes.home.href()} aria-label="Stitch home">
+      <svg width="28" height="32" viewBox="0 0 28 32" fill="none" aria-hidden="true">
+        <path
+          d="M22 4H10a7 7 0 0 0 0 14h8a5 5 0 0 1 0 10H6M6 4v8m16 8v8"
+          stroke="currentColor"
+          stroke-width="2.7"
+          stroke-linecap="round"
+        />
+      </svg>
+      <span>stitch</span>
+    </a>
+  )
+}
+
 export function Shell(
   handle: Handle<{
     children?: RemixNode
@@ -29,17 +45,7 @@ export function Shell(
         Skip to content
       </a>
       <header class="site-header">
-        <a class="brand" href={routes.home.href()} aria-label="Stitch home">
-          <svg width="28" height="32" viewBox="0 0 28 32" fill="none" aria-hidden="true">
-            <path
-              d="M22 4H10a7 7 0 0 0 0 14h8a5 5 0 0 1 0 10H6M6 4v8m16 8v8"
-              stroke="currentColor"
-              stroke-width="2.7"
-              stroke-linecap="round"
-            />
-          </svg>
-          <span>stitch</span>
-        </a>
+        <Brand />
         <nav aria-label="Main navigation">
           <a class="nav-link" href={routes.home.href() + '#how-it-works'}>
             How it works

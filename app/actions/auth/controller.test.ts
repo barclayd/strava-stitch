@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRouter, type RouterTypes } from 'remix/router'
 import { createSession, Session } from 'remix/session'
-import controller from './controller.ts'
+import { render } from 'remix/middleware/render'
+import controller from './controller.tsx'
 import { routes } from '../../routes.ts'
 import { createAnalytics } from '../../data/analytics.ts'
 import { withRuntime, type Runtime } from '../../data/runtime.ts'
@@ -31,6 +32,7 @@ function fixture(headers: Record<string, string> = {}) {
   }
   const router = createRouter<RouterTypes['context']>({
     middleware: [
+      render(),
       (context, next) => {
         context.set(Session, session)
         return next()
@@ -208,4 +210,60 @@ test('OAuth callback failures honour browser exclusions, DNT and GPC', async (t)
     assert.equal((await f.request()).status, 303)
     assert.deepEqual(f.points, [])
   }
+})
+
+test('a stale callback preserves the newest request and replay cannot connect twice', async (t) => {
+  const exchange = t.mock.method(globalThis, 'fetch', async () => Response.json(tokenResponse))
+  const f = fixture()
+  const newer = {
+    state,
+    expires: Date.now() + 60000,
+    source: 'header',
+    returnTo: '/stitches/' + 'a'.repeat(36),
+  }
+  f.session.set('oauth', newer)
+  for (const invalid of ['b'.repeat(64), 'bad', '']) {
+    const stale = await f.request({ state: invalid, code: 'test-private-code' })
+    assert.equal(stale.status, 400)
+    const body = await stale.text()
+    assert.match(body, /most recent Strava tab/)
+    assert.doesNotMatch(body, /test-private-code|<form|state=|<script/)
+    assert.deepEqual(f.session.get('oauth'), newer)
+  }
+  assert.equal(exchange.mock.callCount(), 0)
+  const fresh = await f.request()
+  assert.equal(fresh.status, 303)
+  assert.equal(fresh.headers.get('location'), newer.returnTo)
+  assert.equal(f.session.get('oauth'), undefined)
+  const replay = await f.request()
+  assert.equal(replay.status, 400)
+  assert.match(await replay.text(), /Back to my activities/)
+  assert.equal(f.points.at(-1)?.blobs?.[4], 'already_connected')
+  assert.equal(exchange.mock.callCount(), 1)
+  assert.equal(f.saved.length, 1)
+})
+
+test('missing sessions offer a fresh CSRF-protected connection without echoing callback data', async () => {
+  for (const cookie of ['', 'other=test; stitch_session=private-cookie']) {
+    const f = fixture({ Cookie: cookie })
+    f.session.unset('oauth')
+    const res = await f.request()
+    assert.equal(res.status, 400)
+    const html = await res.text()
+    assert.match(html, /same browser/)
+    assert.match(html, /<form data-rmx-document method="post" action="\/auth\/strava">/)
+    assert.match(html, /name="_csrf" value="[a-f0-9]{64}"/)
+    assert.match(html, /name="source" value="reconnect"/)
+    assert.doesNotMatch(
+      html + JSON.stringify(f.points),
+      /test-private-code|private-cookie|state=|<script|stitch-analytics/,
+    )
+    assert.equal(f.points[0].blobs?.[4], cookie ? 'no_pending_request' : 'no_cookie')
+    await f.request({})
+    assert.equal(f.points[1].blobs?.[4], 'malformed_callback')
+  }
+  const expired = fixture()
+  expired.session.set('oauth', { state, expires: Date.now() })
+  assert.match(await (await expired.request()).text(), /request expired/)
+  assert.equal(expired.session.get('oauth'), undefined)
 })

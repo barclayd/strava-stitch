@@ -1307,3 +1307,32 @@ test('missing photos, foreign media, unknown counts and upstream failures cannot
     photoStatus = 200
   }
 })
+
+test('Strava returns in another browser can restart safely and a stale tab cannot invalidate a newer connection', async () => {
+  const original = new Client(),
+    other = new Client()
+  const start = async (c: Client) => {
+    const response = await c.post(routes.auth.connect.href(), { source: 'reconnect' })
+    assert.equal(response.status, 303)
+    const state = new URL(response.headers.get('location')!).searchParams.get('state')!
+    return (
+      routes.auth.callback.href() + '?' + new URLSearchParams({ state, code: 'test-private-code' })
+    )
+  }
+  await original.page()
+  const old = await start(original)
+  const newest = await start(original)
+  const retryPage = await other.page(newest)
+  assert.equal(retryPage.response.status, 400)
+  assert.equal(retryPage.response.headers.get('referrer-policy'), 'strict-origin')
+  assert.equal(retryPage.response.headers.get('cache-control'), 'private, no-store')
+  assert.doesNotMatch(retryPage.text, /test-private-code|state=/)
+  assert.equal((await other.post(routes.auth.connect.href(), {}, false)).status, 403)
+  const retry = await start(other)
+  assert.notEqual(retry, newest)
+  assert.equal((await other.request(retry)).status, 303)
+  assert.equal((await original.request(old)).status, 400)
+  assert.equal((await original.request(newest)).status, 303)
+  assert.equal((await original.request(newest)).status, 400)
+  assert.match((await original.page()).text, /Sign out/)
+})

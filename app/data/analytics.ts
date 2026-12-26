@@ -15,6 +15,7 @@ import {
   timings,
   clientPoint,
   connectionFailureReasons,
+  missingSessionReasons,
   previewFailureReasons,
 } from '../analytics.ts'
 import { runtime } from './runtime.ts'
@@ -62,7 +63,9 @@ export function createAnalytics(
           ? previewFailureReasons
           : event === 'strava_connect_failed'
             ? connectionFailureReasons
-            : []
+            : event === 'oauth_missing_session'
+              ? missingSessionReasons
+              : []
       try {
         // Cloudflare writes this in the background. Analytics must never block an activity operation.
         env.FUNNEL.writeDataPoint({
