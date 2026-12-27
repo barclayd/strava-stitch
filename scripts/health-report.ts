@@ -211,6 +211,7 @@ export function healthReport(current: Rows, prior: Rows, label: string) {
       'originals_present',
       'originals_removed',
       'originals_check_failed',
+      'upload_blocked_originals',
       'upload_confirm_click',
       'upload_retry_click',
       'upload_confirmed',
@@ -228,6 +229,7 @@ export function healthReport(current: Rows, prior: Rows, label: string) {
       'photo_capture_failed',
       'photo_download_failed',
       'photo_zip_started',
+      'photo_zip_prepared',
       'photo_zip_failed',
       'backup_storage_failed',
     ],
@@ -252,6 +254,10 @@ export function healthReport(current: Rows, prior: Rows, label: string) {
     lines.push('- **' + group + '** · ' + (values.join(' · ') || '—'))
   }
   lines.push(
+    '',
+    'Missing sessions include repeat links, malformed returns and browsers without a cookie. They don’t count unique people.',
+    'Upload blocked originals counts confirmations where Strava still found an original. The initial check also contributes to originals present.',
+    'Photo ZIP prepared counts browser download requests. Only the athlete can verify the saved file.',
     '',
     '## Acquisition this week',
     '| Source or last guide | Arrivals | Connected | Previews | Completed uploads |',
