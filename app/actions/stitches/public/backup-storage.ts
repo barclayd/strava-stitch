@@ -3,7 +3,14 @@ export type PhotoList = {
   complete: boolean
   items: { key: string; source: number }[]
 }
-export type SavedPhoto = { key: string; source: number; blob: Blob }
+// Private WebKit sessions can store bytes in IndexedDB but reject Blob writes.
+// Keep existing Blob records readable and use bytes only when needed.
+type StoredBytes = { type: string; size: number; bytes: ArrayBuffer }
+export type SavedPhoto = { key: string; source: number; blob: Blob | StoredBytes }
+export function photoBlob({ blob }: SavedPhoto) {
+  return blob instanceof Blob ? blob : new Blob([blob.bytes], { type: blob.type })
+}
+export class BlobStorageError extends Error {}
 export type LocalBackup = {
   id: string
   expires: number
@@ -67,10 +74,15 @@ export async function localBackup(
         if (change) window.dispatchEvent(new Event(backupChanged))
         resolve(value)
       }
-      tx.onerror = tx.onabort = () =>
+      tx.onabort = () => {
+        const message = 'Could not save the backup in this browser. Keep your originals.'
         reject(
-          failure ?? new Error('Could not save the backup in this browser. Keep your originals.'),
+          failure ??
+            (tx.error?.name === 'UnknownError'
+              ? new BlobStorageError(message)
+              : new Error(message)),
         )
+      }
     })
   } finally {
     db.close()

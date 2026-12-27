@@ -71,8 +71,13 @@ export const missingSessionReasons = [
   'already_connected',
   'malformed_callback',
 ] as const
+export const photoZipFailures = ['snapshot', 'archive', 'save'] as const
+export type PhotoZipFailure = (typeof photoZipFailures)[number]
 export type AnalyticsFailureReason =
-  PreviewFailureReason | ConnectionFailureReason | (typeof missingSessionReasons)[number]
+  | PreviewFailureReason
+  | ConnectionFailureReason
+  | (typeof missingSessionReasons)[number]
+  | PhotoZipFailure
 
 export const analyticsPages = [
   'home',
@@ -160,6 +165,7 @@ export const clientEvents = [
   'photo_capture_failed',
   'photo_download_failed',
   'photo_zip_started',
+  'photo_zip_prepared',
   'photo_zip_failed',
   'backup_storage_failed',
   'view_on_strava_click',
@@ -212,17 +218,26 @@ export type ServerEvent =
   | 'upload_failed'
   | 'upload_unknown'
 export type AnalyticsEvent = ClientEvent | ServerEvent
-export type ClientPoint = { event: ClientEvent; page: AnalyticsPage; placement: AnalyticsPlacement }
+export type ClientPoint = {
+  event: ClientEvent
+  page: AnalyticsPage
+  placement: AnalyticsPlacement
+  reason?: PhotoZipFailure
+}
 
 export const placement = (value: unknown): AnalyticsPlacement =>
   analyticsPlacements.find((item) => item === value) ?? 'unknown'
 
 export function clientPoint(value: unknown): ClientPoint | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return
-  if (Object.keys(value).some((key) => !['event', 'page', 'placement'].includes(key))) return
+  if (Object.keys(value).some((key) => !['event', 'page', 'placement', 'reason'].includes(key)))
+    return
   const point = value as Record<string, unknown>
   const event = clientEvents.find((item) => item === point.event),
     page = analyticsPages.find((item) => item === point.page),
     source = analyticsPlacements.find((item) => item === point.placement)
-  if (event && page && source) return { event, page, placement: source }
+  if (!event || !page || !source) return
+  if (!('reason' in point)) return { event, page, placement: source }
+  const reason = photoZipFailures.find((value) => value === point.reason)
+  if (event === 'photo_zip_failed' && reason) return { event, page, placement: source, reason }
 }

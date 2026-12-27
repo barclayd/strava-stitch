@@ -4,9 +4,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { clientEvents, type ClientEvent } from '../../analytics.ts'
 
-// Guide returns stay in the browser. Native uploads have separate continue,
-// confirm and retry controls.
-const webOnly = new Set<ClientEvent>(['stitch_click', 'upload_click'])
+// Browser-only navigation, legacy upload clicks and local ZIP handoff.
+const webOnly = new Set<ClientEvent>(['stitch_click', 'upload_click', 'photo_zip_prepared'])
 
 // A source check catches new or renamed funnel events on hosts without either
 // SDK. Look for Swift member accesses and Kotlin

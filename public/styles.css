@@ -2924,6 +2924,7 @@ body:has(.photo-viewer[open]) {
 }
 .photo-viewer-toolbar {
   display: flex;
+  gap: 12px;
   justify-content: flex-end;
   align-items: center;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 12px;

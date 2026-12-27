@@ -1,11 +1,17 @@
-import { analyticsOptedOut, analyticsPages, placement, type ClientEvent } from '../../analytics.ts'
+import {
+  analyticsOptedOut,
+  analyticsPages,
+  placement,
+  type ClientEvent,
+  type PhotoZipFailure,
+} from '../../analytics.ts'
 
 // Shared by the small reading-page entry and the interactive components.
 export function page() {
   const context = document.querySelector<HTMLMetaElement>('meta[name="stitch-analytics"]')
   return { context, name: analyticsPages.find((name) => name === context?.content) }
 }
-export function track(event: ClientEvent, source: unknown = 'unknown') {
+export function track(event: ClientEvent, source: unknown = 'unknown', reason?: PhotoZipFailure) {
   if (typeof document === 'undefined') return
   try {
     const { name } = page()
@@ -23,7 +29,7 @@ export function track(event: ClientEvent, source: unknown = 'unknown') {
       keepalive: true,
       referrerPolicy: 'no-referrer',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ event, page: name, placement: placement(source) }),
+      body: JSON.stringify({ event, page: name, placement: placement(source), reason }),
     }).catch(() => {})
   } catch {
     /* Cookie access can be disabled. Never interrupt an interaction. */
