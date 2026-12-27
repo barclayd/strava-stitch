@@ -95,3 +95,26 @@ test('weekly client comparisons separate apps, mobile web and assistants', () =>
   assert.match(report, /Web · Preview success \| 7\/7/)
   assert.match(report, /mobile · Preview success \| 12\/18/)
 })
+
+test('recovery signals distinguish blocked attempts, return reasons and browser ZIP preparation', () => {
+  const report = healthReport(
+    [
+      row('upload_blocked_originals', 2),
+      row('originals_present', 9),
+      row('upload_confirmed', 3),
+      row('photo_zip_prepared', 5),
+      row('photo_zip_failed', 1, { reason: 'archive' }),
+      row('oauth_missing_session', 4, { reason: 'no_cookie' }),
+      row('oauth_missing_session', 1, { reason: 'already_connected' }),
+    ],
+    [],
+    'weekly',
+  )
+  assert.match(report, /upload blocked originals 2 vs/)
+  assert.match(report, /originals present 9 vs/)
+  assert.match(report, /upload confirmed 3 vs/)
+  assert.match(report, /photo zip prepared 5 vs/)
+  assert.match(report, /photo_zip_failed \/ archive · 1/)
+  assert.match(report, /oauth_missing_session \/ no_cookie · 4/)
+  assert.match(report, /oauth_missing_session \/ already_connected · 1/)
+})

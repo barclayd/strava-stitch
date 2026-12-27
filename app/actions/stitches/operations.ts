@@ -148,22 +148,25 @@ export async function submitUpload(
       const saved = await patchJob(j.id, j.owner, { title: title.trim(), description }, j.state)
       if (!saved) return changed()
       const confirmRemoval = form.get('removal') === 'removed'
-      let present = false
-      for (const r of j.merge.records) {
+      let presentPart = 0
+      for (const [index, r] of j.merge.records.entries()) {
         try {
           await strava.activity(auth.id, r.activity.id)
-          present = true
+          presentPart = index + 1
           break
         } catch (error) {
           if (!(error instanceof strava.StravaError && error.status === 404)) throw error
         }
       }
-      track(present ? 'originals_present' : 'originals_removed', 'preview')
-      if (!confirmRemoval || present)
+      track(presentPart ? 'originals_present' : 'originals_removed', 'preview')
+      if (confirmRemoval && presentPart) track('upload_blocked_originals', 'preview')
+      if (!confirmRemoval || presentPart)
         return respond(
           saved,
-          confirmRemoval ? 'An original activity is still on Strava. No upload was started.' : '',
-          present ? 'present' : 'removed',
+          confirmRemoval
+            ? `Part ${presentPart} is still on Strava. No upload was started. If you just deleted it, give Strava a moment to update before trying again.`
+            : '',
+          presentPart ? 'present' : 'removed',
         )
       const verified = await patchJob(j.id, j.owner, { removalConfirmed: true }, j.state)
       if (!verified) return changed()

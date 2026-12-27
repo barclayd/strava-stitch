@@ -1,4 +1,8 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { getCsrfToken } from 'remix/middleware/csrf'
+import { Document } from '../document.tsx'
+import { Brand } from '../../ui/shell.tsx'
+import { StravaConnect } from '../../ui/strava.tsx'
 import { createController } from 'remix/router'
 import { Session } from 'remix/session'
 import { redirect } from 'remix/response/redirect'
@@ -26,32 +30,81 @@ export default createController(routes.auth, {
       track('strava_connect_started', 'home', source)
       return requestAccess(state, routes.auth.callback.href())
     },
-    async callback({ get, url }) {
+    async callback(context) {
+      const { get, url, request } = context
       const session = get(Session)
       const pending = session.get('oauth') as
         | { state: string; expires: number; source?: AnalyticsPlacement; returnTo?: string }
         | undefined
-      session.unset('oauth')
+      const signedIn = typeof session.get('athleteId') === 'number'
+      function recover(message: string, retry = true) {
+        return context.render(
+          <Document title="Reconnect to Strava — Stitch">
+            <header class="site-header">
+              <Brand />
+              <a class="inline-link" href={routes.home.href()}>
+                Return to Stitch
+              </a>
+            </header>
+            <main class="prose-page consent-page">
+              <h1>Let’s get you back to Stitch.</h1>
+              <p class="lead">{message}</p>
+              {signedIn ? (
+                <div class="consent-actions">
+                  <a class="button button-dark" href={routes.home.href()}>
+                    Back to my activities →
+                  </a>
+                </div>
+              ) : retry ? (
+                <form data-rmx-document method="post" action={routes.auth.connect.href()}>
+                  <input type="hidden" name="_csrf" value={getCsrfToken(context)} />
+                  <StravaConnect source="reconnect" />
+                </form>
+              ) : null}
+            </main>
+          </Document>,
+          { status: 400 },
+        )
+      }
       const state = url.searchParams.get('state') ?? ''
+      const validState =
+        /^[a-f0-9]{64}$/.test(state) && url.searchParams.getAll('state').length === 1
+      if (!pending) {
+        const reason =
+          !validState || !(url.searchParams.has('code') || url.searchParams.has('error'))
+            ? 'malformed_callback'
+            : signedIn
+              ? 'already_connected'
+              : /(?:^|;\s*)stitch_session=./.test(request.headers.get('cookie') ?? '')
+                ? 'no_pending_request'
+                : 'no_cookie'
+        track('oauth_missing_session', 'home', 'unknown', reason)
+        return recover(
+          signedIn
+            ? 'You’re already signed in. This link can’t be used again.'
+            : 'We couldn’t find your connection request in this browser. Try again here and finish in the same browser with cookies enabled.',
+        )
+      }
+      if (pending.expires <= Date.now()) {
+        session.unset('oauth')
+        track('oauth_expired', 'home')
+        return recover(
+          'Your connection request expired. Start again and return to this browser within 10 minutes.',
+        )
+      }
+      // A late return from another tab must never consume the current request.
       if (
-        !pending ||
-        pending.expires < Date.now() ||
-        !/^[a-f0-9]{64}$/.test(state) ||
+        !validState ||
         state.length !== pending.state.length ||
         !timingSafeEqual(Buffer.from(state), Buffer.from(pending.state))
       ) {
-        track(
-          !pending
-            ? 'oauth_missing_session'
-            : pending.expires < Date.now()
-              ? 'oauth_expired'
-              : 'oauth_invalid_state',
-          'home',
+        track('oauth_invalid_state', 'home')
+        return recover(
+          'This link doesn’t match your latest request. Finish connecting in your most recent Strava tab, or return to Stitch to start again.',
+          false,
         )
-        return new Response('This connection request expired. Return to Stitch and try again.', {
-          status: 400,
-        })
       }
+      session.unset('oauth')
       if (url.searchParams.has('error')) {
         track('strava_connect_cancelled', 'home', pending.source)
         session.flash('error', 'Connection cancelled. You can still explore the example.')
@@ -60,7 +113,9 @@ export default createController(routes.auth, {
       const code = url.searchParams.get('code')
       if (!code) {
         track('strava_connect_failed', 'home', pending.source, 'missing_code')
-        return new Response('Missing authorization code.', { status: 400 })
+        return recover(
+          'Strava didn’t send a connection code. Try connecting again in this browser.',
+        )
       }
       let stage: ConnectionStage = 'token_exchange_failed'
       try {

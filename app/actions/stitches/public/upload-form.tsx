@@ -202,14 +202,6 @@ function UploadForm(
       <button
         id="upload-submit"
         class="button button-dark wide"
-        data-funnel={
-          !handle.props.removalConfirmed
-            ? 'upload_continue_click'
-            : handle.props.retry
-              ? 'upload_retry_click'
-              : 'upload_confirm_click'
-        }
-        data-funnel-placement="preview"
         type="submit"
         disabled={handle.props.pending || (enhanced && (!confirmed || !gaps))}
       >
@@ -252,7 +244,18 @@ function UploadPreparation(
     expires: number
   }>,
 ) {
-  let dialog: HTMLDialogElement | undefined
+  let dialog: HTMLDialogElement | undefined,
+    removed = false,
+    enhanced = false
+  const mounted = ref((node: HTMLDialogElement) => {
+    dialog = node
+    // Native forms rely on required validation until the client takes over.
+    node.removeAttribute('open')
+    node.showModal()
+    enhanced = true
+    handle.update()
+    track('upload_dialog_open', 'preview')
+  })
   return () => (
     <dialog
       open
@@ -260,13 +263,7 @@ function UploadPreparation(
       aria-labelledby="upload-preparation-title"
       aria-describedby="upload-preparation-intro"
       mix={[
-        ref((node) => {
-          dialog = node
-          // `open` gives the native form a readable fallback before hydration.
-          node.removeAttribute('open')
-          node.showModal()
-          track('upload_dialog_open', 'preview')
-        }),
+        mounted,
         on('close', () => {
           track('upload_dialog_dismiss', 'preview')
           handle.props.dismiss()
@@ -283,27 +280,25 @@ function UploadPreparation(
           ×
         </button>
         <h2 id="upload-preparation-title" tabIndex={-1} autoFocus>
-          Your stitch is ready.
+          {handle.props.error ? 'Check your originals.' : 'Your stitch is ready.'}
         </h2>
-        {handle.props.state === 'removed' ? (
+        {handle.props.error ? (
+          <div class="alert" role="alert" id="upload-preparation-intro">
+            {handle.props.error}
+          </div>
+        ) : handle.props.state === 'removed' ? (
           <div class="info-banner" id="upload-preparation-intro">
             <strong>Your originals are no longer on Strava.</strong>
             <p>Confirm below to upload your stitch.</p>
           </div>
         ) : (
           <div class="info-banner" id="upload-preparation-intro">
-            <strong>One tiny thing before you can upload.</strong>
+            <strong>Strava still has your originals.</strong>
             <p>
-              This is a Strava limitation, not ours: apps can’t override existing activities (at
-              least, not yet). For now, you’ll need to delete the originals in Strava. Don’t worry,
-              every recording is safe in your stitch.
+              Strava treats your stitch as a duplicate while an original is still there. Save
+              anything you want to keep before deleting the originals yourself.
             </p>
           </div>
-        )}
-        {handle.props.error && (
-          <p class="alert" role="alert">
-            {handle.props.error}
-          </p>
         )}
       </div>
       <ol class="upload-steps">
@@ -316,9 +311,13 @@ function UploadPreparation(
           <h3>
             {handle.props.state === 'present'
               ? 'Delete the originals in Strava'
-              : 'Confirm which originals you deleted'}
+              : 'Check the originals in Strava'}
           </h3>
-          <p>Check the stitch isn’t already on Strava, then delete only these activities.</p>
+          <p>
+            {handle.props.state === 'present'
+              ? 'Check that your stitch isn’t already on Strava. Open each part below and delete only the originals you want to replace.'
+              : 'Check that these are the parts you deleted and your stitch isn’t already on Strava.'}
+          </p>
           <div class="upload-source-links">
             {handle.props.sources.map((source, i) => (
               <a
@@ -364,15 +363,20 @@ function UploadPreparation(
         <input type="hidden" name="gaps" value="reviewed" />
         <input type="hidden" name="confirm" value="upload" />
         <label class="check-line">
-          <input type="checkbox" name="removal" value="removed" required />
+          <input
+            type="checkbox"
+            name="removal"
+            value="removed"
+            required
+            checked={removed}
+            mix={on('change', (event) => {
+              removed = event.currentTarget.checked
+              handle.update()
+            })}
+          />
           <span>I’ve deleted these originals in Strava.</span>
         </label>
-        <button
-          class="button button-dark wide"
-          type="submit"
-          data-funnel="upload_confirm_click"
-          data-funnel-placement="preview"
-        >
+        <button class="button button-dark wide" type="submit" disabled={enhanced && !removed}>
           Verify and upload to Strava ↗
         </button>
       </form>
@@ -506,6 +510,15 @@ export const UploadPanel = clientEntry(
       const data = new FormData(form)
       const sending = result.removalConfirmed || data.get('removal') === 'removed'
       pending = true
+      // Count accepted form submissions, including keyboard submissions, once.
+      track(
+        !sending
+          ? 'upload_continue_click'
+          : result.removalConfirmed && result.state !== 'ready'
+            ? 'upload_retry_click'
+            : 'upload_confirm_click',
+        'preview',
+      )
       checks = 0
       checkError = ''
       title = String(data.get('title')).trim()

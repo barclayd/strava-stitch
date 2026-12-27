@@ -15,6 +15,8 @@ import {
   timings,
   clientPoint,
   connectionFailureReasons,
+  missingSessionReasons,
+  photoZipFailures,
   previewFailureReasons,
 } from '../analytics.ts'
 import { runtime } from './runtime.ts'
@@ -62,7 +64,11 @@ export function createAnalytics(
           ? previewFailureReasons
           : event === 'strava_connect_failed'
             ? connectionFailureReasons
-            : []
+            : event === 'oauth_missing_session'
+              ? missingSessionReasons
+              : event === 'photo_zip_failed'
+                ? photoZipFailures
+                : []
       try {
         // Cloudflare writes this in the background. Analytics must never block an activity operation.
         env.FUNNEL.writeDataPoint({
@@ -141,7 +147,7 @@ export async function receiveAnalytics(request: Request, analytics: Analytics): 
   try {
     const point = clientPoint(JSON.parse(new TextDecoder().decode(bytes)))
     if (!point) return reply(400)
-    analytics.track(point.event, point.page, point.placement)
+    analytics.track(point.event, point.page, point.placement, point.reason)
     return reply(204)
   } catch {
     return reply(400)

@@ -345,3 +345,23 @@ test('native interactions, request outcomes and delayed events keep separate fix
   analytics.track('selection_first', 'workspace')
   assert.equal(points.length, 3)
 })
+
+test('only known photo ZIP stages can be sent with a browser failure', async () => {
+  const { analytics, points } = fixture()
+  const zip = { event: 'photo_zip_failed', placement: 'preview', page: 'preview' }
+  for (const reason of ['snapshot', 'archive', 'save']) {
+    assert.equal((await receiveAnalytics(request({ ...zip, reason }), analytics)).status, 204)
+    assert.equal(points.at(-1)?.blobs?.[4], reason)
+  }
+  for (const payload of [
+    { ...zip, reason: 'private file path' },
+    { ...zip, reason: 'no_cookie' },
+    { ...point, reason: 'archive' },
+    { ...zip, event: 'upload_blocked_originals' },
+  ])
+    assert.equal((await receiveAnalytics(request(payload), analytics)).status, 400)
+  assert.equal((await receiveAnalytics(request(zip), analytics)).status, 204)
+  assert.equal(points.length, 4)
+  assert.equal(points.at(-1)?.blobs?.[4], '')
+  assert.doesNotMatch(JSON.stringify(points), /private/)
+})
