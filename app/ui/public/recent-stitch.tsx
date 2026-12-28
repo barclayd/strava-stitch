@@ -53,6 +53,7 @@ export const RecentStitch = clientEntry(
           signal.aborted ||
           phase !== 'waiting' ||
           document.hidden ||
+          document.fullscreenElement ||
           document.querySelector('dialog[open]')
         )
           return

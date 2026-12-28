@@ -1,5 +1,6 @@
 import { clientEntry, on, ref, unsafeHTML, type Handle } from 'remix/component'
 import { colours, type Track } from '../../actions/public/format.ts'
+import { mapFullscreen } from './map-fullscreen.ts'
 import type { Basemap } from './basemap.ts'
 
 export const RouteMap = clientEntry(
@@ -14,6 +15,13 @@ export const RouteMap = clientEntry(
       unavailable = false
     let container: HTMLElement | undefined
     let previous: Track[] = []
+    let expanded = false
+    let toggleFullscreen: () => Promise<void>
+    function setExpanded(next: boolean) {
+      expanded = next
+      basemap?.setFullscreen(next)
+      handle.update()
+    }
     function sync() {
       if (handle.signal.aborted) return
       const next = handle.props.tracks
@@ -55,6 +63,7 @@ export const RouteMap = clientEntry(
               handle.update()
             },
           )
+          if (expanded) basemap.setFullscreen(true)
           previous = [...handle.props.tracks]
         })
         .catch(() => {
@@ -97,14 +106,9 @@ export const RouteMap = clientEntry(
           (600 - (maxY - minY) * scale) / 2 + (maxY - y) * scale,
         ]
       }
-      return (
-        <div
-          class={
-            'route-map' +
-            (handle.props.compact ? ' compact' : '') +
-            (ready && points.length > 1 ? ' has-basemap' : '')
-          }
-        >
+      const fullscreenLabel = expanded ? 'Exit fullscreen' : 'View map fullscreen'
+      const viewport = (
+        <div class={'map-viewport' + (ready && points.length > 1 ? ' has-basemap' : '')}>
           <div
             class="map-canvas"
             aria-hidden={!ready || points.length < 2}
@@ -237,12 +241,16 @@ export const RouteMap = clientEntry(
             </span>
           )}
           {points.length > 1 && (
-            <div class="map-tools">
+            <div class="map-tools" role="group" aria-label="Map controls">
               <button type="button" aria-label="Zoom in" mix={on('click', () => zoom(0.75))}>
-                +
+                <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M4 10h12M10 4v12" />
+                </svg>
               </button>
               <button type="button" aria-label="Zoom out" mix={on('click', () => zoom(1 / 0.75))}>
-                −
+                <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M4 10h12" />
+                </svg>
               </button>
               <button
                 type="button"
@@ -256,7 +264,26 @@ export const RouteMap = clientEntry(
                   handle.update()
                 })}
               >
-                ↺
+                <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M6.5 4H11a6.5 6.5 0 1 1-6.5 6.5M9 1.5 6 4l3 3" />
+                </svg>
+              </button>
+              <button
+                class="map-fullscreen"
+                type="button"
+                aria-label={fullscreenLabel}
+                title={fullscreenLabel}
+                mix={on('click', () => toggleFullscreen())}
+              >
+                <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+                  <path
+                    d={
+                      expanded
+                        ? 'M7 2v5H2m11-5v5h5M2 13h5v5m6 0v-5h5'
+                        : 'M3 8V4a1 1 0 0 1 1-1h4m4 0h4a1 1 0 0 1 1 1v4m0 4v4a1 1 0 0 1-1 1h-4m-4 0H4a1 1 0 0 1-1-1v-4'
+                    }
+                  />
+                </svg>
               </button>
             </div>
           )}
@@ -272,6 +299,22 @@ export const RouteMap = clientEntry(
               </a>
             </div>
           )}
+        </div>
+      )
+      return (
+        <div
+          class={'route-map' + (handle.props.compact ? ' compact' : '')}
+          mix={ref((node, signal) => {
+            toggleFullscreen = mapFullscreen(
+              node.querySelector<HTMLElement>('.map-viewport')!,
+              node.querySelector<HTMLDialogElement>('.map-dialog')!,
+              signal,
+              setExpanded,
+            )
+          })}
+        >
+          {viewport}
+          <dialog class="map-dialog" aria-label="Route preview" />
         </div>
       )
     }

@@ -12,6 +12,7 @@ export interface Basemap {
   update(tracks: Track[]): void
   zoom(direction: number): void
   resize(): void
+  setFullscreen(expanded: boolean): void
   reset(): void
   destroy(): void
 }
@@ -67,11 +68,13 @@ export function createBasemap(
       },
     },
   )
+  // Reserve room for the bottom controls, including 44px touch targets.
+  const fit = { padding: { top: 55, bottom: 76, left: 40, right: 40 }, maxZoom: 15 }
   const map = new Map({
     container,
     style,
     bounds: geometry.bounds,
-    fitBoundsOptions: { padding: 55, maxZoom: 15 },
+    fitBoundsOptions: fit,
     maxZoom: 18,
     minZoom: 1,
     pitchWithRotate: false,
@@ -111,10 +114,18 @@ export function createBasemap(
   removal.observe(document, { childList: true, subtree: true })
   map.on('error', failure)
   map.on('webglcontextlost', failure)
+  // Resize the default overview with the viewport. Preserve a user's own pan or zoom.
+  let overview = true
   const reset = () => {
-    if (!stopped && geometry.bounds)
-      map.fitBounds(geometry.bounds, { padding: 55, maxZoom: 15, duration: 0 })
+    overview = true
+    if (!stopped && geometry.bounds) map.fitBounds(geometry.bounds, { ...fit, duration: 0 })
   }
+  map.on('movestart', (event) => {
+    if (event.originalEvent) overview = false
+  })
+  map.on('resize', () => {
+    if (overview && loaded && container.clientWidth && container.clientHeight) reset()
+  })
   const update = () => {
     if (stopped || !loaded) return
     const routes = map.getSource('routes') as GeoJSONSource
@@ -137,6 +148,7 @@ export function createBasemap(
       update()
     },
     zoom(direction: number) {
+      overview = false
       if (!stopped)
         map.zoomTo(map.getZoom() + direction, {
           duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180,
@@ -144,6 +156,17 @@ export function createBasemap(
     },
     resize() {
       if (!stopped) map.resize()
+    },
+    setFullscreen(expanded: boolean) {
+      if (stopped) return
+      if (expanded) {
+        map.cooperativeGestures.disable()
+        map.scrollZoom.enable()
+      } else {
+        map.scrollZoom.disable()
+        map.cooperativeGestures.enable()
+      }
+      map.resize()
     },
     reset,
   }
