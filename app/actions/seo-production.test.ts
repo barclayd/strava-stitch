@@ -407,6 +407,16 @@ test('the public example renders all phases with an initial selection and no upl
     assert.equal(panels.length, 3)
     assert.doesNotMatch(panels[selected], /\bhidden\b/)
     assert.equal(panels.filter((panel) => /\bhidden\b/.test(panel)).length, 2)
+    // Both the selection and review maps have their own non-submitting controls.
+    const tools = [...html.matchAll(/<div[^>]*class="map-tools"[^>]*>(.*?)<\/div>/gs)]
+    assert.equal(tools.length, 2)
+    for (const [, group] of tools) {
+      const buttons = [...group.matchAll(/<button type="button" aria-label="([^"]+)"/g)]
+      assert.deepEqual(
+        buttons.map((match) => match[1]),
+        ['Zoom in', 'Zoom out', 'Reset map', 'View map fullscreen'],
+      )
+    }
     assert.match(html, /Out into the hills \+ The way home/)
     assert.match(html, /A quiet climb into the Peaks/)
     assert.match(html, /Back through the valley/)
@@ -815,7 +825,7 @@ test('guide samples use the matching synthetic recordings and offer no real uplo
       assert.ok(times.includes(sport === 'run' ? '08:33:00' : '10:46:03'))
     } else {
       assert.match(html, /Recorded without GPS/)
-      assert.doesNotMatch(html, /Endpoints are|class="route-map"/)
+      assert.doesNotMatch(html, /Endpoints are|class="route-map"|View map fullscreen/)
       const { Decoder, Stream } = await import('@garmin/fitsdk')
       const decoder = new Decoder(Stream.fromByteArray(new Uint8Array(await file.arrayBuffer())))
       assert.ok(decoder.checkIntegrity())

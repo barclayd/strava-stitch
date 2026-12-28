@@ -677,13 +677,45 @@ main,
   background-size: 40px 40px;
   border: 1px solid #e9ece5;
 }
-.route-map > svg {
+.map-viewport {
+  position: absolute;
+  inset: 0;
+  background: inherit;
+}
+.map-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: none;
+  color: inherit;
+  background: inherit;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.map-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: #f2f4ef;
+}
+.map-viewport:is(:fullscreen),
+.map-dialog[open] .map-viewport {
+  --map-top: env(safe-area-inset-top, 0px);
+  --map-left: env(safe-area-inset-left, 0px);
+  --map-right: env(safe-area-inset-right, 0px);
+  --map-bottom: env(safe-area-inset-bottom, 0px);
+}
+.map-viewport > svg {
   height: 100%;
   width: 100%;
   touch-action: none;
   cursor: grab;
 }
-.route-map > svg:active {
+.map-viewport > svg:active {
   cursor: grabbing;
 }
 .map-canvas {
@@ -705,28 +737,22 @@ main,
 }
 .has-basemap .map-label,
 .has-basemap .north,
-.has-basemap .map-caption {
+.map-viewport .map-caption {
   padding: 5px 8px;
   border-radius: 4px;
   background: #ffffffeb;
   color: #454744;
 }
-.has-basemap .map-caption {
-  bottom: 82px;
-  max-width: calc(100% - 40px);
-}
-.has-basemap .map-tools {
-  bottom: 38px;
-}
 .map-attribution {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  padding: 3px 7px;
+  left: var(--map-left, 0px);
+  bottom: var(--map-bottom, 0px);
+  z-index: 4;
+  padding-inline: 7px;
   background: #ffffffeb;
   color: #454744;
   font:
-    10px/1.5 Arial,
+    10px/1.4 Arial,
     sans-serif;
 }
 .map-attribution a {
@@ -741,8 +767,8 @@ main,
 }
 .map-label {
   position: absolute;
-  left: 20px;
-  top: 18px;
+  left: calc(20px + var(--map-left, 0px));
+  top: calc(18px + var(--map-top, 0px));
   font-size: 10px;
   letter-spacing: 0.3px;
   color: #8c9680;
@@ -759,8 +785,8 @@ main,
 }
 .north {
   position: absolute;
-  right: 22px;
-  top: 17px;
+  right: calc(22px + var(--map-right, 0px));
+  top: calc(17px + var(--map-top, 0px));
   font-size: 9px;
   text-align: center;
   color: #7c8c6f;
@@ -773,30 +799,44 @@ main,
 }
 .map-caption {
   position: absolute;
-  left: 20px;
-  bottom: 21px;
+  left: calc(20px + var(--map-left, 0px));
+  top: calc(46px + var(--map-top, 0px));
+  max-width: calc(100% - 96px);
   color: #a0a893;
   font-size: 9px;
   pointer-events: none;
 }
 .map-tools {
+  /* Keep the controls above the fixed ribbon as the map scrolls past it. */
   position: absolute;
-  right: 16px;
-  bottom: 16px;
+  right: calc(16px + var(--map-right, 0px));
+  bottom: calc(16px + var(--map-bottom, 0px));
+  z-index: 4;
   display: flex;
   gap: 1px;
+  background: var(--line);
   border: 1px solid #e0e5d9;
-  border-radius: 5px;
+  border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 2px 6px #27391a06;
+  box-shadow: 0 2px 6px #27391a0d;
 }
 .map-tools button {
+  display: grid;
+  place-items: center;
   width: 32px;
   height: 32px;
+  padding: 0;
   background: white;
-  color: #728064;
-  font-size: 19px;
-  line-height: 1;
+  color: #65755a;
+}
+.map-tools button:focus-visible {
+  outline-offset: -3px;
+}
+.map-tools svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
 .route-summary {
   display: grid;
@@ -1067,14 +1107,6 @@ main,
   font-size: max(8px, 0.7em);
   font-weight: 500;
   letter-spacing: 0.05em;
-}
-/* Keep controls and credits clear of the fixed corner while the map scrolls past. */
-.visual-panel .map-tools {
-  right: 100px;
-}
-.visual-panel .map-attribution {
-  right: auto;
-  left: 0;
 }
 @media (max-width: 1100px) {
   .site-footer,
@@ -1871,13 +1903,6 @@ main,
   :root {
     --page-gutter: 24px;
   }
-  .visual-panel .map-tools {
-    right: 50%;
-    transform: translateX(50%);
-  }
-  .visual-panel .map-caption {
-    bottom: 88px;
-  }
   .site-header {
     min-height: 80px;
     height: auto;
@@ -2104,16 +2129,10 @@ main,
   .route-map {
     height: 300px;
   }
+  .map-label,
   .map-caption {
-    max-width: 155px;
-    font-size: 8px;
-    line-height: 1.7;
-    bottom: 16px;
-    left: 15px;
-  }
-  .map-label {
     font-size: 9px;
-    left: 15px;
+    left: calc(15px + var(--map-left, 0px));
   }
   .route-legend {
     font-size: 9px;
