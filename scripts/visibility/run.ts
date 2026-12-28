@@ -1,6 +1,5 @@
 import { loadFunnel } from '../funnel.ts'
 import { analyticsSummary } from '../analytics-summary.ts'
-import { z } from 'zod'
 import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { join } from 'node:path'
@@ -11,6 +10,7 @@ import { publicOrigin } from '../../app/seo.ts'
 import { guideTopics } from '../../app/guide-topics.ts'
 import { parseRows, parseSearch, report } from './report.ts'
 import { prompts, products } from './cases.ts'
+import { findListing, isCurrentListing, latestListing, registryTerms } from './registry.ts'
 
 const { values } = parseArgs({
   options: {
@@ -87,27 +87,15 @@ await check('Six new guides in the sitemap', async () => {
     ['batteryGuide', 'appleGuide', 'heartGuide', 'fitGuide', 'stopGuide', 'compareGuide'] as const
   ).every((name) => xml.includes('<loc>' + publicOrigin + guideTopics[name].path + '</loc>'))
 })
-await check('Active MCP Registry listing for ' + version, async () => {
-  const data = z
-    .object({
-      server: z.object({ version: z.string(), remotes: z.array(z.object({ url: z.string() })) }),
-      _meta: z.record(z.string(), z.object({ status: z.string(), isLatest: z.boolean() })),
-    })
-    .parse(
-      await (
-        await fetchPublic(
-          'https://registry.modelcontextprotocol.io/v0.1/servers/com.stravastitch%2Fstitch/versions/latest',
-        )
-      ).json(),
-    )
-  const listing = data._meta?.['io.modelcontextprotocol.registry/official']
-  return (
-    data.server?.version === version &&
-    data.server.remotes?.[0]?.url === endpoint &&
-    listing?.isLatest &&
-    listing.status === 'active'
+await check('Active MCP Registry listing for ' + version, async () =>
+  isCurrentListing(await (await fetchPublic(latestListing)).json()),
+)
+for (const term of registryTerms) {
+  await check(
+    'MCP Registry search for “' + term + '”',
+    async () => (await findListing(term, fetchPublic)) !== null,
   )
-})
+}
 const fixtures = [
   ['plan_activity_merge', { scenario: 'local_gpx' }, 'action', 'merge_on_device'],
   ['preview_sample_merge', {}, 'gapSeconds', 188],

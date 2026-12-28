@@ -17,7 +17,7 @@ import {
   service,
   prompts,
 } from './guide.ts'
-import { readingList } from './discovery.ts'
+import { readingList, registry } from './discovery.ts'
 
 const annotations = {
   readOnlyHint: true,
@@ -42,7 +42,7 @@ function createServer(analytics: Analytics, loadCard?: () => Promise<string>) {
   const server = new McpServer(
     {
       name: 'stitch',
-      title: 'Stitch · Activity merging',
+      title: registry.title,
       version,
       websiteUrl: docs,
       icons: [{ src: publicOrigin + '/favicon-96.png', mimeType: 'image/png', sizes: ['96x96'] }],

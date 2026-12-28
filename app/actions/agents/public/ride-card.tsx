@@ -6,7 +6,7 @@ declare const STITCH_CARD_CSS: string
 const style = document.createElement('style')
 style.textContent = STITCH_CARD_CSS
 document.head.appendChild(style)
-const host = new App({ name: 'Stitch sample ride', version: '1.1.0' })
+const host = new App({ name: 'Stitch sample ride', version: '1.1.1' })
 const container = document.querySelector('main')!
 container.replaceChildren()
 const root = createRoot(container)

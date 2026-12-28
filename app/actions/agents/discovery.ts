@@ -21,11 +21,11 @@ import {
 
 export const registry = {
   $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
-  name: 'com.stravastitch/stitch',
-  title: 'Stitch · Activity merging',
+  name: 'com.stravastitch/merge-activities-and-gpx',
+  title: 'Stitch · Activity and GPX merge guide',
   version,
   description:
-    'Check Strava merge compatibility, calculate gaps, choose GPX or FIT and preview a sample ride.',
+    'Plan a Strava activity merge or a local GPX merge. Check gaps and try a sample ride. Read-only.',
   websiteUrl: docs,
   repository: { url: 'https://github.com/barclayd/strava-stitch', source: 'github' },
   remotes: [{ type: 'streamable-http', url: endpoint }],
