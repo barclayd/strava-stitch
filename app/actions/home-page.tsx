@@ -142,9 +142,9 @@ export function HomePage(
                 <div>
                   <h3>Choose your activities</h3>
                   <p>
-                    Connect Strava and select two to eight activities of the same sport. Runs,
-                    rides, swims, hikes, and indoor workouts are supported when Strava has recorded
-                    timestamps. We arrange them by start time.
+                    Already on Strava? Connect with Strava and choose two to eight consecutive
+                    activities of the same sport. Preview the merge on your phone without exporting
+                    files or installing an app.
                   </p>
                 </div>
               </li>

@@ -4,25 +4,31 @@ import { ExampleFlow, type ExamplePreview } from './public/example-flow.tsx'
 import { routes } from '../routes.ts'
 
 export function ExamplePage(handle: Handle<{ csrf: string; example: ExamplePreview }>) {
-  return () => (
-    <Shell
-      csrf={handle.props.csrf}
-      title="Explore an example stitch — Stitch"
-      clientFeatures="example"
-      analyticsPage="example"
-    >
-      <main id="main" class="main-content review-main">
-        <a class="back-link" href={routes.home.href()}>
-          ← Back to Stitch
-        </a>
-        <div class="review-heading">
-          <div>
-            <h1>Every part, together.</h1>
-            <p>Explore a sample ride, review the pause, and make the title and story your own.</p>
+  return () => {
+    const { sample } = handle.props.example
+    return (
+      <Shell
+        csrf={handle.props.csrf}
+        title={sample ? sample.heading + ' — Stitch' : 'Explore an example stitch — Stitch'}
+        clientFeatures="example"
+        analyticsPage="example"
+      >
+        <main id="main" class="main-content review-main">
+          <a class="back-link" href={routes.home.href()}>
+            ← Back to Stitch
+          </a>
+          <div class="review-heading">
+            <div>
+              <h1>{sample?.heading ?? 'Every part, together.'}</h1>
+              <p>
+                {sample?.intro ??
+                  'Explore a sample ride, review the pause, and make the title and story your own.'}
+              </p>
+            </div>
           </div>
-        </div>
-        <ExampleFlow {...handle.props} initialStep={1} />
-      </main>
-    </Shell>
-  )
+          <ExampleFlow {...handle.props} initialStep={1} />
+        </main>
+      </Shell>
+    )
+  }
 }

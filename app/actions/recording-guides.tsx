@@ -343,6 +343,86 @@ export const recordingGuides = {
   ],
   compareGuide: [
     {
+      id: 'tools',
+      title: 'Compare four ways to merge activities',
+      body: (
+        <>
+          <div
+            class="table-scroll"
+            role="region"
+            aria-label="Compare Strava merge tools"
+            tabIndex={0}
+          >
+            <table>
+              <caption>Start with where your recordings are saved</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Tool</th>
+                  <th scope="col">When to use it</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">
+                    <a href={routes.home.href()}>Stitch</a>
+                  </th>
+                  <td>
+                    Both parts are on Strava. Open your phone’s browser, choose two to eight
+                    consecutive recordings of the same sport and check the gap. You can upload after
+                    confirming or keep a GPX or FIT copy. Stitch rejects overlaps.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a href="https://gotoes.org/tools/merge-gps-files">GOTOES</a>
+                  </th>
+                  <td>
+                    Your watch and bike computer recorded at the same time, or you need to combine
+                    GPX, FIT or TCX files. GOTOES also offers direct Strava import when you’re
+                    signed in to GOTOES.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a href="https://www.fitfiletools.com/">FIT File Tools</a>
+                  </th>
+                  <td>
+                    You have the original FIT files on your device. Use File Combiner to join them
+                    before uploading the result. Stitch needs the activities synced to Strava for
+                    this workflow.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a href="https://www.sporttrackmerger.com/en/">Sport Track Merger</a>
+                  </th>
+                  <td>
+                    You prefer an installed app on{' '}
+                    <a href="https://apps.apple.com/us/app/sport-track-merger/id6736858288">
+                      iPhone
+                    </a>{' '}
+                    or{' '}
+                    <a href="https://play.google.com/store/apps/details?id=com.bvic.sporttrackmerger">
+                      Android
+                    </a>
+                    . Connect Strava, select activities, edit the details and publish the result
+                    directly.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            We build Stitch. We checked the linked tools and listings against{' '}
+            <a href="https://support.strava.com/en-us/articles/15401839-how-do-i-merge-or-combine-activities-on-strava">
+              Strava’s help article
+            </a>
+            , which names FIT File Tools for FIT files and GOTOES for several formats and overlaps.
+          </p>
+        </>
+      ),
+    },
+    {
       id: 'choose',
       title: 'Choose by the result you want',
       body: (
@@ -350,9 +430,10 @@ export const recordingGuides = {
           <dl class="upload-decisions">
             <dt>One activity on your Strava feed</dt>
             <dd>
-              Use <a href={routes.home.href()}>Stitch with Strava</a>. Preview synced activities,
-              keep backups and review every replacement step. Comments and kudos remain attached to
-              the originals and will be lost if you remove them.
+              In <a href={routes.guide.href() + '#phone'}>Stitch</a>, preview the join, choose
+              Continue to upload and save your files and photos. If you’re happy to lose the
+              comments and kudos, delete the originals yourself in Strava. Return to Stitch, confirm
+              removal and choose Verify and upload to Strava.
             </dd>
             <dt>One file with the originals left in place</dt>
             <dd>
@@ -361,8 +442,12 @@ export const recordingGuides = {
             </dd>
             <dt>One private track on your phone</dt>
             <dd>
-              Use the <a href={routes.files.href()}>local GPX merger</a>. There is no sign-in or
-              file upload. It keeps track boundaries and elevation but omits sensor extensions.
+              Use the{' '}
+              <a data-rmx-document href={routes.files.href()}>
+                local GPX merger
+              </a>
+              . There is no sign-in or file upload. It keeps track boundaries and elevation but
+              omits sensor extensions.
             </dd>
             <dt>Two devices recording simultaneously</dt>
             <dd>
@@ -398,8 +483,23 @@ export const recordingGuides = {
       body: (
         <>
           <p>
-            Use the <a href={routes.agents.href() + '#sample-ride'}>interactive sample</a> to see a
-            123 m break between recordings. Try a different pause and see which totals change. No
+            <a
+              href={routes.demo.href() + '?sport=run'}
+              data-funnel="example_click"
+              data-funnel-placement="guide"
+            >
+              Try a split run
+            </a>{' '}
+            or{' '}
+            <a
+              href={routes.demo.href() + '?sport=ride'}
+              data-funnel="example_click"
+              data-funnel-placement="guide"
+            >
+              preview a Garmin ride finished on a phone
+            </a>
+            . Use the <a href={routes.agents.href() + '#sample-ride'}>interactive sample</a> to see
+            a 123 m break between recordings. Try a different pause and see which totals change. No
             account or real activity is needed.
           </p>
           <p>

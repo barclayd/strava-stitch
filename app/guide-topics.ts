@@ -8,7 +8,7 @@ const artwork = {
 export const guideTopics = {
   batteryGuide: {
     ...artwork,
-    updated: '2026-12-14',
+    updated: '2026-12-28',
     path: '/guides/garmin-battery-died',
     label: 'Garmin battery',
     title: 'Garmin Died Mid-Ride? Join the Rest From Your Phone | Stitch',
@@ -16,11 +16,11 @@ export const guideTopics = {
     description:
       'Check whether your Garmin saved the first part, spot an overlap and join the phone recording on Strava. See exactly what a gap does to time and distance.',
     intro:
-      'Yes, if the Garmin saved the first part and your phone recorded the rest. Find both activities on Strava and compare their times. An unrecorded stretch stays missing, even when both ends are on the same road.',
+      'Yes, if the Garmin saved the first part and your phone recorded the rest. Once both rides are on Strava, connect with Strava in Stitch to preview the gap on your phone without exporting files. Any unrecorded stretch stays missing.',
   },
   appleGuide: {
     ...artwork,
-    updated: '2026-12-14',
+    updated: '2026-12-28',
     path: '/guides/combine-apple-watch-workouts',
     label: 'Apple Watch',
     title: 'Combine Apple Watch Workouts on Strava | Stitch',
@@ -28,7 +28,7 @@ export const guideTopics = {
     description:
       'Bring Apple Workout recordings into Strava, check the sport types and join consecutive workouts from your iPhone. Learn what stays in Apple Health.',
     intro:
-      'You can combine two workouts on your iPhone once both appear on Strava. Stitch creates a merged activity for Strava. The two workouts in Apple Fitness and Health remain separate.',
+      'Once both workouts appear on Strava, open Stitch in Safari on your iPhone. Connect with Strava, select both parts and preview the result without exporting files or installing another app. The originals in Apple Fitness and Health stay separate.',
   },
   heartGuide: {
     ...artwork,
@@ -56,7 +56,7 @@ export const guideTopics = {
   },
   stopGuide: {
     ...artwork,
-    updated: '2026-12-14',
+    updated: '2026-12-28',
     path: '/guides/accidentally-stopped-workout',
     label: 'Accidental stop',
     title: 'Accidentally Ended a Workout? Recover the Recorded Parts | Stitch',
@@ -64,19 +64,19 @@ export const guideTopics = {
     description:
       'Work out what you saved after stopping a run, swim or ride. Check the time gap, handle overlapping recordings and combine the parts that still exist.',
     intro:
-      'If you are still moving, start a fresh recording of the same sport when it is safe to do so. Keep the saved part. You can join the recordings later, but a merge cannot retrieve samples the watch never captured.',
+      'If you are still moving, start a fresh recording of the same sport when it is safe to do so. Keep the saved part. Once both are on Strava, select them in Stitch on your phone to check the gap without exporting files. Missing samples stay missing.',
   },
   compareGuide: {
     ...artwork,
-    updated: '2026-12-14',
+    updated: '2026-12-28',
     path: '/guides/compare-strava-merge-methods',
     label: 'Compare methods',
-    title: 'Compare Ways to Merge Strava Activities and GPX Files | Stitch',
-    heading: 'Which way should I combine my activities?',
+    title: 'Stitch vs GOTOES, FIT File Tools and Sport Track Merger',
+    heading: 'Which tool should I use to merge Strava activities?',
     description:
-      'Compare joining synced Strava activities, merging GPX files locally and keeping separate recordings. Choose by privacy, sensor data and the result you need.',
+      'Compare Stitch, GOTOES, FIT File Tools and Sport Track Merger for synced Strava activities, overlapping recordings, local GPX files and phone apps.',
     intro:
-      'For one activity on Strava, start with the synced recordings. For a single track file without signing in, join timed GPX files on your device. Keep the originals separate if preserving their individual comments and kudos matters most.',
+      'Already on Strava? Stitch lets you preview consecutive activities on your phone for free without exporting files or installing an app. If your recordings overlap, you have files on your device or you prefer an installed app, the best starting point changes.',
   },
   duplicateGuide: {
     ...artwork,
@@ -92,6 +92,7 @@ export const guideTopics = {
   },
   indoorGuide: {
     ...artwork,
+    updated: '2026-12-28',
     path: '/guides/combine-indoor-workouts-and-swims',
     title: 'Combine Indoor Workouts and Swims on Strava | Stitch',
     heading: 'Combine indoor workouts and swims without a GPS route',
@@ -103,7 +104,7 @@ export const guideTopics = {
   },
   runGuide: {
     ...artwork,
-    updated: '2026-12-13',
+    updated: '2026-12-28',
     path: '/guides/combine-strava-runs',
     title: 'Combine Two Strava Runs into One | Stitch',
     heading: 'Combine two Strava runs after an accidental stop',
@@ -111,11 +112,11 @@ export const guideTopics = {
     description:
       'Accidentally stopped your watch? Combine two Strava runs for free. See how a three-minute gap affects a 10 km run, its route, elapsed time and pace.',
     intro:
-      'If you ended a run on your watch and recorded the rest as a second activity, Stitch can combine the recorded parts. Select two to eight runs with matching sport types, review the gap, then download the merged file or confirm an upload to Strava.',
+      'Stopped your watch halfway through a run? If both parts are on Strava, open Stitch on your phone and select both runs. Check the gap in the preview. You can send one merged run back to Strava without exporting either part first.',
   },
   rideGuide: {
     ...artwork,
-    updated: '2026-09-20',
+    updated: '2026-12-28',
     path: '/guides/combine-strava-rides',
     title: 'Combine Two Strava Rides into One | Stitch',
     heading: 'Combine a Strava ride split across recordings',
@@ -123,11 +124,11 @@ export const guideTopics = {
     description:
       'Merge Strava rides split by a stop or device restart. Preview the gap, check ride types and sensor limitations, then download or upload with Stitch for free.',
     intro:
-      'A café stop, an accidental finish or restarting a bike computer can leave one outing in separate activities. Stitch joins consecutive rides of the same sport type, keeps the original timestamps and lets you check every gap before uploading.',
+      'One ride saved as two activities? Connect with Strava in your phone’s browser and choose both rides. Stitch lets you preview the gap for free without exporting files or installing an app. Both rides need the same sport type.',
   },
   garminGuide: {
     ...artwork,
-    updated: '2026-12-13',
+    updated: '2026-12-28',
     path: '/guides/merge-garmin-activities-strava',
     title: 'How to Merge Garmin Activities into One Strava Activity | Stitch',
     heading: 'How to merge Garmin activities into one Strava activity',
@@ -135,7 +136,7 @@ export const guideTopics = {
     description:
       'Combine separate Garmin rides or runs into one Strava activity for free. Sync the parts, preview the gaps, save backups and upload the merged activity with Stitch.',
     intro:
-      'Recorded one outing as several Garmin activities? Once each part has synced to Strava, Stitch can merge two to eight recordings of the same sport into one Strava activity, for free.',
+      'Once both Garmin recordings have synced to Strava, open Stitch on your phone and connect with Strava. Select the activities and preview the join. You can combine two to eight recordings of the same sport without exporting FIT files from Garmin Connect.',
   },
 } as const
 

@@ -5,12 +5,25 @@ import type { PageSeo } from '../seo.ts'
 import { guideTopics, guideTopicKeys, type GuideTopic } from '../guide-topics.ts'
 import { guideSections } from './guide-sections.tsx'
 import { GuideActions } from '../ui/guide-actions.tsx'
+import type { ExampleSport } from './sport-examples.ts'
+
+const examples: Partial<Record<GuideTopic, ExampleSport>> = {
+  runGuide: 'run',
+  stopGuide: 'run',
+  appleGuide: 'run',
+  rideGuide: 'ride',
+  batteryGuide: 'ride',
+  garminGuide: 'ride',
+  indoorGuide: 'swim',
+}
 
 export function TopicGuidePage(
   handle: Handle<{ csrf: string; seo: PageSeo; topic: GuideTopic; firstname?: string }>,
 ) {
   return () => {
     const topic = guideTopics[handle.props.topic]
+    const sport = examples[handle.props.topic]
+    const exampleHref = routes.demo.href() + (sport ? '?sport=' + sport : '')
     const sections = guideSections[handle.props.topic]
     return (
       <Shell {...handle.props} analyticsPage={handle.props.topic}>
@@ -26,7 +39,11 @@ export function TopicGuidePage(
             <header class="guide-heading">
               <h1>{topic.heading}</h1>
               <p class="guide-deck">{topic.intro}</p>
-              <GuideActions csrf={handle.props.csrf} firstname={handle.props.firstname} />
+              <GuideActions
+                exampleHref={exampleHref}
+                csrf={handle.props.csrf}
+                firstname={handle.props.firstname}
+              />
               <p class="article-byline">
                 By <a href={routes.support.href()}>Barksoft Ltd.</a>
                 <span aria-hidden="true">·</span>Updated{' '}
@@ -73,7 +90,7 @@ export function TopicGuidePage(
                   </a>
                   <a
                     class="inline-link"
-                    href={routes.demo.href()}
+                    href={exampleHref}
                     data-funnel="example_click"
                     data-funnel-placement="guide"
                   >

@@ -1,4 +1,4 @@
-import { clientEntry, on, type Handle } from 'remix/component'
+import { clientEntry, on, type Handle, type RemixNode } from 'remix/component'
 import { routes } from '../../routes.ts'
 import { RouteMap } from '../../ui/public/route-map.tsx'
 import { colours, labelColours, duration, km, day, time, type ActivitySummary } from './format.ts'
@@ -30,6 +30,77 @@ function overlapReason(activity: ActivitySummary, chosen: ActivitySummary[]) {
     )
   })
   if (part >= 0) return `Overlaps with Part ${part + 1}.`
+}
+
+// Only the no-GPS examples use a timeline in place of a map.
+export function SampleTimeline(handle: Handle<{ activities: ActivitySummary[] }>) {
+  return () => {
+    const [first, second] = handle.props.activities
+    const end = (part: ActivitySummary) =>
+      new Date(Date.parse(part.start) + part.elapsed * 1000).toISOString()
+    return (
+      <figure class="split-run">
+        <ol>
+          {second && (
+            <>
+              <li>
+                <strong>{first.name}</strong>
+                <span>
+                  {time(first.start)}–{time(end(first))}
+                </span>
+              </li>
+              <li>
+                <strong>Break</strong>
+                <span>
+                  {time(end(first))}–{time(second.start)}
+                </span>
+              </li>
+              <li>
+                <strong>{second.name}</strong>
+                <span>
+                  {time(second.start)}–{time(end(second))}
+                </span>
+              </li>
+            </>
+          )}
+        </ol>
+        <figcaption>
+          {second
+            ? 'Recorded without GPS. The FIT file keeps the recorded times and distances.'
+            : 'Choose both recordings to see the timeline.'}
+        </figcaption>
+      </figure>
+    )
+  }
+}
+
+function Selection(
+  handle: Handle<{
+    connected: boolean
+    chosen: ActivitySummary[]
+    csrf: string
+    onSubmit: () => void
+    children: RemixNode
+  }>,
+) {
+  return () => {
+    const { connected, chosen, csrf, onSubmit, children } = handle.props
+    if (!connected) return <div>{children}</div>
+    return (
+      <form
+        data-rmx-document
+        action={routes.stitches.create.href()}
+        method="post"
+        mix={on('submit', onSubmit)}
+      >
+        <input type="hidden" name="_csrf" value={csrf} />
+        {chosen.map((r) => (
+          <input key={r.id} type="hidden" name="activities" value={r.id} />
+        ))}
+        {children}
+      </form>
+    )
+  }
 }
 
 export function WorkspaceContent(
@@ -97,6 +168,7 @@ export function WorkspaceContent(
     const { activities, csrf, connected, page, hasMore } = handle.props
     const selected = currentSelection()
     const chosen = selectedActivities(selected)
+    const noGpsSample = !connected && activities.every((a) => !a.coordinates.length)
     const selectedSport = chosen[0]?.sport
     const showSportHint =
       selectedSport && activities.some((r) => !r.unavailable && r.sport !== selectedSport)
@@ -108,7 +180,10 @@ export function WorkspaceContent(
         <section class="activities" aria-labelledby="activities-title">
           <div class="panel-heading">
             <h2 id="activities-title">
-              {connected ? 'Your activities' : 'Try it with a sample ride'}
+              {connected
+                ? 'Your activities'
+                : 'Try it with a sample ' +
+                  sportLabel(activities[0]?.sport ?? 'Ride').toLowerCase()}
             </h2>
             <span class="count-badge">{activities.length}</span>
           </div>
@@ -149,22 +224,18 @@ export function WorkspaceContent(
             </label>
           ) : (
             <div class="demo-note">
-              EXAMPLE ACTIVITIES <span>Peak District, UK</span>
+              EXAMPLE ACTIVITIES <span>{noGpsSample ? 'No GPS' : 'Peak District, UK'}</span>
             </div>
           )}
-          <form
-            data-rmx-document
-            action={routes.stitches.create.href()}
-            method="post"
-            mix={on('submit', () => {
+          <Selection
+            connected={connected}
+            chosen={chosen}
+            csrf={csrf}
+            onSubmit={() => {
               pending = true
               handle.update()
-            })}
+            }}
           >
-            <input type="hidden" name="_csrf" value={csrf} />
-            {chosen.map((r) => (
-              <input key={r.id} type="hidden" name="activities" value={r.id} />
-            ))}
             <div class="ride-list">
               {visible.map((r) => {
                 const index = chosen.findIndex((c) => c.id === r.id),
@@ -224,9 +295,11 @@ export function WorkspaceContent(
                           {km(r.distance)} <small>km</small>
                         </span>
                         <span>{duration(r.moving)}</span>
-                        <span>
-                          {Math.round(r.elevation)} <small>m ↗</small>
-                        </span>
+                        {!noGpsSample && (
+                          <span>
+                            {Math.round(r.elevation)} <small>m ↗</small>
+                          </span>
+                        )}
                       </p>
                       {reason && (
                         <p class="activity-reason" id={`activity-${r.id}-reason`}>
@@ -324,12 +397,16 @@ export function WorkspaceContent(
                 </a>
               )}
             </div>
-          </form>
+          </Selection>
         </section>
         <section class="visual-panel" aria-label="Your selected activities">
-          <RouteMap
-            tracks={chosen.map((r) => ({ id: r.id, name: r.name, coordinates: r.coordinates }))}
-          />
+          {noGpsSample ? (
+            <SampleTimeline activities={chosen} />
+          ) : (
+            <RouteMap
+              tracks={chosen.map((r) => ({ id: r.id, name: r.name, coordinates: r.coordinates }))}
+            />
+          )}
           <div class="route-summary">
             <div class="summary-number">
               <strong>

@@ -459,7 +459,27 @@ export const guideSections: Record<GuideTopic, Section[]> = {
           <p>
             Stitch keeps the two recorded periods and the five-minute gap. The output uses FIT and
             does not invent coordinates. It does not turn the break into swimming time or recreate
-            pool lengths.
+            pool lengths.{' '}
+            <a
+              href={routes.demo.href() + '?sport=swim'}
+              data-funnel="example_click"
+              data-funnel-placement="guide"
+            >
+              Try the two swims and inspect the FIT file
+            </a>
+            .
+          </p>
+          <p>
+            On a trainer?{' '}
+            <a
+              href={routes.demo.href() + '?sport=indoor'}
+              data-funnel="example_click"
+              data-funnel-placement="guide"
+            >
+              Preview two indoor rides
+            </a>{' '}
+            with 40 minutes of riding and a four-minute break. Both recordings are Virtual Ride, so
+            you can join them without a map.
           </p>
           <p>
             If either entry has only manually entered totals, this example cannot be stitched. If
@@ -503,8 +523,9 @@ export const guideSections: Record<GuideTopic, Section[]> = {
             <li>Sync both recordings to Strava and connect your account to Stitch.</li>
             <li>Select matching sport types and review the times, gap and source totals.</li>
             <li>
-              Download the FIT file, or edit the suggested title and combined descriptions before
-              confirming an upload.
+              Download the FIT file to keep the originals. For a replacement, choose Continue to
+              upload and save your files and photos before deleting the originals yourself in
+              Strava. Return to Stitch, confirm removal and choose Verify and upload to Strava.
             </li>
             <li>Check the new Strava activity and its visibility after processing.</li>
           </ol>
@@ -590,7 +611,14 @@ export const guideSections: Record<GuideTopic, Section[]> = {
             endpoints.
           </p>
           <p>
-            When both parts look right,{' '}
+            <a
+              href={routes.demo.href() + '?sport=run'}
+              data-funnel="example_click"
+              data-funnel-placement="guide"
+            >
+              Preview this 10 km run without an account
+            </a>
+            . When both parts look right,{' '}
             <a href={routes.guide.href() + '#phone'}>follow the phone walkthrough</a> to save your
             file or prepare an upload.
           </p>
@@ -628,10 +656,18 @@ export const guideSections: Record<GuideTopic, Section[]> = {
           <ol>
             <li>Connect Strava and select two to eight matching running activities.</li>
             <li>Review their chronological order, route, gap and totals.</li>
-            <li>Download GPX for complete GPS recordings, or FIT when GPS is missing.</li>
+            <li>To keep both runs on Strava, download the merged GPX or FIT file and stop here.</li>
             <li>
-              To upload, review the suggested title and descriptions, confirm the gaps and check
-              your Strava default visibility.
+              For one run on Strava, check the title, gap and default visibility. Choose{' '}
+              <strong>Continue to upload</strong>. Nothing uploads yet.
+            </li>
+            <li>
+              Save your files and photos. Delete the two originals yourself in Strava only if you’re
+              happy to lose their comments and kudos.
+            </li>
+            <li>
+              Return to Stitch, confirm removal and choose{' '}
+              <strong>Verify and upload to Strava</strong>.
             </li>
           </ol>
           <p>
@@ -640,9 +676,9 @@ export const guideSections: Record<GuideTopic, Section[]> = {
             account, and uploads happen only after you confirm.
           </p>
           <p>
-            Your originals stay in Strava. If the merged upload is flagged as a duplicate, follow
-            the <a href={routes.duplicateGuide.href()}>separate duplicate-upload steps</a> before
-            deciding whether to replace them.
+            If Strava flags the upload,{' '}
+            <a href={routes.duplicateGuide.href()}>check the duplicate message</a> before trying
+            again.
           </p>
         </>
       ),
@@ -763,12 +799,13 @@ export const guideSections: Record<GuideTopic, Section[]> = {
           <p>
             Before uploading, edit the suggested combined title and descriptions if you like.
             Descriptions are placed in chronological order with new lines between them. Check your
-            Strava default visibility, then explicitly confirm the upload.
+            Strava default visibility and choose Continue to upload. Save your files and photos
+            before deleting the original rides yourself in Strava. Return to Stitch, confirm removal
+            and choose Verify and upload to Strava.
           </p>
           <p>
             Stitch is privacy first: your previews are private to your connected account and expire
-            after 24 hours. Your originals stay untouched. If Strava rejects the merged ride as a
-            duplicate, use the{' '}
+            after 24 hours. If Strava rejects the merged ride as a duplicate, use the{' '}
             <a href={routes.duplicateGuide.href()}>backup and duplicate-upload guidance</a> before
             removing anything.
           </p>

@@ -71,25 +71,28 @@ function part(id: number, from: number, to: number, start: number): Recording {
 }
 export const exampleRecords = [part(1, 0, 10, base), part(2, 10, 20, base + 140 * 15 + 188 - 15)]
 export const exampleMerge = merge(exampleRecords)
-export const examplePreview: ExamplePreview = {
-  activities: exampleRecords.map(({ activity, points }) => ({
-    id: activity.id,
-    name: activity.name,
-    description: activity.description ?? '',
-    start: activity.start_date,
-    startUtc: activity.start_date,
-    elapsed: activity.elapsed_time,
-    distance: activity.distance,
-    moving: activity.moving_time,
-    elevation: activity.total_elevation_gain,
-    sport: activity.sport_type,
-    coordinates: points.filter(hasPosition).map((point) => [point.lat, point.lon]),
-  })),
-  title: mergedTitle(exampleMerge),
-  description: mergedDescription(exampleMerge),
-  distance: exampleMerge.distance,
-  moving: exampleMerge.moving,
-  elapsed: exampleMerge.elapsed,
-  elevation: exampleMerge.elevation,
-  gap: { seconds: exampleMerge.joins[0].seconds, metres: exampleMerge.joins[0].metres! },
+export function previewOf(result: ReturnType<typeof merge>): ExamplePreview {
+  return {
+    activities: result.records.map(({ activity, points }) => ({
+      id: activity.id,
+      name: activity.name,
+      description: activity.description ?? '',
+      start: activity.start_date,
+      startUtc: activity.start_date,
+      elapsed: activity.elapsed_time,
+      distance: activity.distance,
+      moving: activity.moving_time,
+      elevation: activity.total_elevation_gain,
+      sport: activity.sport_type,
+      coordinates: points.filter(hasPosition).map((point) => [point.lat, point.lon]),
+    })),
+    title: mergedTitle(result),
+    description: mergedDescription(result),
+    distance: result.distance,
+    moving: result.moving,
+    elapsed: result.elapsed,
+    elevation: result.elevation,
+    gap: { seconds: result.joins[0].seconds, metres: result.joins[0].metres },
+  }
 }
+export const examplePreview = previewOf(exampleMerge)

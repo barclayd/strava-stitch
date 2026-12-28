@@ -2,14 +2,14 @@ import { mergeVideo } from './merge-video.ts'
 
 // Public search identity is fixed; never derive canonical URLs from request headers or activity data.
 export const publicOrigin = 'https://stravastitch.com'
-export const guideUpdated = '2026-12-14'
+export const guideUpdated = '2026-12-28'
 export const guideHeading = 'How to merge Strava activities on your phone or computer'
 export const publicPages = {
   home: {
     path: '/',
     title: 'Combine Strava Activities for Free | Stitch',
     description:
-      'Combine your Strava activities in seconds. Free to use, always. Privacy first: private previews, GPX or FIT downloads, and Strava uploads only when you confirm.',
+      'Already on Strava? Merge two to eight activities on your phone for free. Preview without exporting files or installing an app. Upload only when you confirm.',
     image: '/images/stitch-social.png',
     imageAlt:
       'Stitch: Combine your Strava activities in seconds. Free to use, always. Two activities with the pause preserved.',

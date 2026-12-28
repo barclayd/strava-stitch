@@ -777,3 +777,79 @@ test('App Store links provide public support and privacy choices without signing
   assert.ok(policy.includes('href="/app-privacy"'))
   assert.ok((await (await get('/')).text()).includes('href="/support"'))
 })
+
+test('guide samples use the matching synthetic recordings and offer no real upload', async () => {
+  for (const [key, sport, gap, size, format] of [
+    ['runGuide', 'run', '0:03:00', '10.0', 'GPX'],
+    ['batteryGuide', 'ride', '0:03:45', '49.6', 'GPX'],
+    ['indoorGuide', 'swim', '0:05:00', '1.6', 'FIT'],
+    ['indoorGuide', 'indoor', '0:04:00', '19.0', 'FIT'],
+  ] as const) {
+    const guide = await (await get(guideTopics[key].path)).text()
+    const path = '/example?sport=' + sport
+    assert.ok(guide.includes('href="' + path + '"'))
+    const response = await get(path + '&private-query=do-not-forward')
+    assert.match(response.headers.get('x-robots-tag')!, /noindex/)
+    const html = await response.text()
+    assert.ok(html.includes(gap + ' between activities'))
+    assert.ok(html.includes(size + '<small> km</small>'))
+    assert.ok(html.includes('Download sample ' + format))
+    assert.match(
+      html,
+      /Continue to upload.*Save your files and photos.*I’ve deleted these originals in Strava.*Verify and upload to Strava/s,
+    )
+    assert.doesNotMatch(html, /action="\/stitches|do-not-forward|action="\/example/)
+    const download = '/example/download?sport=' + sport
+    assert.ok(html.includes('href="' + download + '" download'))
+    const file = await get(download)
+    assert.equal(file.status, 200)
+    assert.equal(
+      file.headers.get('content-disposition'),
+      'attachment; filename="stitch-example.' + format.toLowerCase() + '"',
+    )
+    if (format === 'GPX') {
+      const gpx = await file.text()
+      assert.equal(gpx.match(/<trkseg>/g)?.length, 2)
+      const times = [...gpx.matchAll(/<time>([^<]+)<\/time>/g)].map((m) => m[1].slice(11, 19))
+      assert.ok(times.includes(sport === 'run' ? '08:30:00' : '10:42:18'))
+      assert.ok(times.includes(sport === 'run' ? '08:33:00' : '10:46:03'))
+    } else {
+      assert.match(html, /Recorded without GPS/)
+      assert.doesNotMatch(html, /Endpoints are|class="route-map"/)
+      const { Decoder, Stream } = await import('@garmin/fitsdk')
+      const decoder = new Decoder(Stream.fromByteArray(new Uint8Array(await file.arrayBuffer())))
+      assert.ok(decoder.checkIntegrity())
+      const { messages, errors } = decoder.read()
+      assert.deepEqual(errors, [])
+      assert.equal(messages.lapMesgs?.length, 2)
+      const session = messages.sessionMesgs![0]
+      assert.equal(session.sport, sport === 'swim' ? 'swimming' : 'cycling')
+      assert.equal(session.totalTimerTime, 2400)
+      assert.equal(session.totalElapsedTime, sport === 'swim' ? 2700 : 2640)
+      assert.equal(session.totalDistance, Number(size) * 1000)
+      assert.ok(
+        messages.recordMesgs?.every(
+          (r) => r.positionLat === undefined && r.positionLong === undefined,
+        ),
+      )
+    }
+  }
+  for (const query of ['sport=run&sport=ride', 'sport=__proto__', 'sport=unknown']) {
+    for (const path of ['/example', '/example/download']) {
+      assert.equal((await get(path + '?' + query)).status, 404)
+    }
+  }
+})
+test('the comparison documents the alternatives and the limits of the connected workflow', async () => {
+  const html = await (await get(guideTopics.compareGuide.path)).text()
+  for (const site of [
+    'www.fitfiletools.com',
+    'gotoes.org',
+    'www.sporttrackmerger.com',
+    'support.strava.com',
+  ])
+    assert.ok(html.includes('href="https://' + site + '/'))
+  assert.match(html, /Stitch rejects overlaps/)
+  assert.match(html, /direct Strava import/)
+  assert.match(html, /local GPX merger/)
+})

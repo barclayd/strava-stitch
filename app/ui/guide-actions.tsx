@@ -2,7 +2,9 @@ import type { Handle } from 'remix/component'
 import { routes } from '../routes.ts'
 import { StravaConnect } from './strava.tsx'
 
-export function GuideActions(handle: Handle<{ csrf: string; firstname?: string }>) {
+export function GuideActions(
+  handle: Handle<{ csrf: string; firstname?: string; exampleHref?: string }>,
+) {
   return () => (
     <div class="guide-start">
       <div class="guide-start-actions">
@@ -23,7 +25,7 @@ export function GuideActions(handle: Handle<{ csrf: string; firstname?: string }
         )}
         <a
           class="inline-link"
-          href={routes.demo.href()}
+          href={handle.props.exampleHref ?? routes.demo.href()}
           data-funnel="example_click"
           data-funnel-placement="guide_intro"
         >
