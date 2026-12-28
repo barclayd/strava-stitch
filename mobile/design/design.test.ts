@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import sharp from 'sharp'
 import type { StyleSpecification } from 'maplibre-gl'
+import { stitchMark } from '../../app/brand.ts'
 import { basemapPath } from '../../app/maps.ts'
 import { colours, labelColours } from '../../app/actions/public/format.ts'
 import { mapStyle } from '../../app/ui/public/map-style.ts'
@@ -56,6 +57,31 @@ test('native maps retain the web layers, the first-party archive and bundled lab
   const labels = style.layers.filter((layer) => layer.type === 'symbol')
   assert.ok(labels.length > 0)
   for (const layer of labels) assert.deepEqual(layer.layout?.['text-font'], ['DM Sans'])
+})
+
+test('the two routes share one open seam on light and dark backgrounds', async () => {
+  const header = res + '/drawable-xxxhdpi/stitch_mark.png'
+  const icon = design + '/Assets.xcassets/AppIcon.appiconset/Stitch.png'
+  for (const [file, variant] of [
+    [header, 'fill'],
+    [icon, 'onGreen'],
+  ] as const) {
+    const { data, info } = await sharp(file)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    function pixel(x: number, y: number) {
+      const col = Math.floor(info.width * x)
+      const row = Math.floor(info.height * y)
+      const i = (row * info.width + col) * info.channels
+      return '#' + Buffer.from(data.subarray(i, i + 4)).toString('hex')
+    }
+    const background = file === icon ? palette.green + 'ff' : '#00000000'
+    assert.equal(pixel(0.5, 0.5), background)
+    // Sample the solid sections either side of the centre stitch.
+    assert.equal(pixel(0.425, 0.5), stitchMark[0][variant] + 'ff')
+    assert.equal(pixel(0.575, 0.5), stitchMark[1][variant] + 'ff')
+  }
 })
 
 test('app icon is opaque and the Connect with Strava artwork retains its original proportions', async () => {

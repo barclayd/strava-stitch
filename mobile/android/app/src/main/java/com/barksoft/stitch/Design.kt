@@ -18,7 +18,7 @@ object StitchDesign {
     val green = Color(0xFF345E51)
     val orange = Color(0xFFD74B14)
     val paper = Color(0xFFFFFFFF)
-    val brand = Color(0xFF385849)
+    val brand = Color(0xFF345E51)
     val selected = Color(0xFFF6F8F2)
     val selectedBorder = Color(0xFFDFE6D5)
     val unavailable = Color(0xFF707572)

@@ -1,6 +1,7 @@
 import sharp from 'sharp'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { stitchIcon, stitchPaths } from './brand.ts'
 
 // Original code-drawn diagrams only: no athlete data or third-party marks in public artwork.
 function artwork(kind: 'home' | 'guide' | 'illustration'): string {
@@ -18,7 +19,7 @@ function artwork(kind: 'home' | 'guide' | 'illustration'): string {
       <path d="M1050-40c-260 170 290 210 75 400s-95 300 215 250"/>
     </g>
     <g font-family="Arial, Helvetica, sans-serif" fill="#242923">
-      <path d="M83 51H71a7 7 0 0 0 0 14h8a5 5 0 0 1 0 10H67M67 51v8m16 8v8" fill="none" stroke="#345e51" stroke-width="2.7" stroke-linecap="round"/>
+      <g transform="translate(61 49) scale(.26)">${stitchPaths('fill')}</g>
       <text x="100" y="77" font-size="38" font-weight="700" letter-spacing="-2">stitch</text>
       <text x="1138" y="72" text-anchor="end" font-size="17" fill="#345e51">${kind === 'home' ? 'FREE TO USE, ALWAYS.' : 'THE STITCH GUIDE'}</text>
       <text x="62" y="175" font-size="62" font-weight="700" letter-spacing="-2">${title[0]}</text>
@@ -57,7 +58,10 @@ export async function buildImages(directory: string): Promise<void> {
       .png()
       .toFile(join(images, filename))
   }
-  const icon = await readFile('public/favicon.svg')
-  await sharp(icon).resize(96, 96).png().toFile(join(directory, 'favicon-96.png'))
-  await sharp(icon).resize(180, 180).png().toFile(join(directory, 'apple-touch-icon.png'))
+  await sharp(Buffer.from(stitchIcon(96, true)))
+    .png()
+    .toFile(join(directory, 'favicon-96.png'))
+  await sharp(Buffer.from(stitchIcon(180, false)))
+    .png()
+    .toFile(join(directory, 'apple-touch-icon.png'))
 }
