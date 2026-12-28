@@ -81,8 +81,8 @@ export function HomePage(
                   of the same sport and preview the join.
                 </p>
                 <p class="connect-reassurance">
-                  Privacy first. Only you see your previews in Stitch, and nothing uploads until you
-                  confirm. Your originals stay untouched.
+                  Privacy first. Only you see your previews in Stitch. Nothing uploads until you
+                  confirm. Stitch never deletes your originals.
                 </p>
               </div>
               <div class="connect-action">
@@ -161,11 +161,11 @@ export function HomePage(
               <li>
                 <span>03</span>
                 <div>
-                  <h3>Take it all with you</h3>
+                  <h3>Upload to Strava or download</h3>
                   <p>
-                    Download GPX for GPS recordings or FIT for activities without GPS. Confirm a
-                    Strava upload to keep the original sport type. If originals need deleting, you
-                    do that in Strava, and Strava can restore them for 30 days.
+                    Want one activity on Strava? Follow the prompts to back up your originals,
+                    delete them in Strava, then confirm the upload in Stitch. Or keep the originals
+                    and download the merged GPX or FIT file.
                   </p>
                 </div>
               </li>
@@ -252,9 +252,22 @@ export function HomePage(
               <details>
                 <summary>Will Stitch delete my original activities?</summary>
                 <p>
-                  No. Creating a preview leaves your Strava activities intact. If Strava needs the
-                  originals deleted before accepting your stitch, you delete them yourself, and
-                  Strava keeps deleted activities for 30 days in case you want them back.
+                  No. You can preview your merge and download the file without changing anything on
+                  Strava.
+                </p>
+                <p>
+                  To replace the originals, choose <strong>Continue to upload</strong> from your
+                  preview. Nothing uploads yet. Save your files and photos, then delete the
+                  originals yourself in Strava.
+                </p>
+                <p>
+                  Return to Stitch, confirm you’ve deleted them and choose{' '}
+                  <strong>Verify and upload to Strava</strong>. Stitch checks that the originals are
+                  gone before uploading your merged activity.
+                </p>
+                <p>
+                  You can restore deleted activities in Strava for 30 days. Kudos and comments won’t
+                  transfer.
                 </p>
               </details>
               <details>
