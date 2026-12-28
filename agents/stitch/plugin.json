@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "stitch",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Check whether split activities can merge, calculate gaps, choose GPX or FIT and preview a sample ride without signing in.",
   "author": {
     "name": "Barksoft Ltd.",

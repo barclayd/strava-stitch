@@ -27,6 +27,7 @@ for (const mode of ['legacy', { pin: '2026-07-28' }] as const) {
     await client.connect(transport)
     t.after(() => client.close())
     assert.equal(client.getServerVersion()?.version, version)
+    assert.equal(client.getServerVersion()?.title, registry.title)
     const { tools } = await client.listTools()
     assert.deepEqual(tools.map((item) => item.name).sort(), [...publicToolNames].sort())
     assert.ok(
@@ -114,7 +115,7 @@ test('published plugin, skill and MCP discovery documents match the public contr
   const json = (path: string) => JSON.parse(readFileSync(root + path, 'utf8'))
   assert.equal(json('plugin.json').version, version)
   assert.equal(json('mcp.json').mcpServers.stitch.url, endpoint)
-  assert.equal(registry.remotes[0].url, endpoint)
+  assert.deepEqual(registry.remotes, [{ type: 'streamable-http', url: endpoint }])
   assert.equal(manifest.entries[0].url, publicOrigin + service.registry.href())
   const body = readFileSync(root + 'skills/merge-activities/SKILL.md', 'utf8')
   assert.equal(body, skill())

@@ -5,7 +5,7 @@ import { routes } from '../../routes.ts'
 import { exampleMerge } from '../example.ts'
 import { maxPoints, sampleLimit } from '../stitches/merge.ts'
 
-export const version = '1.1.0'
+export const version = '1.1.1'
 export const service = routes.services
 export const endpoint = publicOrigin + service.mcp.href()
 export const docs = publicOrigin + publicPages.agents.path
