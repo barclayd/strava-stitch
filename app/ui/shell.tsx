@@ -1,3 +1,4 @@
+import { stitchMark, stitchViewBox } from '../brand.ts'
 import { guideTopicKeys } from '../guide-topics.ts'
 import type { Handle, RemixNode } from 'remix/component'
 import { routes } from '../routes.ts'
@@ -10,13 +11,10 @@ import type { AnalyticsPage } from '../analytics.ts'
 export function Brand() {
   return () => (
     <a class="brand" href={routes.home.href()} aria-label="Stitch home">
-      <svg width="28" height="32" viewBox="0 0 28 32" fill="none" aria-hidden="true">
-        <path
-          d="M22 4H10a7 7 0 0 0 0 14h8a5 5 0 0 1 0 10H6M6 4v8m16 8v8"
-          stroke="currentColor"
-          stroke-width="2.7"
-          stroke-linecap="round"
-        />
+      <svg width="28" height="32" viewBox={stitchViewBox} aria-hidden="true">
+        {stitchMark.map(({ d, fill }) => (
+          <path d={d} fill={fill} />
+        ))}
       </svg>
       <span>stitch</span>
     </a>

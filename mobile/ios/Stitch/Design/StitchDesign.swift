@@ -14,7 +14,7 @@ enum StitchDesign {
     static let green = rgb(0x345E51)
     static let orange = rgb(0xD74B14)
     static let paper = rgb(0xFFFFFF)
-    static let brand = rgb(0x385849)
+    static let brand = rgb(0x345E51)
     static let selected = rgb(0xF6F8F2)
     static let selectedBorder = rgb(0xDFE6D5)
     static let unavailable = rgb(0x707572)

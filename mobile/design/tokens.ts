@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { stitchMark } from '../../app/brand.ts'
 import { colours, labelColours } from '../../app/actions/public/format.ts'
 
 // Resolve exact selectors in source order at a 390 CSS pixel touch viewport.
@@ -55,7 +56,7 @@ export const palette = {
   green: colour(':root', '--green'),
   orange: colour(':root', '--orange'),
   paper: colour(':root', 'background'),
-  brand: colour('.brand svg'),
+  brand: stitchMark[0].fill,
   selected: colour('.ride-row.selected', 'background'),
   selectedBorder: colour('.ride-row.selected', 'border-color'),
   unavailable: colour('.ride-row.unavailable'),

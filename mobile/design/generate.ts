@@ -3,6 +3,8 @@ import { dirname } from 'node:path'
 import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import sharp from 'sharp'
+import { stitchMark } from '../../app/brand.ts'
+import { stitchIcon, stitchSvg } from '../../scripts/brand.ts'
 import { publicOrigin } from '../../app/seo.ts'
 import { mapStyle } from '../../app/ui/public/map-style.ts'
 import { palette, sizes } from './tokens.ts'
@@ -68,12 +70,7 @@ export async function generate(check: boolean) {
 
   const info = { author: 'xcode', version: 1 }
   emit(assets + '/Contents.json', json({ info }))
-  const brand = read('app/ui/shell.tsx').match(/<a class="brand"[^]*?(<svg [^]*?<\/svg>)/)?.[1]
-  if (!brand) throw Error('No Stitch wordmark found')
-  const svg = brand
-    .replace('aria-hidden="true"', 'xmlns="http://www.w3.org/2000/svg"')
-    .replace('currentColor', palette.brand)
-    .replace(/\s+/g, ' ')
+  emit('public/favicon.svg', stitchIcon(40, true))
   const route = read('app/ui/public/recent-stitch.tsx').match(
     /class="toast-patch"[^]*?<svg [^>]+>([^]*?)<\/svg>/,
   )?.[1]
@@ -84,7 +81,7 @@ export async function generate(check: boolean) {
     <g transform="translate(6.5 6.5) scale(0.833333)" fill="none">${route}</g>
   </svg>`.replace(/\s+/g, ' ')
   const images = [
-    ['StitchMark', 'stitch_mark', svg],
+    ['StitchMark', 'stitch_mark', stitchSvg],
     ['ToastPatch', 'toast_patch', patch],
     ['StravaConnect', 'strava_connect', read('public/strava-connect.svg')],
     ['StravaPoweredBy', 'strava_powered_by', read('public/strava-powered-by.svg')],
@@ -107,15 +104,11 @@ export async function generate(check: boolean) {
     emit(resources + '/drawable-xxxhdpi/' + id + '.png', png)
   }
 
-  // Leave the mask to the operating system. Preserve the favicon's original path.
-  const favicon = read('public/favicon.svg')
-  const mark = favicon.match(/<path d="([^"]+)"/)?.[1]
-  const weight = favicon.match(/stroke-width="([\d.]+)"/)?.[1]
-  if (!mark || !weight) throw Error('No favicon path found')
-  const icon = favicon
-    .replace('rx="10" ', '')
-    .replace('width="40" height="40" viewBox=', 'width="1024" height="1024" viewBox=')
-  const png = await sharp(Buffer.from(icon)).removeAlpha().png().toBuffer()
+  // Leave the mask to the operating system.
+  const png = await sharp(Buffer.from(stitchIcon(1024, false)))
+    .removeAlpha()
+    .png()
+    .toBuffer()
   emit(assets + '/AppIcon.appiconset/Stitch.png', png)
   emit(
     assets + '/AppIcon.appiconset/Contents.json',
@@ -124,13 +117,15 @@ export async function generate(check: boolean) {
       info,
     }),
   )
+  // Centre (50, 56) inside the adaptive icon's 66 dp safe circle on a 108 dp canvas.
   emit(
     resources + '/drawable/stitch_launcher.xml',
     `<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="40" android:viewportHeight="40">
-    <path android:pathData="${mark}" android:strokeColor="#FFFFFF"
-        android:strokeWidth="${weight}" android:strokeLineCap="round" />
+    android:viewportWidth="230" android:viewportHeight="230">
+    <group android:translateX="65" android:translateY="59">
+${stitchMark.map(({ d, onGreen }) => `        <path android:pathData="${d}" android:fillColor="${onGreen}" />`).join('\n')}
+    </group>
 </vector>
 `,
   )
@@ -152,8 +147,7 @@ export async function generate(check: boolean) {
   )
   if (mismatches.length)
     throw Error(
-      'Native design files out of date. Run node mobile/design/generate.ts.\n' +
-        mismatches.join('\n'),
+      'Design files out of date. Run node mobile/design/generate.ts.\n' + mismatches.join('\n'),
     )
 }
 
