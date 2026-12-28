@@ -19,15 +19,15 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
           <header class="guide-heading">
             <h1>{guideHeading}</h1>
             <p class="guide-deck">
-              Already synced both parts of a run or ride to Strava? Open Stitch in your browser to
-              combine two to eight recordings of the same sport for free. You can preview the result
-              without exporting any files first.
+              Already on Strava? Open Stitch in your phone’s browser, connect with Strava and choose
+              two to eight consecutive activities of the same sport. Preview the merge for free
+              without installing an app or exporting files.
             </p>
             <GuideActions csrf={handle.props.csrf} firstname={handle.props.firstname} />
             <p class="article-byline">
               By <a href={routes.support.href()}>Barksoft Ltd.</a>
               <span aria-hidden="true">·</span>Updated{' '}
-              <time dateTime={guideUpdated}>14 December 2026</time>
+              <time dateTime={guideUpdated}>28 December 2026</time>
             </p>
           </header>
           <section class="merge-walkthrough" id="phone" aria-labelledby="quick-start-heading">
@@ -232,7 +232,10 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
                   </table>
                 </div>
                 <p>
-                  For the file-based options, see{' '}
+                  <a href={routes.compareGuide.href()}>
+                    Compare Stitch, GOTOES, FIT File Tools and Sport Track Merger
+                  </a>
+                  . For file-based options, see{' '}
                   <a href="https://support.strava.com/en-us/articles/15401839-how-do-i-merge-or-combine-activities-on-strava">
                     Strava’s merging instructions
                   </a>{' '}

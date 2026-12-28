@@ -9,10 +9,11 @@ import { Session } from 'remix/session'
 import { getCsrfToken } from 'remix/middleware/csrf'
 import { account, jobs } from '../data/store.ts'
 import { listActivities } from '../data/strava.ts'
-import { mergedTitle, toGpx } from './stitches/merge.ts'
+import { downloadFile } from './stitches/export.ts'
+import { sampleFor } from './sport-examples.ts'
 import { activitySummary } from './stitches/summary.ts'
 import type { ActivitySummary } from './public/format.ts'
-import { exampleRecords, exampleMerge, examplePreview } from './example.ts'
+import { examplePreview } from './example.ts'
 import { ExamplePage } from './example-page.tsx'
 import { AppPrivacyPage, SupportPage } from './support-pages.tsx'
 import { TermsPage } from './terms-page.tsx'
@@ -199,14 +200,22 @@ export default createController(routes, {
     stopGuide: guideAction('stopGuide'),
     compareGuide: guideAction('compareGuide'),
     demo(context) {
-      return context.render(<ExamplePage example={examplePreview} csrf={getCsrfToken(context)} />)
+      const sample = sampleFor(context.url.searchParams)
+      if (!sample) return new Response('Example not found', { status: 404 })
+      return context.render(<ExamplePage example={sample.preview} csrf={getCsrfToken(context)} />)
     },
-    demoDownload() {
+    demoDownload(context) {
+      const sample = sampleFor(context.url.searchParams)
+      if (!sample) return new Response('Example not found', { status: 404 })
+      const { data, contentType, format } = downloadFile(
+        sample.result.records,
+        sample.preview.title,
+      )
       track('example_downloaded', 'example')
-      return new Response(toGpx(exampleRecords, mergedTitle(exampleMerge)), {
+      return new Response(data, {
         headers: {
-          'Content-Type': 'application/gpx+xml',
-          'Content-Disposition': 'attachment; filename="stitch-example.gpx"',
+          'Content-Type': contentType,
+          'Content-Disposition': 'attachment; filename="stitch-example.' + format + '"',
         },
       })
     },

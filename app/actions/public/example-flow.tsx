@@ -1,5 +1,5 @@
 import { clientEntry, on, ref, type Handle } from 'remix/component'
-import { WorkspaceContent } from './workspace.tsx'
+import { WorkspaceContent, SampleTimeline } from './workspace.tsx'
 import { RouteMap } from '../../ui/public/route-map.tsx'
 import { ExampleDetails } from '../stitches/public/upload-form.tsx'
 import { StravaConnect } from '../../ui/strava.tsx'
@@ -15,7 +15,8 @@ export type ExamplePreview = {
   moving: number
   elapsed: number
   elevation: number
-  gap: { seconds: number; metres: number }
+  gap: { seconds: number; metres: number | null }
+  sample?: { heading: string; intro: string; format: 'fit' | 'gpx'; download: string }
 }
 
 const steps = ['Choose activities', 'Review the join', 'Bring it together'] as const
@@ -59,6 +60,9 @@ export const ExampleFlow = clientEntry(
 
     return () => {
       const { example, csrf } = handle.props
+      const format = example.sample?.format.toUpperCase() ?? 'GPX'
+      const download = example.sample?.download ?? routes.demoDownload.href()
+      const noGps = example.gap.metres === null
       return (
         <section
           class="example-flow"
@@ -141,7 +145,11 @@ export const ExampleFlow = clientEntry(
           >
             <div class="example-review-grid">
               <div class="review-visual">
-                <RouteMap tracks={example.activities} />
+                {noGps ? (
+                  <SampleTimeline activities={example.activities} />
+                ) : (
+                  <RouteMap tracks={example.activities} />
+                )}
                 <div class="review-stats">
                   <div>
                     <strong>
@@ -158,20 +166,28 @@ export const ExampleFlow = clientEntry(
                     <strong>{duration(example.elapsed)}</strong>
                     <span>Elapsed time</span>
                   </div>
-                  <div>
-                    <strong>
-                      {Math.round(example.elevation)}
-                      <small> m</small>
-                    </strong>
-                    <span>Climbing</span>
-                  </div>
+                  {noGps ? (
+                    <div>
+                      <strong>FIT</strong>
+                      <span>File format</span>
+                    </div>
+                  ) : (
+                    <div>
+                      <strong>
+                        {Math.round(example.elevation)}
+                        <small> m</small>
+                      </strong>
+                      <span>Climbing</span>
+                    </div>
+                  )}
                 </div>
                 <p class="fine-print">Strava may recalculate totals after import.</p>
                 <details class="preservation">
                   <summary>What comes along?</summary>
                   <p>
-                    The original timestamps, GPS route, elevation and available supported sensor
-                    data come along in the download. Missing movement is never invented.
+                    {noGps
+                      ? 'The FIT download keeps both recordings and the pause. No GPS points are added.'
+                      : 'The original timestamps, GPS route, elevation and available supported sensor data come along in the download. Missing movement is never invented.'}
                   </p>
                   <p>
                     Files are reconstructed from Strava data. Photos, kudos, comments, original
@@ -205,8 +221,9 @@ export const ExampleFlow = clientEntry(
                           <div>
                             <strong>{duration(example.gap.seconds)} between activities</strong>
                             <p>
-                              Endpoints are {Math.round(example.gap.metres)} m apart. The gap stays
-                              in elapsed time; no connecting points are added.
+                              {example.gap.metres !== null &&
+                                'Endpoints are ' + Math.round(example.gap.metres) + ' m apart. '}
+                              The gap counts towards elapsed time. No movement is added.
                             </p>
                           </div>
                         </div>
@@ -242,11 +259,11 @@ export const ExampleFlow = clientEntry(
                 </span>
                 <h2>Ready when you are.</h2>
                 <p>
-                  Download the sample GPX to see the combined recording. This example won’t upload
-                  anything to Strava.
+                  Download the sample {format} to see the combined recording. This example won’t
+                  upload anything to Strava.
                 </p>
-                <a class="button button-outline wide" href={routes.demoDownload.href()} download>
-                  Download sample GPX <span aria-hidden="true">↓</span>
+                <a class="button button-outline wide" href={download} download>
+                  Download sample {format} <span aria-hidden="true">↓</span>
                 </a>
                 <h3>Try it with your own activities</h3>
                 <p>
@@ -257,6 +274,29 @@ export const ExampleFlow = clientEntry(
                   <input type="hidden" name="_csrf" value={csrf} />
                   <StravaConnect source="example" />
                 </form>
+                {example.sample && (
+                  <details class="preservation">
+                    <summary>How do I get one activity on Strava?</summary>
+                    <p>
+                      With your own activities, review the gaps and visibility before you choose{' '}
+                      <strong>Continue to upload</strong>. Nothing uploads at this step.
+                    </p>
+                    <img
+                      src="/images/guide-upload-checks.webp"
+                      width="728"
+                      height="354"
+                      loading="lazy"
+                      alt="Example showing the gap and visibility checks before Continue to upload."
+                    />
+                    <p>
+                      Save your files and photos before deleting the originals yourself in Strava.
+                      Their comments and kudos will be lost. Return to Stitch, tick{' '}
+                      <strong>I’ve deleted these originals in Strava</strong> and choose{' '}
+                      <strong>Verify and upload to Strava</strong>.
+                    </p>
+                    <p>To keep both originals, download the merged file instead.</p>
+                  </details>
+                )}
                 <p class="fine-print">
                   Privacy first: only you see your previews in Stitch. Uploads happen only when you
                   confirm, using your Strava account’s default visibility.
@@ -270,8 +310,8 @@ export const ExampleFlow = clientEntry(
           <noscript>
             <p>
               Enable JavaScript to explore the steps. You can still{' '}
-              <a href={routes.demoDownload.href()} download>
-                download the sample GPX
+              <a href={download} download>
+                download the sample {format}
               </a>{' '}
               or <a href={routes.home.href() + '#connect'}>connect Strava from the homepage</a>.
             </p>
