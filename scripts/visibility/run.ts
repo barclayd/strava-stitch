@@ -10,12 +10,14 @@ import { publicOrigin } from '../../app/seo.ts'
 import { guideTopics } from '../../app/guide-topics.ts'
 import { parseRows, parseSearch, report } from './report.ts'
 import { prompts, products } from './cases.ts'
+import { intentPlan, intentReport, intentTemplate, parseIntent } from './intent.ts'
 import { findListing, isCurrentListing, latestListing, registryTerms } from './registry.ts'
 
 const { values } = parseArgs({
   options: {
     out: { type: 'string', default: 'tmp/visibility' },
     rows: { type: 'string' },
+    intent: { type: 'string' },
     search: { type: 'string' },
     prepare: { type: 'boolean' },
   },
@@ -55,12 +57,15 @@ write(
     2,
   ),
 )
+write('intent-questions.json', JSON.stringify(intentPlan, null, 2))
+write('intent-template.json', JSON.stringify(intentTemplate, null, 2))
 if (values.prepare) {
   console.log('Questions and blank scorecard in ' + dir)
   process.exit(0)
 }
 const observations = values.rows ? read(values.rows) : []
 const search = values.search ? read(values.search) : {}
+const intent = parseIntent(values.intent ? read(values.intent) : [])
 const body = report(parseRows(observations), parseSearch(search))
 const headers = { DNT: '1', 'Sec-GPC': '1' }
 const fetchPublic = async (url: string) => {
@@ -178,6 +183,8 @@ const result = [
   '',
   body,
   '',
+  intentReport(intent),
+  '',
   '## Direct service checks',
   '',
   'These calls use known inputs and do not measure assistant tool selection.',
@@ -193,9 +200,11 @@ const path = join(dir, 'report.md')
 if (
   existsSync(path) &&
   ((!values.rows && existsSync(join(dir, 'rows.json'))) ||
+    (!values.intent && existsSync(join(dir, 'intent.json'))) ||
     (!values.search && existsSync(join(dir, 'search.json'))))
 )
   throw Error('Include the existing inputs when rerunning this date.')
+if (values.intent) write('intent.json', JSON.stringify(intent, null, 2))
 if (values.rows) write('rows.json', JSON.stringify(observations, null, 2))
 if (values.search) write('search.json', JSON.stringify(search, null, 2))
 write('report.md', result)

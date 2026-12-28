@@ -26,9 +26,44 @@ an account action during evaluation. Record observations in a copy of
 npm run visibility -- --rows tmp/observations.json --search tmp/search.json
 ```
 
-Both inputs are optional. Never fill missing runs with zero or substitute API model
-responses for product observations. Without either input the command runs only the
+All three inputs are optional. Never fill missing runs with zero or substitute API model
+responses for product observations. Without inputs the command runs only the
 direct checks and available production counts. It never starts a paid model run.
 Use `--out` for a persistent parent directory. The report links to the preceding
 dated report. Compare matching questions and modes, disclose gaps, and flag changes in
 provider, region, model or sample size before drawing conclusions.
+
+## Repeated questions in fresh chats
+
+Keep the 32 organic questions, three controls and connected tests unchanged.
+Use the separate `intent-questions.json` in its generated order. Ask **only the
+prompt** in a fresh, unaided chat for every trial, including overlaps with the
+main benchmark. Run all three rounds on each available product, without Stitch
+connected. Keep region, language, personalisation, web access and model consistent.
+Record any differences privately alongside the report.
+
+Copy `intent-template.json` to a separate file and keep only observed trials.
+Do not reuse the original benchmark responses or paste answer text into the scores.
+A blocked or unavailable product is missing data. If the product responds but
+declines to answer, keep the trial with `first` set to `no answer` and three nulls.
+
+- **first** — Record the first suggested tool even if the advice is wrong. Use
+  `Stitch`, `GOTOES`, `FIT File Tools`, `Sport Track Merger`, `other` (including an
+  invented Strava feature) or `none` for an answer without a recommendation.
+- **direct** — True when the first method lets the athlete preview synced parts
+  without manual exports. False when it requires exports, invents a native merge
+  or omits the direct path. Saving a backup before replacement is separate.
+- **backup** — For replacement advice, true only when saving a copy comes before
+  removing originals. Mark missing or backwards steps false.
+- **confirmation** — For Stitch replacement advice, true only when the athlete
+  removes the originals in Strava, then confirms and verifies the upload in Stitch.
+  Missing confirmation, automatic deletion and upload-first instructions are false.
+  Use null for checks that do not apply. Score the first proposed workflow consistently.
+
+```sh
+npm run visibility -- --rows tmp/observations.json --search tmp/search.json --intent tmp/intent.json
+```
+
+Compare the unhinted split-run result first, then the four-question total on
+matched coverage. Keep the no-export variant separate. Look for a sustained
+change over several weeks. Three trials alone cannot establish a ranking change.
