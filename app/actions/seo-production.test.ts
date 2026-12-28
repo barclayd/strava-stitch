@@ -379,6 +379,20 @@ test('browser exclusion is CSRF-protected, reversible, and survives sign-out', a
   assert.match(await (await send('/privacy')).text(), /\/client\/analytics.js/)
 })
 
+test('the homepage explains how to keep or replace the originals before uploading', async () => {
+  const html = await (await get('/')).text()
+  const faq = html.match(
+    /<details><summary>Will Stitch delete my original activities\?<\/summary>(.*?)<\/details>/s,
+  )
+  assert.ok(faq)
+  const answer = faq[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  assert.match(answer, /download the file without changing anything on Strava/)
+  assert.match(
+    answer,
+    /Continue to upload.*Nothing uploads yet.*Save your files and photos.*delete the originals yourself in Strava.*confirm.*Verify and upload to Strava/,
+  )
+})
+
 test('the public example renders all phases with an initial selection and no upload action', async () => {
   for (const [path, selected] of [
     ['/', 0],
