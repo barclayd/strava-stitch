@@ -22,6 +22,7 @@ await build({
     entry: 'app/actions/public/entry.ts',
     'sample-ride': 'app/actions/agents/public/sample-ride.tsx',
     'gpx-files': 'app/actions/agents/public/gpx-files.tsx',
+    'guide-reader': 'app/actions/public/guide-reader.ts',
     analytics: 'app/actions/public/analytics.ts',
     'recent-stitch': 'app/ui/public/recent-stitch.tsx',
     workspace: 'app/actions/public/workspace.tsx',

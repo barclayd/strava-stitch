@@ -162,12 +162,21 @@ test('public production pages send complete, consistent SEO in the initial HTML'
       assert.doesNotMatch(raw, /aggregateRating|FAQPage|private-id|secret-access/)
       const article = graph.find((item: { '@type': string }) => item['@type'] === 'Article')
       if (article) {
+        assert.deepEqual(article.author, { '@type': 'Person', name: 'Dan Barclay' })
+        assert.equal(article.publisher.name, 'Barksoft Ltd.')
+        assert.match(html, /name="author" content="Dan Barclay"/)
+        assert.match(html, /By <strong>Dan Barclay<\/strong>.*?[1-9]\d* min read/)
+        assert.match(html, /class="guide-meta"><nav .*?<\/nav><span>Updated <time /)
+        assert.match(html, /src="\/client\/guide-reader\.js" defer/)
+        assert.match(html, /class="reading-progress"/)
         const modified = html.match(/property="article:modified_time" content="([^"]+)"/)![1]
         assert.equal(modified, article.dateModified, `${page.path}: article dates agree`)
         const visibleDate = html.match(/<time date[Tt]ime="([^"]+)"/)![1]
         assert.equal(visibleDate, modified.slice(0, 10), `${page.path}: visible date agrees`)
       }
     }
+    if (!page.path.startsWith('/guides/'))
+      assert.doesNotMatch(html, /guide-reader\.js|reading-progress/)
     if (key === 'home' || key === 'files' || key === 'agents') assert.match(html, /modulepreload/)
     else {
       assert.doesNotMatch(html, /modulepreload|src="\/client\/entry.js"/)
@@ -250,7 +259,7 @@ test('analytics supports every page without exposing paths, and respects browser
   assert.equal(response.headers.get('set-cookie'), null)
 })
 
-test('guides offer a native, CSRF-protected opening connection and account-aware return action', async () => {
+test('guides open with a sample and end with a protected connection or return action', async () => {
   const env = await worker.getEnv()
   const session = createSession()
   session.set('athleteId', 7654321)
@@ -277,21 +286,31 @@ test('guides offer a native, CSRF-protected opening connection and account-aware
       .join('; ')
     const anonymous = await page.text()
     const opening = anonymous.match(/<header class="guide-heading">(.*?)<\/header>/s)![1]
-    const form = opening.match(
+    assert.doesNotMatch(opening, /<form/)
+    assert.match(opening, /Try the example/)
+    assert.match(opening, /No account needed/)
+    const sample = opening.match(
+      /href="(\/example[^"]*)" data-funnel="example_click" data-funnel-placement="guide_intro"/,
+    )![1]
+    const closing = /<aside [^>]*class="guide-finish">(.*?)<\/aside>/s
+    const finish = anonymous.match(closing)![1]
+    assert.ok(finish.includes('href="' + sample + '"'))
+    assert.match(finish, /data-funnel="example_click" data-funnel-placement="guide"/)
+    assert.match(finish, /Your originals stay untouched/)
+    assert.ok(anonymous.indexOf('</article>') < anonymous.indexOf(finish))
+    const form = finish.match(
       /<form data-rmx-document method="post" action="\/auth\/strava">(.*?)<\/form>/s,
     )![1]
     const csrf = form.match(/name="_csrf" value="([^"]+)"/)![1]
-    assert.match(form, /name="source" value="guide_intro"/)
-    assert.match(form, /data-funnel="connect_click" data-funnel-placement="guide_intro"/)
+    assert.match(form, /name="source" value="guide"/)
+    assert.match(form, /data-funnel="connect_click" data-funnel-placement="guide"/)
     assert.equal((anonymous.match(/action="\/auth\/strava"/g) ?? []).length, 2)
-    assert.match(opening, /Try the example without an account/)
-    assert.match(opening, /Previewing leaves your originals untouched/)
     const connect = (token: string) =>
       worker.fetch(publicOrigin + '/auth/strava', {
         method: 'POST',
         redirect: 'manual',
         headers: { Cookie: anonymousCookie, Origin: publicOrigin },
-        body: new URLSearchParams({ _csrf: token, source: 'guide_intro' }),
+        body: new URLSearchParams({ _csrf: token, source: 'guide' }),
       })
     assert.equal((await connect('invalid')).status, 403)
     const authorized = await connect(csrf)
@@ -308,12 +327,12 @@ test('guides offer a native, CSRF-protected opening connection and account-aware
     )
     const response = await worker.fetch(publicOrigin + path, { headers: { Cookie: cookie } })
     const connected = await response.text()
-    const connectedOpening = connected.match(/<header class="guide-heading">(.*?)<\/header>/s)![1]
+    const connectedFinish = connected.match(closing)![1]
     assert.equal(response.status, 200)
-    const returnLink = connectedOpening.match(/<a\b[^>]*data-funnel="stitch_click"[^>]*>/)![0]
+    const returnLink = connectedFinish.match(/<a\b[^>]*data-funnel="stitch_click"[^>]*>/)![0]
     assert.match(returnLink, /href="\/"/)
-    assert.match(returnLink, /data-funnel-placement="guide_intro"/)
-    assert.match(connectedOpening, /Return to your activities/)
+    assert.match(returnLink, /data-funnel-placement="guide"/)
+    assert.match(connectedFinish, /Return to your activities/)
     assert.match(connected, /Guide tester/)
     assert.doesNotMatch(connected, /action="\/auth\/strava"|test-access|test-refresh|7654321/)
     assert.match(response.headers.get('x-robots-tag')!, /noindex/)
@@ -507,6 +526,29 @@ test('an athlete session makes every public page unindexable', async () => {
     assert.match(html, /name="robots" content="noindex, nofollow"/)
     assert.doesNotMatch(html, /987654321/)
   }
+})
+
+test('guide contents link to the same sections on phones and desktops', async () => {
+  const minutes: number[] = []
+  for (const path of [
+    publicPages.guide.path,
+    ...guideTopicKeys.map((key) => guideTopics[key].path),
+  ]) {
+    const html = await (await get(path)).text()
+    const contents = [...html.matchAll(/<nav aria-label="On this page"[^>]*>(.*?)<\/nav>/gs)]
+    assert.equal(contents.length, 2)
+    const [phone, desktop] = contents.map((match) =>
+      [...match[1].matchAll(/href="#([^"]+)"/g)].map((item) => item[1]),
+    )
+    assert.ok(phone.length >= 2, path)
+    assert.deepEqual(phone, desktop)
+    assert.equal(new Set(phone).size, phone.length)
+    for (const id of phone) {
+      assert.ok(html.includes('id="' + id + '" tabindex="-1"'), path + '#' + id)
+    }
+    minutes.push(Number(html.match(/(\d+) min read/)![1]))
+  }
+  assert.ok(minutes[0] > Math.min(...minutes.slice(1)))
 })
 
 test('focused guides are discoverable and describe their own article and breadcrumb', async () => {

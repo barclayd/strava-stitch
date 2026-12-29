@@ -7,7 +7,7 @@ export const recordingGuides = {
   batteryGuide: [
     {
       id: 'find-the-save',
-      title: 'Check what survived the shutdown',
+      title: 'Find the saved ride',
       body: (
         <>
           <p>
@@ -28,7 +28,7 @@ export const recordingGuides = {
     },
     {
       id: 'handover',
-      title: 'Check the handover to the phone',
+      title: 'Check when your phone took over',
       body: (
         <>
           <p>
@@ -51,7 +51,7 @@ export const recordingGuides = {
     },
     {
       id: 'check-preview',
-      title: 'Look for a change of sport or sensor',
+      title: 'Check the sport and sensors',
       body: (
         <>
           <p>
@@ -72,7 +72,7 @@ export const recordingGuides = {
   appleGuide: [
     {
       id: 'find-both',
-      title: 'Get both workouts into Strava',
+      title: 'Sync both workouts to Strava',
       body: (
         <>
           <p>
@@ -94,7 +94,7 @@ export const recordingGuides = {
     },
     {
       id: 'example',
-      title: 'One run across two apps',
+      title: 'Check for duplicate recordings',
       body: (
         <>
           <p>
@@ -141,7 +141,7 @@ export const recordingGuides = {
   heartGuide: [
     {
       id: 'readings',
-      title: 'Look for a trace on each recording',
+      title: 'Check both heart rate graphs',
       body: (
         <>
           <p>
@@ -159,7 +159,7 @@ export const recordingGuides = {
     },
     {
       id: 'dropouts',
-      title: 'A strap disconnects halfway through',
+      title: 'What if the strap disconnected?',
       body: (
         <>
           <p>
@@ -178,7 +178,7 @@ export const recordingGuides = {
     },
     {
       id: 'backup',
-      title: 'Choose the right export path',
+      title: 'Save your sensor data',
       body: (
         <>
           <ul>
@@ -208,7 +208,7 @@ export const recordingGuides = {
   fitGuide: [
     {
       id: 'from-device',
-      title: 'Two FIT files in your downloads',
+      title: 'Sync the files to Strava',
       body: (
         <>
           <p>
@@ -258,7 +258,7 @@ export const recordingGuides = {
     },
     {
       id: 'verify',
-      title: 'What to check before replacing the originals',
+      title: 'Check the merged file',
       body: (
         <>
           <p>
@@ -279,61 +279,69 @@ export const recordingGuides = {
   stopGuide: [
     {
       id: 'what-exists',
-      title: 'Count the recordings you still have',
+      title: 'Check what you saved',
       body: (
-        <>
-          <dl class="upload-decisions">
-            <dt>One saved recording</dt>
-            <dd>
-              If you used Pause and Resume, check whether the whole outing is already there. If the
-              second half was never recorded, a merge cannot restore it.
-            </dd>
-            <dt>Two or more saved recordings</dt>
-            <dd>
-              Wait for each part to sync. Check that the sport matches and that each part has timed
-              samples. A manual entry cannot fill a gap.
-            </dd>
-            <dt>A recording on another device</dt>
-            <dd>
-              Compare start and end times. If that device recorded everything, keep the complete
-              copy. Two simultaneous tracks cannot be combined in Stitch.
-            </dd>
-          </dl>
-        </>
+        <dl class="upload-decisions">
+          <dt>Two or more recordings</dt>
+          <dd>
+            Wait for each part to appear on Strava. Check that the sport matches and the times don’t
+            overlap. A Run and a Trail Run count as different sports.
+          </dd>
+          <dt>One recording</dt>
+          <dd>
+            If you used Pause and Resume, the whole outing may already be there. If you stopped
+            recording, check your watch or phone for a second saved activity. A manual entry can’t
+            restore the missing route.
+          </dd>
+          <dt>A second device recorded the whole outing</dt>
+          <dd>
+            Keep the complete version. Merging it with a shorter copy would count part of your
+            outing twice.
+          </dd>
+        </dl>
       ),
     },
     {
       id: 'gap',
-      title: 'Measure the break across midnight',
+      title: 'Check the break between parts',
       body: (
         <>
           <p>
-            Your last sample was at 23:58:40 and your next recording began at 00:01:20 the following
-            day. That is 80 seconds to midnight, then another 80 seconds. The elapsed break is 2
-            minutes 40 seconds. No speed, heart rate or distance is invented for the missing
-            section.
+            Choose the two activities in Stitch and tap <strong>Preview stitched activity</strong>.
+            Check the end of the first recording against the start of the next one on the timeline.
           </p>
           <p>
-            The next sample must be later, even if you stayed in the same place. Two recordings
-            sharing the same second at the join fail the overlap check. Check the clock and time
-            zone on each device before editing a copy.
+            If you stopped at 08:30 and restarted at 08:33, the three minutes count towards elapsed
+            time. Any distance you covered during that break stays unrecorded.
           </p>
+          <details>
+            <summary>What if the break crosses midnight?</summary>
+            <p>
+              From 23:58:40 to 00:01:20 the next day, the break is 2 minutes 40 seconds. Check the
+              date and time zone on both devices if the times look wrong. The second recording must
+              start after the last sample of the first.
+            </p>
+          </details>
         </>
       ),
     },
     {
       id: 'keep',
-      title: 'Recover a file before changing your feed',
+      title: 'Decide what to keep on Strava',
       body: (
         <>
           <p>
-            Select the recordings in Stitch and check the join. Save your backup and photos. If you
-            just want one file for your training log, you can stop there and leave both Strava
-            activities in place.
+            <strong>For one activity on Strava,</strong> check the preview and your default
+            visibility, then choose <strong>Continue to upload</strong>. Save your files and photos
+            first. Kudos and comments won’t transfer.
           </p>
           <p>
-            To replace them, follow the <a href={routes.guide.href()}>upload walkthrough</a>. If a
-            previous upload may still be processing,{' '}
+            Only if you’re ready to replace them, delete the originals yourself in Strava. Return to
+            Stitch, confirm their removal and choose <strong>Verify and upload to Strava</strong>.
+          </p>
+          <p>
+            <strong>To keep both originals,</strong> download the merged file and stop there. If an
+            upload is already in progress,{' '}
             <a href={routes.duplicateGuide.href()}>check its status</a> before retrying or removing
             anything.
           </p>
@@ -344,7 +352,7 @@ export const recordingGuides = {
   compareGuide: [
     {
       id: 'tools',
-      title: 'Compare four ways to merge activities',
+      title: 'Compare the four tools',
       body: (
         <>
           <div
@@ -460,7 +468,7 @@ export const recordingGuides = {
     },
     {
       id: 'same-ride',
-      title: 'Three decisions for the same ride',
+      title: 'A ride recorded on two devices',
       body: (
         <>
           <p>
@@ -479,7 +487,7 @@ export const recordingGuides = {
     },
     {
       id: 'before',
-      title: 'Check the fit before signing in',
+      title: 'Try a sample first',
       body: (
         <>
           <p>

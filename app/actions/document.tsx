@@ -1,7 +1,7 @@
 import type { Handle, RemixNode } from 'remix/component'
 import { css, unsafeHTML } from 'remix/component'
 import { entryHref, entryPreloads, type ClientFeatures } from '../assets.ts'
-import { indexRobots, noIndex, serializeJsonLd, type PageSeo } from '../seo.ts'
+import { guideAuthor, indexRobots, noIndex, serializeJsonLd, type PageSeo } from '../seo.ts'
 import type { AnalyticsPage } from '../analytics.ts'
 import { runtime } from '../data/runtime.ts'
 
@@ -61,6 +61,7 @@ export function Document(handle: Handle<DocumentProps>) {
               <meta name="twitter:description" content={seo.description} />
               <meta name="twitter:image" content={seo.image} />
               <meta name="twitter:image:alt" content={seo.imageAlt} />
+              {seo.type === 'article' && <meta name="author" content={guideAuthor} />}
               {seo.modified && <meta property="article:modified_time" content={seo.modified} />}
               {seo.structuredData && (
                 <script
@@ -94,6 +95,9 @@ export function Document(handle: Handle<DocumentProps>) {
           />
           <title data-rmx-key="page-title">{seo?.title ?? title}</title>
           {head}
+          {seo?.type === 'article' && (
+            <script data-rmx-key="guide-reader" src="/client/guide-reader.js" defer></script>
+          )}
           {(clientFeatures ? entryPreloads[clientFeatures] : []).map((href) => (
             <link
               key={href}

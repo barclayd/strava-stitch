@@ -11,7 +11,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
   garminGuide: [
     {
       id: 'separate-recordings',
-      title: 'One outing, several Garmin recordings',
+      title: 'Check what your Garmin saved',
       body: (
         <>
           <p>
@@ -34,7 +34,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'sync-to-strava',
-      title: 'Get every part from Garmin Connect to Strava',
+      title: 'Sync each part to Strava',
       body: (
         <>
           <p>
@@ -62,7 +62,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'three-part-example',
-      title: 'Example: three Garmin rides become one Strava ride',
+      title: 'How three rides add up',
       body: (
         <>
           <p>
@@ -171,7 +171,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'what-changes',
-      title: 'What happens to the Garmin originals and their data?',
+      title: 'What stays on Garmin?',
       body: (
         <>
           <p>
@@ -199,7 +199,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'compatible-recordings',
-      title: 'Which Garmin activities can you combine?',
+      title: 'Check which sports match',
       body: (
         <>
           <p>
@@ -227,7 +227,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
   duplicateGuide: [
     {
       id: 'uploading-activity',
-      title: 'What to do about “duplicate of an uploading activity”',
+      title: 'Check the upload message',
       body: (
         <>
           <p>
@@ -277,7 +277,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'check-first',
-      title: 'Check whether the upload already succeeded',
+      title: 'Look for the new activity',
       body: (
         <>
           <p>
@@ -296,7 +296,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'why-duplicate',
-      title: 'Why a merged activity can look like a duplicate',
+      title: 'Why Strava sees a duplicate',
       body: (
         <>
           <p>
@@ -323,7 +323,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'backup',
-      title: 'Save what you want before replacing originals',
+      title: 'Back up your originals',
       body: (
         <>
           <p>
@@ -358,7 +358,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'retry',
-      title: 'How to retry a confirmed duplicate in Stitch',
+      title: 'Retry a confirmed duplicate',
       body: (
         <>
           <ol class="article-steps">
@@ -405,7 +405,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
   indoorGuide: [
     {
       id: 'recorded-time',
-      title: 'Recorded timestamps matter more than a map',
+      title: 'Check for recorded times',
       body: (
         <>
           <p>
@@ -428,7 +428,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'pool-example',
-      title: 'Example: a pool swim recorded in two parts',
+      title: 'A swim split into two parts',
       body: (
         <>
           <p>This illustrative session has two Swim activities with recorded timestamps:</p>
@@ -491,7 +491,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'what-carries',
-      title: 'What you keep, and what needs a closer look',
+      title: 'What carries over?',
       body: (
         <>
           <p>
@@ -516,7 +516,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'join',
-      title: 'Join the session with privacy and control',
+      title: 'Review and upload the session',
       body: (
         <>
           <ol>
@@ -542,7 +542,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
   runGuide: [
     {
       id: 'restart',
-      title: 'Record the remaining run, then join the parts',
+      title: 'Restart your recording',
       body: (
         <>
           <p>
@@ -687,7 +687,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
   rideGuide: [
     {
       id: 'consecutive',
-      title: 'Check that your ride recordings are consecutive',
+      title: 'Check the times and ride type',
       body: (
         <>
           <p>
@@ -721,7 +721,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'cafe-example',
-      title: 'Example: a ride split by a café stop',
+      title: 'A ride split by a café stop',
       body: (
         <>
           <div class="table-scroll" role="region" aria-label="Illustrative split ride" tabIndex={0}>
@@ -763,7 +763,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'sensors',
-      title: 'Check sensor data before replacing a ride',
+      title: 'Review your sensor data',
       body: (
         <>
           <p>
@@ -788,7 +788,7 @@ export const guideSections: Record<GuideTopic, Section[]> = {
     },
     {
       id: 'upload',
-      title: 'Review the ride, then choose a download or upload',
+      title: 'Save or upload the ride',
       body: (
         <>
           <p>

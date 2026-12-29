@@ -2,7 +2,8 @@ import { mergeVideo } from './merge-video.ts'
 
 // Public search identity is fixed; never derive canonical URLs from request headers or activity data.
 export const publicOrigin = 'https://stravastitch.com'
-export const guideUpdated = '2026-12-28'
+export const guideAuthor = 'Dan Barclay'
+export const guideUpdated = '2026-12-29'
 export const guideHeading = 'How to merge Strava activities on your phone or computer'
 export const publicPages = {
   home: {
@@ -252,7 +253,7 @@ function guideSchema(page: 'guide' | GuideTopic): Record<string, unknown> {
         url,
         dateModified:
           (page === 'guide' ? guideUpdated : guideTopics[page].updated) + 'T00:00:00+00:00',
-        author: publisher,
+        author: { '@type': 'Person', name: guideAuthor },
         publisher,
         inLanguage: 'en-GB',
         image: {

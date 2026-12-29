@@ -49,6 +49,7 @@ export function Shell(
             How it works
           </a>
           <a
+            data-rmx-document
             class="nav-link"
             href={routes.guide.href()}
             data-funnel="guide_click"
@@ -101,7 +102,12 @@ export function Shell(
         <nav aria-label="Footer">
           <a href={routes.privacy.href()}>Privacy & your data</a>
           <a href={routes.terms.href()}>Terms of service</a>
-          <a href={routes.guide.href()} data-funnel="guide_click" data-funnel-placement="footer">
+          <a
+            data-rmx-document
+            href={routes.guide.href()}
+            data-funnel="guide_click"
+            data-funnel-placement="footer"
+          >
             How to merge activities
           </a>
           <a data-rmx-document href={routes.agents.href()}>
