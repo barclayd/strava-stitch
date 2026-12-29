@@ -135,9 +135,8 @@ export function HomePage(
                 </a>
               </p>
             </div>
-            <ol>
+            <ol role="list">
               <li>
-                <span>01</span>
                 <div>
                   <h3>Choose your activities</h3>
                   <p>
@@ -148,7 +147,6 @@ export function HomePage(
                 </div>
               </li>
               <li>
-                <span>02</span>
                 <div>
                   <h3>Give the join a look</h3>
                   <p>
@@ -158,7 +156,6 @@ export function HomePage(
                 </div>
               </li>
               <li>
-                <span>03</span>
                 <div>
                   <h3>Upload to Strava or download</h3>
                   <p>
