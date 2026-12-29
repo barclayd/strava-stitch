@@ -39,10 +39,9 @@ export function HomePage(
               <span class="together-word">Strava activities in seconds</span>
             </h1>
             <p>
-              A split run. A paused ride. An accidental finish.
-              <br class="desktop-break" /> Stitch activities of the same sport into one merged
-              Strava activity. <strong>Free to use, always.</strong> Privacy first, from preview to
-              upload.
+              A split run. A paused ride. An accidental finish. Stitch activities of the same sport
+              into one merged Strava activity. <strong>Free to use, always.</strong> Privacy first,
+              from preview to upload.
             </p>
           </div>
           <Alert message={p.error} />

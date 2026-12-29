@@ -39,9 +39,13 @@ function property(selector: string, key: string) {
   return value
 }
 function px(selector: string, key: string) {
-  const raw = property(selector, key)
-  if (!/^-?[\d.]+px$/.test(raw)) throw Error('Expected CSS pixels for ' + selector + ' ' + key)
-  return Number(raw.slice(0, -2))
+  const value = property(selector, key)
+  const token = value.match(/^var\((--[\w-]+)\)$/)
+  const raw = token ? property(':root', token[1]) : value
+  const length = raw.match(/^(-?\d+(?:\.\d+)?)(px|rem)$/)
+  if (!length) throw Error('Expected px or rem for ' + selector + ' ' + key)
+  // Resolve rem only for the reference design. Browser and native text settings still scale it.
+  return Number(length[1]) * (length[2] === 'rem' ? 16 : 1)
 }
 function colour(selector: string, key = 'color') {
   const raw = property(selector, key)
@@ -104,8 +108,8 @@ export const sizes = {
   searchRadius: px('.search', 'border-radius'),
   fieldRadius: px('.title-input', 'border-radius'),
   rowRadius: px('.ride-row', 'border-radius'),
-  mapHeight: px('.route-map', 'height'),
-  reviewMapHeight: px('.review-visual .route-map', 'height'),
+  mapHeight: px('.route-map', 'min-height'),
+  reviewMapHeight: px('.review-visual .route-map', 'min-height'),
   rowPadding: px('.ride-row', 'padding'),
   headerHeight: px('.site-header', 'min-height'),
   stepSize: px('.example-steps .step-number', 'height'),

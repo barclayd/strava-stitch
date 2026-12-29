@@ -78,15 +78,15 @@ object StitchDesign {
     val patchSize = 43.dp
     val patchRadius = 13.dp
     val brandSize = 27.sp
-    val heroSize = 39.sp
-    val introSize = 12.sp
-    val stepFontSize = 12.sp
-    val buttonSize = 13.sp
-    val statisticSize = 27.sp
-    val reviewStatisticSize = 23.sp
+    val heroSize = 30.sp
+    val introSize = 14.sp
+    val stepFontSize = 13.sp
+    val buttonSize = 14.sp
+    val statisticSize = 24.sp
+    val reviewStatisticSize = 24.sp
     val rowTitleSize = 15.sp
     val headingSize = 16.sp
-    val reviewSize = 31.sp
+    val reviewSize = 30.sp
 
     const val pressMillis = 140
     val ease = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)

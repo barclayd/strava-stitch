@@ -17,13 +17,27 @@ test('the native themes, assets and licences match their web sources', async () 
   await generate(true)
 })
 
+test('mobile browsers keep the same text scale across orientation changes', () => {
+  const css = readFileSync('public/styles.css', 'utf8')
+  const root = css.match(/:root\s*\{([^}]+)\}/)?.[1] ?? ''
+  assert.match(root, /^\s*-webkit-text-size-adjust:\s*100%;/m)
+  assert.match(root, /^\s*text-size-adjust:\s*100%;/m)
+  assert.doesNotMatch(root, /font-size:\s*[\d.]+px/)
+})
+
 test('the default phone tokens match the computed web layout at 390 CSS pixels', () => {
   assert.equal(sizes.gutter, 18)
   assert.equal(sizes.headerHeight, 80)
   assert.equal(sizes.mapHeight, 300)
   assert.equal(sizes.reviewMapHeight, 310)
   assert.equal(sizes.rowPadding, 18)
-  assert.equal(typography.heroSize, 39)
+  assert.equal(typography.heroSize, 30)
+  assert.equal(typography.introSize, 14)
+  assert.equal(typography.stepFontSize, 13)
+  assert.equal(typography.buttonSize, 14)
+  assert.equal(typography.statisticSize, 24)
+  assert.equal(typography.reviewStatisticSize, 24)
+  assert.equal(typography.reviewSize, 30)
   assert.equal(typography.brandSize, 27)
   assert.equal(typography.rowTitleSize, 15)
   assert.equal(palette.intro, '#6b7562')
