@@ -130,11 +130,11 @@ both the homepage and the standalone example stay separate from real previews an
 downloads. Device counts and event ratios follow. Every event is also broken down
 by page, CTA placement, failure reason and device category. Account and
 dataset settings come from `wrangler.jsonc`.
-Guide introduction buttons use the existing `guide_intro` placement. Their client
-clicks include the specific guide page; OAuth start, success, cancellation, and failure
-events retain this placement through the connection flow. OAuth events still use
-`home` or `workspace` as their page, so filter by placement to count guide-originated
-connections. Header connections retain the separate `header` placement.
+The opening sample uses `guide_intro`. The closing example and connection use `guide`.
+Client clicks include the specific guide page. OAuth events report `home` or
+`workspace` and preserve the placement through the callback. Include historical
+`guide_intro` connections when comparing with the previous layout. Header connections
+retain the separate `header` placement.
 The read token is only used locally; it is not needed by the application to collect events.
 The same queries can be used with the [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/)
 or Cloudflare's supported analytics integrations.
@@ -282,8 +282,6 @@ Cloudflare supplies the timestamp and sampling weight. Page labels are `home`,
 `runGuide`, `rideGuide`, `garminGuide`, and `privacy`. These fixed topic labels distinguish guide
 visits without collecting URLs or search terms. Placement labels are
 `header`, `home`, `example`, `preview`, `guide`, `guide_intro`, `footer`, or `unknown`.
-`guide_intro` identifies the opening actions across the guide pages; existing CTA
-placements and event names are unchanged.
 OAuth keeps the selected placement through the callback so connections can be compared by CTA.
 
 No athlete IDs, job IDs, names, descriptions, GPS, activity types, search terms,

@@ -33,7 +33,10 @@ export function SupportPage(handle: Handle<Props>) {
         <p>
           Choose two to eight recordings of the same sport that don’t overlap. A ride and a virtual
           ride count as different sports. Clear your selection to switch sports. If two devices
-          recorded the same stretch, <a href={routes.duplicateGuide.href()}>check for duplicates</a>{' '}
+          recorded the same stretch,{' '}
+          <a data-rmx-document href={routes.duplicateGuide.href()}>
+            check for duplicates
+          </a>{' '}
           first.
         </p>
         <h2 id="upload">My upload is still processing</h2>
@@ -49,8 +52,11 @@ export function SupportPage(handle: Handle<Props>) {
           them in Strava, you may lose comments and kudos permanently.
         </p>
         <p>
-          Follow the <a href={routes.guide.href()}>step-by-step guide</a> or{' '}
-          <a href={routes.video.href()}>watch two rides become one</a>.
+          Follow the{' '}
+          <a data-rmx-document href={routes.guide.href()}>
+            step-by-step guide
+          </a>{' '}
+          or <a href={routes.video.href()}>watch two rides become one</a>.
         </p>
         <h2 id="contact">Contact and data requests</h2>
         <p>

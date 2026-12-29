@@ -178,6 +178,7 @@ export function HomePage(
                 how to handle duplicate uploads.
               </p>
               <a
+                data-rmx-document
                 class="inline-link"
                 href={routes.guide.href()}
                 data-funnel="guide_click"
@@ -187,6 +188,7 @@ export function HomePage(
               </a>
               <nav class="home-guide-links" aria-label="Find a guide for your activity">
                 <a
+                  data-rmx-document
                   class="inline-link"
                   href={routes.runGuide.href()}
                   data-funnel="guide_click"
@@ -195,6 +197,7 @@ export function HomePage(
                   Fix an accidentally stopped run <span aria-hidden="true">→</span>
                 </a>
                 <a
+                  data-rmx-document
                   class="inline-link"
                   href={routes.rideGuide.href()}
                   data-funnel="guide_click"
@@ -203,6 +206,7 @@ export function HomePage(
                   Combine a split ride <span aria-hidden="true">→</span>
                 </a>
                 <a
+                  data-rmx-document
                   class="inline-link"
                   href={routes.duplicateGuide.href()}
                   data-funnel="guide_click"

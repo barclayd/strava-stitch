@@ -195,7 +195,7 @@ export function AgentsPage(handle: Handle<Props>) {
             <a href={service.requirements.href()}>
               Sports and merge limits <span>JSON ↗</span>
             </a>
-            <a href={routes.compareGuide.href()}>
+            <a data-rmx-document href={routes.compareGuide.href()}>
               Compare merge methods <span>Guide ↗</span>
             </a>
             <a href={service.openapi.href()}>

@@ -282,9 +282,10 @@ and persists through sign-out. Repeat for each browser used for testing.
 ## Search visibility
 
 Public titles, descriptions, canonical URLs, social images, and structured data
-live in `app/seo.ts`. The homepage and merging guide are server-rendered; the guide
-and privacy page load no client JavaScript. Edit the guide in
-`app/actions/guide-page.tsx` and update its visible date and `guideUpdated` only when
+live in `app/seo.ts`. Guides render on the server using `app/ui/guide-article.tsx`. The
+small `guide-reader.js` script enhances section tracking and reading progress. The
+article, contents links and examples work without the Remix client. Edit the main guide
+in `app/actions/guide-page.tsx` and update `guideUpdated` only when
 the content materially changes. `scripts/build-images.ts` generates the share cards
 and icons during the asset build; no athlete data is used in the artwork.
 
