@@ -21,6 +21,14 @@ export function Brand() {
   )
 }
 
+export function BackToStitch(handle: Handle<{ firstname?: string }>) {
+  return () => (
+    <a class="back-link" href={routes.home.href()}>
+      ← {handle.props.firstname ? 'Your Activities' : 'Back to Stitch'}
+    </a>
+  )
+}
+
 export function Shell(
   handle: Handle<{
     children?: RemixNode
@@ -69,7 +77,7 @@ export function Shell(
                     data-funnel="stitch_click"
                     data-funnel-placement="header"
                   >
-                    Return to your activities
+                    Your Activities
                   </a>
                 )}
               <span class="account">

@@ -1,5 +1,5 @@
 import type { Handle } from 'remix/component'
-import { Shell } from '../ui/shell.tsx'
+import { BackToStitch, Shell } from '../ui/shell.tsx'
 import { routes } from '../routes.ts'
 import { publicPages, type PageSeo } from '../seo.ts'
 
@@ -8,9 +8,7 @@ export function TermsPage(handle: Handle<{ csrf: string; firstname?: string; seo
     <Shell {...handle.props} analyticsPage="terms">
       <main id="main" class="prose-page terms-page">
         <header>
-          <a class="back-link" href={routes.home.href()}>
-            ← Back to Stitch
-          </a>
+          <BackToStitch firstname={handle.props.firstname} />
           <h1>Terms of service</h1>
           <p class="terms-date">
             Effective <time dateTime={publicPages.terms.updated}>14 December 2026</time>

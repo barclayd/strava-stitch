@@ -1,5 +1,5 @@
 import type { Handle } from 'remix/component'
-import { Shell } from '../ui/shell.tsx'
+import { BackToStitch, Shell } from '../ui/shell.tsx'
 import { routes } from '../routes.ts'
 import type { PageSeo } from '../seo.ts'
 
@@ -9,9 +9,7 @@ export function PrivacyPage(
   return () => (
     <Shell {...handle.props} title="Your data — Stitch" analyticsPage="privacy">
       <main id="main" class="prose-page">
-        <a class="back-link" href={routes.home.href()}>
-          ← Back to your activities
-        </a>
+        <BackToStitch firstname={handle.props.firstname} />
         <h1>
           Your activities.
           <br />

@@ -181,7 +181,7 @@ export function WorkspaceContent(
           <div class="panel-heading">
             <h2 id="activities-title">
               {connected
-                ? 'Your activities'
+                ? 'Your Activities'
                 : 'Try it with a sample ' +
                   sportLabel(activities[0]?.sport ?? 'Ride').toLowerCase()}
             </h2>

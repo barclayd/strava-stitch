@@ -332,10 +332,21 @@ test('guides open with a sample and end with a protected connection or return ac
     const returnLink = connectedFinish.match(/<a\b[^>]*data-funnel="stitch_click"[^>]*>/)![0]
     assert.match(returnLink, /href="\/"/)
     assert.match(returnLink, /data-funnel-placement="guide"/)
-    assert.match(connectedFinish, /Return to your activities/)
+    assert.match(connectedFinish, />Your Activities </)
+    const header = connected.match(/<header class="site-header">(.*?)<\/header>/s)![1]
+    assert.match(
+      header,
+      /<a [^>]*href="\/"[^>]*data-funnel-placement="header"[^>]*>Your Activities<\/a>/,
+    )
+    assert.doesNotMatch(anonymous, /Your Activities/)
     assert.match(connected, /Guide tester/)
     assert.doesNotMatch(connected, /action="\/auth\/strava"|test-access|test-refresh|7654321/)
     assert.match(response.headers.get('x-robots-tag')!, /noindex/)
+  }
+  for (const path of ['/privacy', '/app-privacy', '/terms', '/support']) {
+    const connected = await worker.fetch(publicOrigin + path, { headers: { Cookie: cookie } })
+    assert.match(await connected.text(), /← Your Activities/)
+    assert.match(await (await get(path)).text(), /← Back to Stitch/)
   }
 })
 
