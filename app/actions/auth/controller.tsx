@@ -11,6 +11,7 @@ import { connectAccount, requestAccess } from './connect.ts'
 import { forgetAccount } from '../../data/store.ts'
 import { placement, type AnalyticsPlacement } from '../../analytics.ts'
 import { track } from '../../data/analytics.ts'
+import { runtime } from '../../data/runtime.ts'
 import { connectionFailureReason, type ConnectionStage } from './connection-failure.ts'
 import { revokeAssistantGrants } from '../../data/oauth.ts'
 import { safeReturn, takeReturn } from './return-to.ts'
@@ -20,11 +21,15 @@ export default createController(routes.auth, {
     connect({ get }) {
       const session = get(Session),
         state = Buffer.from(randomBytes(32)).toString('hex'),
-        source = placement(get(FormData).get('source'))
+        form = get(FormData),
+        source = placement(form.get('source'))
       session.set('oauth', {
         state,
         expires: Date.now() + 600000,
         source,
+        ...(runtime().analytics.enabled && form.get('videoPlayed') === '1'
+          ? { videoPlayed: true }
+          : {}),
         returnTo: takeReturn(session),
       })
       track('strava_connect_started', 'home', source)
@@ -34,7 +39,13 @@ export default createController(routes.auth, {
       const { get, url, request } = context
       const session = get(Session)
       const pending = session.get('oauth') as
-        | { state: string; expires: number; source?: AnalyticsPlacement; returnTo?: string }
+        | {
+            state: string
+            expires: number
+            source?: AnalyticsPlacement
+            returnTo?: string
+            videoPlayed?: boolean
+          }
         | undefined
       const signedIn = typeof session.get('athleteId') === 'number'
       function recover(message: string, retry = true) {
@@ -125,6 +136,7 @@ export default createController(routes.auth, {
         session.regenerateId(true)
         session.set('athleteId', athleteId)
         track('strava_connected', 'workspace', pending.source)
+        if (pending.videoPlayed) track('strava_connected_after_video', 'workspace', pending.source)
         if (!scope.includes('activity:write'))
           track('strava_write_missing', 'workspace', pending.source)
         return redirect(safeReturn(pending.returnTo) ?? routes.home.href(), 303)

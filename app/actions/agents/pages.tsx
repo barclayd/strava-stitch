@@ -17,7 +17,9 @@ export function AgentsPage(handle: Handle<Props>) {
     <Shell {...handle.props} analyticsPage="agents" clientFeatures="agents">
       <main id="main" class="guide-page agent-page">
         <nav class="breadcrumbs" aria-label="Breadcrumb">
-          <a href="/">Stitch</a>
+          <a data-rmx-document href="/">
+            Stitch
+          </a>
           <span aria-hidden="true">/</span>
           <span>AI assistants</span>
         </nav>
@@ -224,7 +226,9 @@ export function FilesPage(handle: Handle<Props>) {
     <Shell {...handle.props} analyticsPage="files" clientFeatures="files">
       <main id="main" class="guide-page agent-page">
         <nav class="breadcrumbs" aria-label="Breadcrumb">
-          <a href="/">Stitch</a>
+          <a data-rmx-document href="/">
+            Stitch
+          </a>
           <span aria-hidden="true">/</span>
           <span>Merge GPX files</span>
         </nav>

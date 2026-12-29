@@ -31,6 +31,28 @@ test('real outcomes stay separate from embedded demos, reconnects, and upload at
     assert.ok(group.every((row) => row.events === 0))
 })
 
+test('homepage playback excludes old video links and keeps connections in the original total', () => {
+  const home = { page: 'home', placement: 'inline_video' }
+  const connection = { page: 'workspace', placement: 'header' }
+  const summary = analyticsSummary([
+    { ...home, event: 'video_click', total: '8' },
+    { ...home, event: 'video_play', total: '6' },
+    { ...home, event: 'video_complete', total: '3' },
+    { ...home, event: 'video_click', placement: 'home', total: 15 },
+    { ...home, event: 'video_play', page: 'workspace', total: 10 },
+    { ...connection, event: 'strava_connected', total: 5 },
+    { ...connection, event: 'strava_connected_after_video', total: 2 },
+  ])
+  assert.deepEqual(
+    summary.video.map((row) => row.events),
+    [8, 6, 3, 2],
+  )
+  assert.equal(
+    summary.acquisition.find((row) => row.step.includes('including reconnects'))?.events,
+    5,
+  )
+})
+
 test('device reports isolate historical events, aggregate placements, and use real server outcomes', () => {
   const row = (
     device: string | undefined,

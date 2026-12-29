@@ -11,7 +11,7 @@ export function page() {
   const context = document.querySelector<HTMLMetaElement>('meta[name="stitch-analytics"]')
   return { context, name: analyticsPages.find((name) => name === context?.content) }
 }
-export function track(event: ClientEvent, source: unknown = 'unknown', reason?: PhotoZipFailure) {
+export function trackedPage() {
   if (typeof document === 'undefined') return
   try {
     const { name } = page()
@@ -22,6 +22,15 @@ export function track(event: ClientEvent, source: unknown = 'unknown', reason?: 
       ('globalPrivacyControl' in navigator && navigator.globalPrivacyControl === true)
     )
       return
+    return name
+  } catch {
+    /* Cookie access can be disabled. */
+  }
+}
+export function track(event: ClientEvent, source: unknown = 'unknown', reason?: PhotoZipFailure) {
+  const name = trackedPage()
+  if (!name) return
+  try {
     // No URL, referrer, cookies, persistent identifiers, or form values accompany the event.
     void fetch('/analytics', {
       method: 'POST',
@@ -32,6 +41,6 @@ export function track(event: ClientEvent, source: unknown = 'unknown', reason?: 
       body: JSON.stringify({ event, page: name, placement: placement(source), reason }),
     }).catch(() => {})
   } catch {
-    /* Cookie access can be disabled. Never interrupt an interaction. */
+    /* Never interrupt an interaction. */
   }
 }

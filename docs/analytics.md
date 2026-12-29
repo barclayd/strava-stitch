@@ -191,6 +191,22 @@ This adds one short label to each existing write, with no additional analytics
 requests or storage lookups. Existing privacy signals and testing exclusions apply.
 Device breakdowns begin after deployment; past events cannot be backfilled.
 
+### Homepage video
+
+`npm run analytics` separates the homepage player from older links and guide visits.
+For placement `inline_video` on `home`, `video_click` counts play requests.
+`video_play` counts the first playing state and `video_complete` counts the first
+ended state after playback starts. Pauses and replays in that player do not increment
+these counts. A blocked player or missing player events can leave a click without a
+start. Reaching the end does not guarantee someone watched every second.
+
+When playback starts, a connection initiated from that page can carry a boolean
+in the existing ten-minute OAuth request. A successful callback then counts
+`strava_connected_after_video` alongside `strava_connected` with the original
+button placement. This is a subset of connections. It does not establish that
+watching caused a connection. No viewer identifier or viewing history is saved.
+Analytics exclusions apply to playback and connection counts.
+
 ## Excluding your own browser when testing
 
 Before testing production, open [Privacy & your data → Interaction counts](https://stravastitch.com/privacy#analytics)

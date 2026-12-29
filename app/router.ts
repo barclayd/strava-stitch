@@ -54,7 +54,9 @@ export const router = createRouter<AppContext>({
         response.headers.set(
           'Content-Security-Policy',
           contentSecurityPolicy({
-            frameSrc: context.url.pathname === routes.video.href() ? videoHost : undefined,
+            frameSrc: [routes.home.href(), routes.video.href()].includes(context.url.pathname)
+              ? videoHost
+              : undefined,
           }),
         )
       return response

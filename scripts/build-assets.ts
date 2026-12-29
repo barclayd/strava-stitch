@@ -27,6 +27,7 @@ await build({
     'recent-stitch': 'app/ui/public/recent-stitch.tsx',
     workspace: 'app/actions/public/workspace.tsx',
     'example-flow': 'app/actions/public/example-flow.tsx',
+    'inline-video': 'app/actions/public/inline-video.tsx',
     'route-map': 'app/ui/public/route-map.tsx',
     'maplibre-worker': 'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs',
     'upload-form': 'app/actions/stitches/public/upload-form.tsx',

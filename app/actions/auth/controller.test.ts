@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createRouter, type RouterTypes } from 'remix/router'
 import { createSession, Session } from 'remix/session'
 import { render } from 'remix/middleware/render'
+import { formData } from 'remix/middleware/form-data'
 import controller from './controller.tsx'
 import { routes } from '../../routes.ts'
 import { createAnalytics } from '../../data/analytics.ts'
@@ -33,6 +34,7 @@ function fixture(headers: Record<string, string> = {}) {
   const router = createRouter<RouterTypes['context']>({
     middleware: [
       render(),
+      formData(),
       (context, next) => {
         context.set(Session, session)
         return next()
@@ -40,13 +42,7 @@ function fixture(headers: Record<string, string> = {}) {
     ],
   })
   router.map(routes.auth, controller)
-  const request = async (params: Record<string, string> = { state, code: 'test-private-code' }) => {
-    const req = new Request(
-      origin + routes.auth.callback.href() + '?' + new URLSearchParams(params),
-      {
-        headers,
-      },
-    )
+  const send = async (req: Request) => {
     return withRuntime(
       {
         config: {
@@ -71,8 +67,55 @@ function fixture(headers: Record<string, string> = {}) {
       () => router.fetch(req),
     )
   }
-  return { request, points, session, store, saved }
+  const request = (params: Record<string, string> = { state, code: 'test-private-code' }) =>
+    send(
+      new Request(origin + routes.auth.callback.href() + '?' + new URLSearchParams(params), {
+        headers,
+      }),
+    )
+  const connect = (videoPlayed?: string) => {
+    const body = new URLSearchParams({ source: 'header' })
+    if (videoPlayed) body.set('videoPlayed', videoPlayed)
+    return send(new Request(origin + routes.auth.connect.href(), { method: 'POST', body, headers }))
+  }
+  return { request, connect, points, session, store, saved }
 }
+
+test('a play flag counts only a confirmed connection and preserves its original placement', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json(tokenResponse))
+  for (const flag of [undefined, 'other', '1']) {
+    const f = fixture()
+    const start = await f.connect(flag)
+    assert.equal(start.status, 303)
+    const state = new URL(start.headers.get('location')!).searchParams.get('state')!
+    assert.equal(f.points.length, 1)
+    assert.equal((await f.request({ state, code: 'test-private-code' })).status, 303)
+    assert.equal(f.session.get('oauth'), undefined)
+    assert.deepEqual(
+      f.points.map((p) => p.blobs?.slice(0, 3)),
+      [
+        ['strava_connect_started', 'home', 'header'],
+        ['strava_connected', 'workspace', 'header'],
+        ...(flag === '1' ? [['strava_connected_after_video', 'workspace', 'header']] : []),
+        ['strava_write_missing', 'workspace', 'header'],
+      ],
+    )
+  }
+  const cancelled = fixture()
+  const start = await cancelled.connect('1')
+  const state = new URL(start.headers.get('location')!).searchParams.get('state')!
+  await cancelled.request({ state, error: 'access_denied' })
+  assert.deepEqual(
+    cancelled.points.map((p) => p.blobs?.[0]),
+    ['strava_connect_started', 'strava_connect_cancelled'],
+  )
+  assert.equal(cancelled.session.get('oauth'), undefined)
+
+  const excluded = fixture({ DNT: '1' })
+  await excluded.connect('1')
+  assert.ok(!Object.hasOwn(excluded.session.get('oauth') as object, 'videoPlayed'))
+  assert.deepEqual(excluded.points, [])
+})
 
 test('OAuth callback records actionable reasons without private response or request data', async (t) => {
   const cases: [ConnectionFailureReason, () => Response | Promise<Response>][] = [

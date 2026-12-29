@@ -128,6 +128,15 @@ export function analyticsSummary(rows: AnalyticsRow[]) {
       { step: 'Uploads started (including retries)', events: count('upload_started') },
       { step: 'Duplicate uploads', events: count('upload_duplicate') },
     ],
+    video: [
+      { step: 'Play clicks', events: count('video_click', 'home', 'inline_video') },
+      { step: 'Playback started', events: count('video_play', 'home', 'inline_video') },
+      { step: 'Reached the end', events: count('video_complete', 'home', 'inline_video') },
+      {
+        step: 'Connected after playback started',
+        events: count('strava_connected_after_video', 'workspace'),
+      },
+    ],
     demo: [
       { step: 'Standalone example page views', events: count('page_view', 'example') },
       { step: 'Example CTA clicks', events: count('example_click') },
