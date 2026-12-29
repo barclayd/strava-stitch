@@ -207,7 +207,7 @@ export function WorkspaceContent(
               <span aria-hidden="true">⌕</span>
               <input
                 type="search"
-                placeholder="Search by name, date, or sport…"
+                placeholder="Name, date or sport…"
                 aria-label="Search activities on this page"
                 value={query}
                 mix={on('input', (e) => {
