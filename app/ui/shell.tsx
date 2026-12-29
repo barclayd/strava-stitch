@@ -10,7 +10,7 @@ import type { AnalyticsPage } from '../analytics.ts'
 
 export function Brand() {
   return () => (
-    <a class="brand" href={routes.home.href()} aria-label="Stitch home">
+    <a data-rmx-document class="brand" href={routes.home.href()} aria-label="Stitch home">
       <svg width="28" height="32" viewBox={stitchViewBox} aria-hidden="true">
         {stitchMark.map(({ d, fill }) => (
           <path d={d} fill={fill} />
@@ -23,7 +23,7 @@ export function Brand() {
 
 export function BackToStitch(handle: Handle<{ firstname?: string }>) {
   return () => (
-    <a class="back-link" href={routes.home.href()}>
+    <a data-rmx-document class="back-link" href={routes.home.href()}>
       ← {handle.props.firstname ? 'Your Activities' : 'Back to Stitch'}
     </a>
   )
@@ -53,7 +53,8 @@ export function Shell(
       <header class="site-header">
         <Brand />
         <nav aria-label="Main navigation">
-          <a class="nav-link" href={routes.home.href() + '#how-it-works'}>
+          {/* A full navigation applies the homepage's video frame policy. */}
+          <a data-rmx-document class="nav-link" href={routes.home.href() + '#how-it-works'}>
             How it works
           </a>
           <a
@@ -72,6 +73,7 @@ export function Shell(
                   handle.props.analyticsPage,
                 ) && (
                   <a
+                    data-rmx-document
                     class="nav-link"
                     href={routes.home.href()}
                     data-funnel="stitch_click"

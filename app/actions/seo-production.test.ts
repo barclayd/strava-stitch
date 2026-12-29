@@ -124,7 +124,9 @@ test('production pages restrict iframe embedding to danbarclay.dev without confl
     )
     assert.deepEqual(
       directives.filter((directive) => directive.startsWith('frame-src')),
-      path === publicPages.video.path ? ['frame-src https://www.youtube-nocookie.com'] : [],
+      path === '/' || path === publicPages.video.path
+        ? ['frame-src https://www.youtube-nocookie.com']
+        : [],
     )
     assert.equal(response.headers.get('x-frame-options'), null)
     assert.ok(directives.includes("script-src 'self'"))
@@ -183,6 +185,21 @@ test('public production pages send complete, consistent SEO in the initial HTML'
       assert.match(html, /src="\/client\/analytics.js"/)
     }
   }
+})
+
+test('the homepage offers a local poster and a native video link before the steps', async () => {
+  const html = await (await get('/')).text()
+  assert.doesNotMatch(html, /<iframe|https:\/\/www\.youtube-nocookie\.com/)
+  const intro = html.split('id="how-it-works"')[1].split('<ol')[0]
+  assert.match(
+    intro,
+    /<a data-rmx-document href="\/videos\/merge-strava-activities" [^>]*class="video-poster"/,
+  )
+  assert.match(intro, /<img src="\/images\/merge-video\.webp" [^>]*loading="lazy"/)
+  assert.match(intro, /<time [^>]*>1:02<\/time>/)
+  assert.match(intro, /href="\/videos\/merge-strava-activities"[^>]*>Video and transcript<\/a>/)
+  const example = await (await get('/example')).text()
+  assert.match(example, /<a data-rmx-document [^>]*href="\/#how-it-works"/)
 })
 
 test('the video page pairs the public advert with a server-rendered transcript', async () => {

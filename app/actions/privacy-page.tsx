@@ -116,6 +116,11 @@ export function PrivacyPage(
           three months.
         </p>
         <p>
+          The homepage loads YouTube only when you press Play. We count video starts and finishes.
+          If you connect to Strava from the same page after playback starts, we count that too. We
+          keep a yes or no flag with the pending connection request for up to ten minutes.
+        </p>
+        <p>
           For up to 30 minutes we use your existing session to remember a broad referral category
           (such as Google or YouTube) and the last Stitch guide you visited. These labels can
           accompany a private preview until it expires. We count its final outcome at expiry,
@@ -130,7 +135,8 @@ export function PrivacyPage(
           <h3>Interaction counts for this browser</h3>
           <p>
             Exclude this browser when testing Stitch, or whenever you prefer not to be counted. This
-            stops page, click, connection, preview, download and upload events from this browser.
+            stops page, click, video, connection, preview, download and upload events from this
+            browser.
           </p>
           <p>
             We save only an exclusion preference in a cookie for one year. It contains no

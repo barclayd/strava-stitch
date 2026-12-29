@@ -14,7 +14,7 @@ export function ExamplePage(handle: Handle<{ csrf: string; example: ExamplePrevi
         analyticsPage="example"
       >
         <main id="main" class="main-content review-main">
-          <a class="back-link" href={routes.home.href()}>
+          <a data-rmx-document class="back-link" href={routes.home.href()}>
             ← Back to Stitch
           </a>
           <div class="review-heading">

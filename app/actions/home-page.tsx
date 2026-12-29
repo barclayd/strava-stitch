@@ -7,6 +7,7 @@ import { routes } from '../routes.ts'
 import { StravaConnect } from '../ui/strava.tsx'
 import type { PageSeo } from '../seo.ts'
 import { ExampleFlow, type ExamplePreview } from './public/example-flow.tsx'
+import { InlineVideo } from './public/inline-video.tsx'
 
 export function HomePage(
   handle: Handle<{
@@ -122,18 +123,8 @@ export function HomePage(
                 <br />
                 Strava activities into one
               </h2>
-              <p>
-                From separate activities to one continuous story, with you in control of every step.{' '}
-                <a
-                  data-rmx-document
-                  class="inline-link"
-                  href={routes.video.href()}
-                  data-funnel="video_click"
-                  data-funnel-placement="home"
-                >
-                  Watch the video (1:02)
-                </a>
-              </p>
+              <p>Watch two recordings become one 26.5&nbsp;km ride.</p>
+              <InlineVideo />
             </div>
             <ol role="list">
               <li>

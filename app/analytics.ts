@@ -127,6 +127,7 @@ export const analyticsPlacements = [
   'guide',
   'guide_intro',
   'video',
+  'inline_video',
   'agents',
   'footer',
   'assistant',
@@ -143,6 +144,8 @@ export const clientEvents = [
   'example_finish_click',
   'guide_click',
   'video_click',
+  'video_play',
+  'video_complete',
   'preview_click',
   'upload_click', // Cached pages before separate confirmation steps.
   'selection_first',
@@ -204,6 +207,7 @@ export type ServerEvent =
   | 'mcp_check'
   | 'strava_connect_started'
   | 'strava_connected'
+  | 'strava_connected_after_video'
   | 'strava_connect_cancelled'
   | 'strava_connect_failed'
   | 'preview_created'

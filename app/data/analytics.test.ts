@@ -61,6 +61,7 @@ test('browser events cannot forge conversions, attach personal data, or post fro
   for (const invalid of [
     { ...point, event: 'upload_completed' },
     { ...point, event: 'strava_connected' },
+    { ...point, event: 'strava_connected_after_video' },
     { ...point, event: 'strava_connect_failed', reason: 'missing_code' },
     { ...point, page: '/stitches/private-id' },
     { ...point, placement: 'private title' },

@@ -577,7 +577,7 @@ export const UploadPanel = clientEntry(
             >
               Check Strava ↗
             </a>
-            <a class="download-link" href={routes.home.href()}>
+            <a data-rmx-document class="download-link" href={routes.home.href()}>
               Return to Stitch
             </a>
           </div>

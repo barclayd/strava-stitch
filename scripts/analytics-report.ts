@@ -25,6 +25,8 @@ if (process.argv.includes('--help')) {
       'Completions per preview',
       created.events ? ((100 * completed.events) / created.events).toFixed(1) + '%' : 'n/a',
     )
+    console.log('Homepage video (connections are included in acquisition above)')
+    console.table(summary.video)
     console.log('Demo exploration (separate from real outcomes):')
     console.table(summary.demo)
     console.log('Client event counts')

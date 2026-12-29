@@ -47,6 +47,11 @@ function artwork(kind: 'home' | 'guide' | 'illustration'): string {
 export async function buildImages(directory: string): Promise<void> {
   const images = join(directory, 'images')
   await mkdir(images, { recursive: true })
+  // Keep the full-resolution JPEG for social sharing on the video page.
+  await sharp(join(images, 'merge-video.jpg'))
+    .resize(1280)
+    .webp({ quality: 90 })
+    .toFile(join(images, 'merge-video.webp'))
   // The reading page uses the small, resolution-independent original; PNGs remain for sharing.
   await writeFile(join(images, 'merge-guide.svg'), artwork('illustration'))
   for (const [kind, filename] of [

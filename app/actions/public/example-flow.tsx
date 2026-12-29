@@ -313,7 +313,11 @@ export const ExampleFlow = clientEntry(
               <a href={download} download>
                 download the sample {format}
               </a>{' '}
-              or <a href={routes.home.href() + '#connect'}>connect Strava from the homepage</a>.
+              or{' '}
+              <a data-rmx-document href={routes.home.href() + '#connect'}>
+                connect Strava from the homepage
+              </a>
+              .
             </p>
           </noscript>
         </section>

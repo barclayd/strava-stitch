@@ -55,7 +55,7 @@ export function StitchPage(
         analyticsPage={demo ? 'example' : 'preview'}
       >
         <main id="main" class="main-content review-main">
-          <a class="back-link" href={routes.home.href()}>
+          <a data-rmx-document class="back-link" href={routes.home.href()}>
             ← Choose activities
           </a>
           <ReviewHeading
