@@ -52,7 +52,7 @@ export default createController(routes.auth, {
               {signedIn ? (
                 <div class="consent-actions">
                   <a class="button button-dark" href={routes.home.href()}>
-                    Back to my activities →
+                    Your Activities →
                   </a>
                 </div>
               ) : retry ? (

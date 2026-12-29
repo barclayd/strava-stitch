@@ -237,7 +237,7 @@ test('a stale callback preserves the newest request and replay cannot connect tw
   assert.equal(f.session.get('oauth'), undefined)
   const replay = await f.request()
   assert.equal(replay.status, 400)
-  assert.match(await replay.text(), /Back to my activities/)
+  assert.match(await replay.text(), /Your Activities →/)
   assert.equal(f.points.at(-1)?.blobs?.[4], 'already_connected')
   assert.equal(exchange.mock.callCount(), 1)
   assert.equal(f.saved.length, 1)

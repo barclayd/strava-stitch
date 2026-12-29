@@ -76,7 +76,7 @@ export function GuideActions(handle: Handle<{ csrf: string; firstname?: string; 
             data-funnel="stitch_click"
             data-funnel-placement="guide"
           >
-            Return to your activities <span aria-hidden="true">→</span>
+            Your Activities <span aria-hidden="true">→</span>
           </a>
         ) : (
           <form data-rmx-document method="post" action={routes.auth.connect.href()}>

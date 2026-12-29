@@ -1,7 +1,7 @@
 import type { Handle } from 'remix/component'
 import { routes } from '../routes.ts'
 import type { PageSeo } from '../seo.ts'
-import { Shell } from '../ui/shell.tsx'
+import { BackToStitch, Shell } from '../ui/shell.tsx'
 
 type Props = { csrf: string; firstname?: string; seo: PageSeo }
 
@@ -10,9 +10,7 @@ export function SupportPage(handle: Handle<Props>) {
     <Shell {...handle.props} analyticsPage="support">
       <main id="main" class="prose-page terms-page">
         <header>
-          <a class="back-link" href={routes.home.href()}>
-            ← Back to Stitch
-          </a>
+          <BackToStitch firstname={handle.props.firstname} />
           <h1>Stitch support</h1>
           <p class="lead">
             Need a hand with a merge? Email{' '}
@@ -82,9 +80,7 @@ export function AppPrivacyPage(handle: Handle<Props>) {
     <Shell {...handle.props} analyticsPage="appPrivacy">
       <main id="main" class="prose-page terms-page">
         <header>
-          <a class="back-link" href={routes.home.href()}>
-            ← Back to Stitch
-          </a>
+          <BackToStitch firstname={handle.props.firstname} />
           <h1>App privacy</h1>
           <p class="lead">
             Try the sample rides or merge GPX files on your device without connecting Strava. Your

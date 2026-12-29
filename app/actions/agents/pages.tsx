@@ -41,7 +41,7 @@ export function AgentsPage(handle: Handle<Props>) {
                 data-funnel="stitch_click"
                 data-funnel-placement="agents"
               >
-                Open Stitch →
+                {handle.props.firstname ? 'Your Activities' : 'Open Stitch'} →
               </a>
               <a data-rmx-document class="inline-link" href={routes.files.href()}>
                 Merge GPX files locally
