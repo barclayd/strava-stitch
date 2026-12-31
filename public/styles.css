@@ -463,10 +463,29 @@ main,
 .workspace {
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
-  gap: 24px;
+  grid-template-areas:
+    'list map'
+    'list preview';
+  /* Keep the button just below the legend even when the list is taller. */
+  grid-template-rows: auto 1fr;
+  column-gap: 24px;
   align-items: start;
 }
+.visual-panel {
+  grid-area: map;
+}
+.preview-action {
+  grid-area: preview;
+  padding: 6px 8px 20px;
+}
+.preview-action .button {
+  /* Keep the action above the fixed corner ribbon. */
+  position: relative;
+  z-index: 4;
+  max-width: 100%;
+}
 .activities {
+  grid-area: list;
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
@@ -696,16 +715,13 @@ main,
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 13px;
 }
-.selection-controls .selected-caption {
-  margin-bottom: 0;
+.selection-controls:not(:last-child) {
+  margin-bottom: 13px;
 }
 .selected-caption {
   font-size: var(--text-label);
   color: #8c9582;
-  display: block;
-  margin-bottom: 13px;
 }
 .route-map {
   min-height: 420px;
@@ -1996,7 +2012,7 @@ main,
   }
   .workspace {
     grid-template-columns: 310px minmax(0, 1fr);
-    gap: 20px;
+    column-gap: 20px;
   }
   .route-summary {
     gap: 18px;
@@ -2064,10 +2080,11 @@ main,
   }
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    gap: 22px;
+    grid-template-areas: 'map' 'list' 'preview';
+    grid-template-rows: auto;
   }
   .visual-panel {
-    grid-row: 1;
+    margin-bottom: 22px;
   }
   .route-map {
     min-height: 350px;
@@ -2085,6 +2102,25 @@ main,
   }
   .activities {
     margin-bottom: 8px;
+  }
+  .activities:has(+ .preview-action) {
+    margin-bottom: 0;
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+  }
+  #stitch-selection .selection-footer {
+    padding-bottom: 13px;
+  }
+  .preview-action {
+    margin-bottom: 8px;
+    padding: 0 20px 20px;
+    border: 1px solid var(--line);
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+  }
+  .preview-action .button {
+    width: 100%;
+    justify-content: space-between;
   }
   .ride-list {
     max-height: 390px;
