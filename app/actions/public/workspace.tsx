@@ -88,6 +88,7 @@ function Selection(
     if (!connected) return <div>{children}</div>
     return (
       <form
+        id="stitch-selection"
         data-rmx-document
         action={routes.stitches.create.href()}
         method="post"
@@ -356,25 +357,7 @@ export function WorkspaceContent(
                 )}
               </div>
               {selectionError && <p role="alert">{selectionError}</p>}
-              {connected ? (
-                <button
-                  class="button button-dark wide"
-                  data-funnel="preview_click"
-                  data-funnel-placement="home"
-                  type="submit"
-                  disabled={selected.size < 2 || pending}
-                >
-                  {pending ? (
-                    <>
-                      <span class="spinner" /> Reading your activities…
-                    </>
-                  ) : (
-                    <>
-                      Preview stitched activity <span>→</span>
-                    </>
-                  )}
-                </button>
-              ) : handle.props.example ? (
+              {connected ? null : handle.props.example ? (
                 <button
                   class="button button-dark wide"
                   data-funnel="example_review_click"
@@ -399,6 +382,28 @@ export function WorkspaceContent(
             </div>
           </Selection>
         </section>
+        {connected && (
+          <div class="preview-action">
+            <button
+              class="button button-dark"
+              form="stitch-selection"
+              data-funnel="preview_click"
+              data-funnel-placement="home"
+              type="submit"
+              disabled={selected.size < 2 || pending}
+            >
+              {pending ? (
+                <>
+                  <span class="spinner" /> Reading your activities…
+                </>
+              ) : (
+                <>
+                  Preview stitched activity <span>→</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
         <section class="visual-panel" aria-label="Your selected activities">
           {noGpsSample ? (
             <SampleTimeline activities={chosen} />
@@ -420,19 +425,19 @@ export function WorkspaceContent(
               <span>Moving time</span>
             </div>
           </div>
-          <div class="route-legend">
-            {chosen.map((r, i) => (
-              <span key={r.id}>
-                <i style={{ background: colours[i] }} />
-                Part {i + 1}
-              </span>
-            ))}
-            <span class="legend-note">
-              {connected
-                ? 'Preview uses Strava’s route summaries.'
-                : 'Illustrative sample · no account needed'}
-            </span>
-          </div>
+          {(!connected || chosen.length > 0) && (
+            <div class="route-legend">
+              {chosen.map((r, i) => (
+                <span key={r.id}>
+                  <i style={{ background: colours[i] }} />
+                  Part {i + 1}
+                </span>
+              ))}
+              {!connected && (
+                <span class="legend-note">Illustrative sample · no account needed</span>
+              )}
+            </div>
+          )}
         </section>
       </div>
     )

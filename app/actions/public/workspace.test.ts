@@ -29,6 +29,22 @@ async function picker(
   return { html, rows }
 }
 
+test('one preview button submits the selection form once a pair is chosen', async () => {
+  for (const selected of [[], [out.id], [back.id, out.id]]) {
+    const { html } = await picker(selected)
+    const form = html.match(/<form\b[^>]*>.*?<\/form>/s)![0]
+    const buttons = html.match(/<button\b[^>]*data-funnel="preview_click"[^>]*>/g) ?? []
+    assert.equal(buttons.length, 1)
+    assert.match(buttons[0], /type="submit"/)
+    assert.equal(buttons[0].includes('disabled'), selected.length < 2)
+    assert.match(form, /id="stitch-selection"/)
+    assert.match(buttons[0], /form="stitch-selection"/)
+    assert.match(form, /name="_csrf" value="test"/)
+    assert.equal(form.match(/name="activities"/g)?.length ?? 0, selected.length)
+    assert.doesNotMatch(html, /route summaries/)
+  }
+})
+
 test('overlap locks use elapsed time and include shared endpoints in either direction', async () => {
   const ride = { ...out, elapsed: 600, moving: 120 }
   const at = (offset: number, elapsed: number) => ({
