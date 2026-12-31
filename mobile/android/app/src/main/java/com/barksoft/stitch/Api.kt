@@ -84,6 +84,27 @@ class Api(private val analytics: () -> Boolean, client: OkHttpClient = OkHttpCli
             wire.decodeFromString<Credentials>(it.string())
         }
 
+    suspend fun bikeTicket(
+        token: String,
+        id: String,
+        signIn: SignIn,
+        title: String,
+        description: String,
+    ): String {
+        val body = mapOf(
+            "state" to signIn.state, "challenge" to signIn.challenge,
+            "title" to title, "description" to description,
+        )
+        return request("/previews/$id/bike-access", token, wire.encodeToString(body)) {
+            wire.decodeFromString<BikeTicket>(it.string()).ticket
+        }
+    }
+
+    suspend fun bikes(token: String, id: String, payload: Map<String, String>) =
+        request("/previews/$id/bikes", token, wire.encodeToString(payload)) {
+            wire.decodeFromString<BikeResponse>(it.string()).bikes
+        }
+
     suspend fun workspace(token: String, page: Int) =
         request("/workspace?page=$page", token) { wire.decodeFromString<Workspace>(it.string()) }
 

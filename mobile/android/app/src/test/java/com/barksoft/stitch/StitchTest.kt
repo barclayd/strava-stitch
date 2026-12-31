@@ -37,6 +37,37 @@ class StitchTest {
     }
 
     @Test
+    fun bikePermissionAndUploadAreOptionalAndSeparateFromLogin() {
+        assertNull(preview.bikes)
+        val signIn = SignIn.create()
+        assertFalse(signIn.authorize(false, "preview").contains("bikes="))
+        val upgrade = signIn.copy(bikePreview = "ride")
+        val cancelled = "com.barksoft.stitch://auth/callback?state=${signIn.state}&error=cancelled"
+        assertTrue(upgrade.skippedBikeAccess(cancelled))
+        assertNull(upgrade.accept(cancelled))
+        assertFalse(signIn.skippedBikeAccess(cancelled))
+        assertFalse(upgrade.skippedBikeAccess(cancelled + "&code=bad"))
+        assertFalse(upgrade.skippedBikeAccess(cancelled.replace(signIn.state, "wrong")))
+        assertThrows(IllegalArgumentException::class.java) {
+            upgrade.authorize(false, "preview", "bad&code=value")
+        }
+        val ticket = "t".repeat(43)
+        val url = upgrade.authorize(false, "preview", ticket)
+        assertTrue(url.endsWith("&bikes=$ticket"))
+        assertFalse(url.contains(signIn.verifier))
+        val picker = wire.decodeFromString<BikePicker>(
+            """{"access":"available","options":[{"label":"Gravel","value":"choice"}],"selected":"choice"}"""
+        )
+        for (removed in listOf(false, true)) {
+            val status = Status("ready", preparation = if (removed) "removed" else null)
+            val form = status.uploadForm("Ride", "", true, true, removed, picker.selected)!!
+            assertEquals("choice", form.bike)
+            assertEquals(if (removed) "removed" else null, form.removal)
+            assertTrue(wire.encodeToString(form).contains("\"bike\":\"choice\""))
+        }
+    }
+
+    @Test
     fun sampleRequiresBothRidesInTimeOrder() {
         val empty = emptyList<Recording>()
         val (first, last) = preview.activities

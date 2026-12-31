@@ -42,7 +42,8 @@ struct SignIn {
     static let scheme = "com.barksoft.stitch"
     let state: String
     let verifier: String
-    let url: URL
+    let challenge: String
+    private(set) var url: URL
 
     private static func encode(_ data: Data) -> String {
         data.base64EncodedString().replacingOccurrences(of: "+", with: "-")
@@ -60,7 +61,7 @@ struct SignIn {
     init(excluded: Bool, source: String) throws {
         state = try Self.nonce()
         verifier = try Self.nonce()
-        let challenge = Self.encode(Data(SHA256.hash(data: Data(verifier.utf8))))
+        challenge = Self.encode(Data(SHA256.hash(data: Data(verifier.utf8))))
         url = StitchAPI.base.appending(path: "authorize").appending(queryItems: [
             URLQueryItem(name: "platform", value: "ios"), URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "challenge", value: challenge),
@@ -68,12 +69,25 @@ struct SignIn {
             URLQueryItem(name: "source", value: source),
         ])
     }
+    mutating func addBikeTicket(_ ticket: String) throws {
+        guard ticket.wholeMatch(of: #/[A-Za-z0-9_-]{43}/#) != nil else {
+            throw StitchError("Couldn’t open your bike list.")
+        }
+        url.append(queryItems: [URLQueryItem(name: "bikes", value: ticket)])
+    }
+
     func code(from url: URL) throws -> String {
         guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false), c.scheme == Self.scheme,
             c.percentEncodedHost == "auth", c.percentEncodedPath == "/callback", c.port == nil, c.user == nil,
             c.password == nil, c.fragment == nil, let items = c.queryItems, items.count == 2,
-            items.first(where: { $0.name == "state" })?.value == state,
-            let code = items.first(where: { $0.name == "code" })?.value,
+            items.first(where: { $0.name == "state" })?.value == state
+        else {
+            throw StitchError("This connection was cancelled or expired. Please try again.")
+        }
+        if items.contains(where: { $0.name == "error" && $0.value == "cancelled" }) {
+            throw CancellationError()
+        }
+        guard let code = items.first(where: { $0.name == "code" })?.value,
             code.wholeMatch(of: #/[A-Za-z0-9_-]{43}/#) != nil
         else {
             throw StitchError("This connection was cancelled or expired. Please try again.")

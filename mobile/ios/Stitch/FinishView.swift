@@ -3,6 +3,7 @@ import SwiftUI
 struct FinishView: View {
     @EnvironmentObject private var model: StitchModel
     @FocusState private var editing: Field?
+    @State private var explainBikes = false
     enum Field { case title, story }
 
     private var canSubmit: Bool {
@@ -30,6 +31,7 @@ struct FinishView: View {
                     TextField("Tell the story of this activity", text: $model.story, axis: .vertical)
                         .lineLimit(2...10).focused($editing, equals: .story)
                 }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 18))
+                if model.preview.canUpload { bikeField }
                 Button {
                     model.showBackup = true
                 } label: {
@@ -106,6 +108,54 @@ struct FinishView: View {
                 })
         }
         .task(id: model.preview.id) { await model.capturePhotos() }
+    }
+
+    @ViewBuilder private var bikeField: some View {
+        if let picker = model.bikes {
+            if picker.access == "available" {
+                let selected = picker.options.first { $0.value == model.bike }?.label ?? ""
+                Menu {
+                    Picker("Bike", selection: $model.bike) {
+                        ForEach(picker.options, id: \.value) { option in
+                            Text(option.label).tag(Optional(option.value))
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        fieldLabel("Bike")
+                        Spacer(minLength: 0)
+                        Text(selected).font(D.font(16, 500)).multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "chevron.up.chevron.down").font(.footnote)
+                    }.foregroundStyle(D.green).padding(16)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 18))
+                }.accessibilityLabel("Bike").accessibilityValue(selected)
+                    .disabled(model.busy || model.sending)
+            } else if picker.access == "request" {
+                Button {
+                    editing = nil
+                    explainBikes = true
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "bicycle")
+                        Text("Choose a bike").font(D.font(16, 650))
+                        Spacer()
+                        Text("Optional").font(D.font(13, 450)).foregroundStyle(Color.stitchText)
+                        Image(systemName: "chevron.right").font(.footnote)
+                    }.foregroundStyle(D.green).padding(16)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 18))
+                }.buttonStyle(.plain).disabled(model.busy || model.sending)
+                    .alert("Show your Strava bikes?", isPresented: $explainBikes) {
+                        Button("Continue to Strava") { Task { await model.chooseBike() } }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Strava requires full profile access to list your bikes. Skip this to keep the automatic choice.")
+                    }
+            } else {
+                Copy(text: "Couldn’t load your bikes. You can still upload with the automatic choice.")
+            }
+        }
+        if let notice = model.bikeNotice { Copy(text: notice) }
     }
 
     private func fieldLabel(_ text: String) -> some View {

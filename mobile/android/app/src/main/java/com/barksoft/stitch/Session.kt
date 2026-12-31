@@ -23,21 +23,37 @@ private fun randomString() =
     base64.encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
 
 @Serializable
-data class SignIn(val state: String, val verifier: String, val expires: Long) {
+data class SignIn(
+    val state: String,
+    val verifier: String,
+    val expires: Long,
+    val bikePreview: String? = null,
+) {
     companion object {
         fun create() = SignIn(randomString(), randomString(), System.currentTimeMillis() + 600_000)
     }
 
-    fun authorize(analytics: Boolean, source: String): String {
-        require(source in setOf("header", "home", "example", "preview"))
-        val challenge =
+    val challenge: String
+        get() =
             base64.encodeToString(
                 MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
             )
-        return "$origin/mobile/v1/authorize?platform=android&state=$state&source=$source&challenge=$challenge&analytics=${if (analytics) 1 else 0}"
+
+    fun authorize(analytics: Boolean, source: String, ticket: String? = null): String {
+        require(source in setOf("header", "home", "example", "preview"))
+        require((ticket == null) == (bikePreview == null))
+        require(ticket == null || Regex("[a-zA-Z0-9_-]{43}").matches(ticket))
+        return "$origin/mobile/v1/authorize?platform=android&state=$state&source=$source&challenge=$challenge&analytics=${if (analytics) 1 else 0}" +
+            (ticket?.let { "&bikes=$it" } ?: "")
     }
 
-    fun accept(url: String): String? = runCatching {
+    fun accept(url: String): String? = callback(url)?.get("code")
+        ?.takeIf { Regex("[a-zA-Z0-9_-]{43}").matches(it) }
+
+    fun skippedBikeAccess(url: String): Boolean =
+        bikePreview != null && callback(url)?.get("error") == "cancelled"
+
+    private fun callback(url: String): Map<String, String>? = runCatching {
         if (url.length > 512) return null
         val uri = URI(url)
         if (
@@ -53,13 +69,8 @@ data class SignIn(val state: String, val verifier: String, val expires: Long) {
                 URLDecoder.decode(it.substringBefore('='), "UTF-8") to
                     URLDecoder.decode(it.substringAfter('=', ""), "UTF-8")
             }
-        if (
-            params.size != 2 ||
-                params.toMap().keys != setOf("code", "state") ||
-                params.toMap()["state"] != state
-        )
-            return null
-        params.toMap()["code"]?.takeIf { Regex("[a-zA-Z0-9_-]{43}").matches(it) }
+        if (params.size != 2 || params.toMap()["state"] != state) return null
+        params.toMap()
     }
         .getOrNull()
 }
@@ -118,17 +129,21 @@ class Session(context: Context) {
             }
     }
 
-    fun begin(source: String): String =
-        SignIn.create().let {
-            save("pending", wire.encodeToString(it))
-            it.authorize(analytics, source)
-        }
+    fun begin(source: String, signIn: SignIn = SignIn.create(), ticket: String? = null): String {
+        val url = signIn.authorize(analytics, source, ticket)
+        save("pending", wire.encodeToString(signIn))
+        return url
+    }
 
-    fun consume(url: String): Map<String, String>? {
+    data class Callback(val payload: Map<String, String>?, val bikePreview: String?)
+
+    fun consume(url: String): Callback? {
         val pending = read<SignIn>("pending") ?: return null
-        val code = pending.accept(url) ?: return null
+        val code = pending.accept(url)
+        if (code == null && !pending.skippedBikeAccess(url)) return null
         check(preferences.edit().remove("pending").commit())
-        return mapOf("code" to code, "verifier" to pending.verifier)
+        val payload = code?.let { mapOf("code" to it, "verifier" to pending.verifier) }
+        return Callback(payload, pending.bikePreview)
     }
 
     fun credentials() =
