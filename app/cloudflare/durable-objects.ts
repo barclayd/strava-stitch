@@ -29,8 +29,8 @@ export class AthleteData extends DurableObject<Env> {
   account() {
     return this.repository.account()
   }
-  saveAccount(value: Account) {
-    this.repository.saveAccount(value)
+  saveAccount(value: Account, expectedConnection?: string) {
+    this.repository.saveAccount(value, expectedConnection)
   }
   forgetAccount() {
     this.repository.forget()

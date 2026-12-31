@@ -12,6 +12,12 @@ Base URL is https://stravastitch.com/mobile/v1. No WebView or cookie jar. Every 
 8. POST /logout {} or POST /disconnect {confirm:"disconnect"} returns {ok:true}. Disconnect is destructive to Stitch data and requires explicit user confirmation.
 9. Anonymous POST /analytics (relative to mobile base) with {event,page,placement} as in app/analytics.ts clientEvents, no token. Suppress when opted out. The server records conversions. Existing public GET https://stravastitch.com/recent-stitch and /example/download also work. Send X-Stitch-Platform and DNT on these requests too.
 
+### Optional bike choice
+
+An uploadable cycling preview can include `bikes: {access:"request"|"available"|"unavailable",options:{label:string,value:string}[],selected:string}`. Hide the field if absent. For available options send the selected opaque value as `bike` on both upload requests. Omit it to retain the automatic behaviour. Options are bound to the connection and preview. Do not log or persist the list.
+
+For `request`, explain the optional full profile permission first. Only on explicit opt-in, generate fresh state and PKCE as above and POST /previews/:id/bike-access with {state,challenge,title,description} using the active app session. Add the returned one-use ticket as `bikes` on /authorize with the matching platform, state and challenge. Verify the callback as usual and POST {code,verifier} to /previews/:id/bikes with the same app session to receive {bikes?}. Keep the current session and preview throughout, including on cancellation. Never start an upload on return.
+
 Activity = {id:number,name:string,start:string,startUtc:string,elapsed:number,distance:number,moving:number,elevation:number,sport:string,unavailable?:string,coordinates:[number,number][]}. IDs are 64-bit integers. Coordinates are latitude, longitude. Times are ISO strings (start displays local clock, startUtc for comparison). Durations in seconds, distances in metres.
 Status = {state:string,activityId?:number,removalConfirmed?:boolean,preparation?:"present"|"removed"|"unverified",error?:string,title?:string}. States match app/data/store.ts.
 Preview = Status plus {id:string,title:string,description:string,expires:number,canUpload:boolean,format:"gpx"|"fit",distance:number,moving:number,elapsed:number,elevation:number,pointCount:number,activities:Activity[],joins:{seconds:number,metres:number|null}[]}. Expires in Unix milliseconds. No code should assume optional fields exist. The API sends no Strava credentials to the app.

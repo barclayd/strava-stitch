@@ -68,6 +68,7 @@ button:disabled {
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
+.bike-picker select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
   outline: 3px solid #9ab4a5;
@@ -1610,6 +1611,34 @@ main,
   width: fit-content;
   margin: 20px auto 0;
   font-size: var(--text-label);
+}
+.bike-picker {
+  scroll-margin-top: 24px;
+}
+.bike-picker summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: var(--text-ui);
+}
+.bike-picker details[open] > * + * {
+  margin-top: 10px;
+}
+.bike-picker select.title-input {
+  appearance: none;
+  max-width: 100%;
+  padding-right: 40px;
+  font-family: inherit;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23345e51' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 14px center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+}
+@media (forced-colors: active) {
+  .bike-picker select.title-input {
+    appearance: auto;
+    background-image: none;
+  }
 }
 .activity-fields {
   display: grid;

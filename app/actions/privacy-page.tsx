@@ -65,6 +65,11 @@ export function PrivacyPage(
           distance, and temperature samples. Upload permission lets Stitch create an activity after
           you explicitly confirm. Strava does not provide activity deletion through its API.
         </p>
+        <p>
+          Choosing a bike is optional. Strava requires full profile access to share your bike list.
+          We use the list to show your bikes and apply your choice to the new ride. We don’t store
+          the full profile or bike list. Your selection stays with the encrypted preview.
+        </p>
         <h2>What we keep</h2>
         <p>
           Cloudflare hosts Stitch and its encrypted storage. We keep your athlete ID, first name,

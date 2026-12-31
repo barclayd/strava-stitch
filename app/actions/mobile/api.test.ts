@@ -31,6 +31,7 @@ const env = await worker.getEnv()
 const origin = 'http://localhost:44100',
   base = origin + '/mobile/v1'
 const original = globalThis.fetch
+let bikeAccess = false
 let owner = 43,
   write = true,
   removed = false,
@@ -59,13 +60,25 @@ globalThis.fetch = async (input, init) => {
     exchanges++
     return Response.json({
       athlete: { id: owner, firstname: 'Sam' },
-      scope: 'read,activity:read_all' + (write ? ',activity:write' : ''),
+      scope:
+        'read,activity:read_all' +
+        (write ? ',activity:write' : '') +
+        (bikeAccess ? ',profile:read_all' : ''),
       access_token: 'private-access-' + owner,
       refresh_token: 'private-refresh',
       expires_at: Date.now() / 1000 + 3600,
     })
   }
   const caller = Number(new Headers(init?.headers).get('Authorization')?.split('-').at(-1))
+  if (url.pathname === '/api/v3/athlete')
+    return Response.json({
+      id: caller,
+      bikes: [
+        { id: 'b900', name: 'Road bike' },
+        { id: 'b901', name: 'Gravel bike' },
+      ],
+      weight: 77,
+    })
   if (url.pathname === '/api/v3/athlete/activities')
     return Response.json(
       url.searchParams.get('page') === '2'
@@ -148,6 +161,7 @@ async function start(platform = 'ios', analytics = '0') {
   assert.equal(res.status, 303)
   const Cookie = res.headers.getSetCookie()[0].split(';')[0]
   const location = new URL(res.headers.get('Location')!)
+  assert.doesNotMatch(location.searchParams.get('scope')!, /profile/)
   assert.equal(location.origin, 'https://www.strava.com')
   assert.equal(location.searchParams.get('redirect_uri'), base + '/callback')
   const csrf = location.searchParams.get('state')!
@@ -432,6 +446,87 @@ test('mobile interaction counts reject private fields, forged outcomes, browser 
   assert.equal((await request('/analytics', nonce(), event)).status, 400)
   assert.equal((await request('/analytics', undefined, event, 'bad')).status, 403)
 })
+test('mobile bike consent is optional, single-use and restricted to the connected rider and preview', async () => {
+  for (const platform of ['ios', 'android']) {
+    owner = platform === 'ios' ? 181 : 182
+    const token = await login(platform)
+    const call = (path: string, body?: unknown) => request(path, token, body, platform)
+    const preview = (await (await call('/previews', { activities: ['101', '102'] })).json()) as {
+      id: string
+      bikes: { access: string }
+    }
+    assert.equal(preview.bikes.access, 'request')
+    const path = '/previews/' + preview.id
+    const state = nonce(),
+      verifier = nonce()
+    const challenge = createHash('sha256').update(verifier).digest('base64url')
+    const draft = { title: 'Edited ride', description: 'Good morning' }
+    const first = await call(path + '/bike-access', { state, challenge, ...draft })
+    const skipped = (await first.json()) as { ticket: string }
+    const start = await worker.fetch(
+      base +
+        '/authorize?' +
+        new URLSearchParams({ platform, challenge, state, bikes: skipped.ticket }),
+      { redirect: 'manual' },
+    )
+    const csrf = new URL(start.headers.get('location')!).searchParams.get('state')
+    const cancelled = await worker.fetch(
+      base + '/callback?state=' + csrf + '&error=access_denied',
+      {
+        headers: { Cookie: start.headers.getSetCookie()[0].split(';')[0] },
+        redirect: 'manual',
+      },
+    )
+    assert.match(cancelled.headers.get('location')!, /error=cancelled/)
+    const unchanged = (await (await call(path)).json()) as typeof preview & { title: string }
+    assert.equal(unchanged.title, draft.title)
+    assert.equal(unchanged.bikes.access, 'request')
+    const t = await call(path + '/bike-access', { state, challenge, ...draft })
+    const { ticket } = (await t.json()) as { ticket: string }
+    assert.equal(ticket.length, 43)
+    const url =
+      base +
+      '/authorize?' +
+      new URLSearchParams({ platform, challenge, state, bikes: ticket, source: 'preview' })
+    const response = await worker.fetch(url, { redirect: 'manual' })
+    const location = new URL(response.headers.get('location')!)
+    assert.match(location.searchParams.get('scope')!, /profile:read_all/)
+    const replay = await worker.fetch(url, { redirect: 'manual' })
+    assert.match(replay.headers.get('location')!, /error=expired/)
+    const Cookie = response.headers.getSetCookie()[0].split(';')[0]
+    bikeAccess = true
+    const result = await worker.fetch(
+      base + '/callback?state=' + location.searchParams.get('state') + '&code=synthetic',
+      { headers: { Cookie }, redirect: 'manual' },
+    )
+    bikeAccess = false
+    const code = new URL(result.headers.get('location')!).searchParams.get('code')
+    assert.ok(code)
+    assert.equal((await call(path + '/bikes', { code, verifier: nonce() })).status, 400)
+    const list = await call(path + '/bikes', { code, verifier })
+    assert.equal(list.status, 200)
+    const raw = await list.text()
+    assert.doesNotMatch(raw, /weight|b900|b901|gear_id|private-access/)
+    const { bikes } = JSON.parse(raw)
+    assert.equal(bikes.selected, 'default')
+    assert.equal(bikes.options[2].label, 'Gravel bike')
+    assert.equal((await call(path + '/bikes', { code, verifier })).status, 400)
+    assert.equal(((await (await call(path)).json()) as { title: string }).title, draft.title)
+    const form = { ...draft, confirm: 'upload', gaps: 'reviewed', bike: bikes.options[2].value }
+    await call(path + '/upload', form)
+    const repository = env.ATHLETES.getByName(String(owner))
+    assert.equal((await repository.job(preview.id, owner))?.bikeChoice, 'b901')
+    removed = true
+    try {
+      const uploaded = await call(path + '/upload', { ...form, removal: 'removed' })
+      assert.equal(uploaded.status, 200)
+      assert.equal((await repository.job(preview.id, owner))?.pendingBike?.id, 'b901')
+    } finally {
+      removed = false
+    }
+  }
+})
+
 test('the native picker and preview match the web example and mobile response contract', () => {
   const fixture = (name: string) =>
     JSON.parse(readFileSync('mobile/fixtures/' + name + '.json', 'utf8'))

@@ -26,6 +26,7 @@ export type Job = {
   state: 'ready' | 'submitting' | 'processing' | 'duplicate' | 'failed' | 'unknown' | 'complete'
   uploadId?: number
   activityId?: number
+  bikeChoice?: string
   pendingBike?: { id: string; sourceIds: number[]; checkAt: number; attempts: number }
   error?: string
   removalConfirmed?: boolean
@@ -40,6 +41,7 @@ export type JobPatch = Partial<
     | 'state'
     | 'uploadId'
     | 'activityId'
+    | 'bikeChoice'
     | 'pendingBike'
     | 'error'
     | 'removalConfirmed'
@@ -50,7 +52,7 @@ export type JobPatch = Partial<
 export type JobSummary = Pick<Job, 'id' | 'title' | 'state'>
 export interface Store {
   account(id: number): Promise<Account | undefined>
-  saveAccount(value: Account): Promise<void>
+  saveAccount(value: Account, expectedConnection?: string): Promise<void>
   forgetAccount(id: number): Promise<void>
   invalidateAccount(id: number, accessToken: string): Promise<void>
   verifyDeauthorization(id: number): Promise<void>
@@ -77,7 +79,8 @@ export interface Store {
   credentials(id: number): Promise<Account | undefined>
 }
 export const account = (id: number) => runtime().store.account(id)
-export const saveAccount = (value: Account) => runtime().store.saveAccount(value)
+export const saveAccount = (value: Account, expectedConnection?: string) =>
+  runtime().store.saveAccount(value, expectedConnection)
 export const forgetAccount = (id: number) => runtime().store.forgetAccount(id)
 export const newJob = (
   owner: number,

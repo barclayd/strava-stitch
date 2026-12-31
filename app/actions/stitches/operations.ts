@@ -8,6 +8,7 @@ import {
   type JobMetadata,
 } from '../../data/store.ts'
 import * as strava from '../../data/strava.ts'
+import { resolveBike } from './bikes.ts'
 import { mergedDescription } from './merge.ts'
 import { downloadFile, uploadFile, type UploadFile } from './export.ts'
 import { BackupArchive } from './backup.ts'
@@ -142,10 +143,18 @@ export async function submitUpload(
     typeof description !== 'string'
   )
     return respond(j, 'Review the joins and confirm the upload before continuing.')
+  const bikeChoice = resolveBike(j, auth, form.get('bike'))
+  if (bikeChoice === undefined || form.getAll('bike').length > 1)
+    return respond(j, 'Choose a bike from this preview or use the automatic selection.')
   if (['ready', 'failed', 'duplicate'].includes(j.state) && !j.removalConfirmed) {
     try {
       // Save edits before checking the originals, without claiming or starting an upload.
-      const saved = await patchJob(j.id, j.owner, { title: title.trim(), description }, j.state)
+      const saved = await patchJob(
+        j.id,
+        j.owner,
+        { title: title.trim(), description, bikeChoice },
+        j.state,
+      )
       if (!saved) return changed()
       const confirmRemoval = form.get('removal') === 'removed'
       let presentPart = 0
@@ -213,7 +222,7 @@ export async function submitUpload(
       `stitch-${claimed.id}.${file.format}`,
       claimed.description ?? mergedDescription(j.merge),
     )
-    await updateStatus(claimed, result, j.merge)
+    await updateStatus(claimed, result, j.merge, bikeChoice)
   } catch (error) {
     // Do not retry a request that might already have reached Strava.
     claimed.state =

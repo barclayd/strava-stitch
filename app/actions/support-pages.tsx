@@ -100,6 +100,11 @@ export function AppPrivacyPage(handle: Handle<Props>) {
           locations along your route.
         </p>
         <p>
+          You can optionally allow full Strava profile access to choose a bike for a merged ride.
+          Stitch uses the bike list for this choice and keeps the selection with your preview. You
+          can upload without sharing the list.
+        </p>
+        <p>
           Stitch keeps references to activity photos with the preview so you can back them up. Image
           files are held temporarily on your device. Map requests reveal the area you’re viewing to
           our hosting provider.

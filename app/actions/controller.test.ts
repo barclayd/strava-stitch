@@ -81,6 +81,15 @@ let activityStatus = 200
 const removedActivityIds = new Set<number>()
 const bikeUpdates: { path: string; body: unknown; auth: string | null }[] = []
 let bikeStatus = 200
+let profileReads = 0
+let profileBikes: unknown = [
+  { id: 'b456', name: 'Gravel bike' },
+  { id: 'b123', name: 'Road bike' },
+  { id: 'b456', name: 'Gravel bike' },
+  { id: 'g980', name: 'Shoes' },
+  { id: 'b000', name: 'Invalid bike' },
+  { id: 'b789', name: 'Old bike', retired: true },
+]
 let photoEntries: Record<number, unknown[]> = {},
   photoStatus = 200
 const originalFetch = globalThis.fetch
@@ -129,8 +138,12 @@ globalThis.fetch = async (input, init) => {
       return Response.json({ id: 123, activity_id: 501 }, { status: 201 })
     return Response.json({ id: 123, status: 'processing' }, { status: 201 })
   }
-  if (url.endsWith('/athlete'))
-    return deauthorized ? new Response(null, { status: 401 }) : Response.json({ id: oauthOwner })
+  if (url.endsWith('/athlete')) {
+    profileReads++
+    return deauthorized
+      ? new Response(null, { status: 401 })
+      : Response.json({ id: oauthOwner, bikes: profileBikes })
+  }
   if (url.endsWith('/uploads/123') && uploadMode === 'delayed')
     return Response.json({ id: 123, activity_id: null, status: 'processing' })
   if (url.endsWith('/uploads/123'))
@@ -235,6 +248,7 @@ class Client {
     assert.equal(response.status, 303)
     const target = new URL(response.headers.get('location')!)
     assert.match(target.searchParams.get('scope')!, /activity:write/)
+    assert.doesNotMatch(target.searchParams.get('scope')!, /profile/)
     const callback = await this.request(
       routes.auth.callback.href() +
         '?' +
@@ -737,6 +751,141 @@ async function waitForBike(id: string, owner: number, attempts?: number) {
     await new Promise((resolve) => setTimeout(resolve, 30))
   }
 }
+
+test('bike access is optional, returns to the edited preview, and cannot switch accounts', async () => {
+  const c = new Client()
+  await c.login(161)
+  const { id } = await newJob(161, makeMerge())
+  const path = routes.stitches.show.href({ id })
+  const before = profileReads
+  assert.match((await c.page(path)).text, /Choose a bike/)
+  assert.equal(before, profileReads)
+  const draft = { bikePreview: id, title: 'An afternoon out', description: 'Tea and cake' }
+  async function grant(query: string) {
+    const response = await c.post(routes.auth.connect.href(), draft)
+    const target = new URL(response.headers.get('location')!)
+    assert.match(target.searchParams.get('scope')!, /profile:read_all/)
+    assert.doesNotMatch(target.href, /afternoon|cake/)
+    const callback = await c.request(
+      routes.auth.callback.href() + '?state=' + target.searchParams.get('state') + '&' + query,
+    )
+    assert.equal(callback.headers.get('location'), path + '#activity-bike')
+    return (await c.page(path)).text
+  }
+  const cancelled = await grant('error=access_denied')
+  assert.match(cancelled, /An afternoon out/)
+  assert.match(cancelled, /Tea and cake/)
+  assert.match(cancelled, /Choose a bike/)
+  assert.equal((await job(id, 161))?.removalConfirmed, undefined)
+  assert.match(await grant('code=declined'), /Choose a bike/)
+  assert.equal(profileReads, before)
+  scopes.push('profile:read_all')
+  oauthOwner = 162
+  assert.match(await grant('code=wrong'), /Choose a bike/)
+  assert.equal(await account(162), undefined)
+  oauthOwner = 161
+  const html = await grant('code=granted')
+  assert.match(html, /Use Strava default/)
+  assert.match(html, /Gravel bike/)
+  assert.doesNotMatch(html, /b123|b456|Old bike|Shoes|Invalid bike/)
+  assert.equal(profileReads, before + 1)
+})
+
+test('a return from bike consent explains when there is no other bike without adding a permanent field', async () => {
+  const c = new Client()
+  await c.login(166)
+  const { id } = await newJob(166, makeMerge())
+  const path = routes.stitches.show.href({ id })
+  const response = await c.post(routes.auth.connect.href(), {
+    bikePreview: id,
+    title: 'Morning',
+    description: '',
+  })
+  const state = new URL(response.headers.get('location')!).searchParams.get('state')
+  scopes.push('profile:read_all')
+  const old = profileBikes
+  profileBikes = []
+  try {
+    await c.request(routes.auth.callback.href() + '?state=' + state + '&code=granted')
+    assert.match((await c.page(path)).text, /No other bikes available/)
+    assert.doesNotMatch((await c.page(path)).text, /activity-bike|Choose a bike/)
+  } finally {
+    profileBikes = old
+  }
+})
+
+test('bike options are preview-specific and survive manual confirmation without an extra profile read', async () => {
+  const c = new Client()
+  await c.login(163)
+  const auth = (await account(163))!
+  await saveAccount({ ...auth, scope: [...auth.scope, 'profile:read_all'] })
+  const source = makeMerge()
+  for (const part of source.records) part.activity.gear_id = 'b123'
+  const { id } = await newJob(163, source)
+  const path = routes.stitches.show.href({ id })
+  const upload = path + '/upload'
+  const html = (await c.page(path)).text
+  assert.match(html, /<option[^>]*selected[^>]*>Road bike/)
+  const bike = html.match(/<option value="([^"]+)"[^>]*>Gravel bike/)![1]
+  const other = await newJob(163, source)
+  const otherPath = routes.stitches.show.href({ id: other.id })
+  for (const forged of [bike, 'b456']) {
+    await c.post(otherPath + '/upload', { ...confirmation, bike: forged })
+    assert.match((await c.page(otherPath)).text, /Choose a bike from this preview/)
+  }
+  const before = bikeUpdates.length
+  await c.post(upload, { ...confirmation, bike })
+  const prepared = (await c.page(path)).text
+  assert.match(prepared, /<option[^>]*selected[^>]*>Gravel bike/)
+  const chosen = prepared.match(/name="bike" value="([^"]+)"/)![1]
+  const reads = profileReads
+  deleted = true
+  try {
+    await c.post(upload, { ...confirmation, bike: chosen, removal: 'removed' })
+    await c.request(path + '/status')
+    await waitForBike(id, 163)
+    assert.equal(profileReads, reads)
+    assert.deepEqual(
+      bikeUpdates.slice(before).map((u) => u.body),
+      [{ gear_id: 'b456' }],
+    )
+    await c.post(otherPath + '/upload', { ...confirmation, bike: 'default', removal: 'removed' })
+    assert.equal((await job(other.id, 163))?.pendingBike, undefined)
+    assert.equal((await job(other.id, 163))?.state, 'processing')
+  } finally {
+    deleted = false
+  }
+})
+
+test('bike picker skips other sports, lone matching bikes and unavailable profiles safely', async () => {
+  const c = new Client()
+  await c.login(164)
+  const auth = (await account(164))!
+  await saveAccount({ ...auth, scope: [...auth.scope, 'profile:read_all'] })
+  const source = makeMerge()
+  for (const part of source.records) part.activity.sport_type = 'Run'
+  const run = await newJob(164, source)
+  const before = profileReads
+  assert.doesNotMatch((await c.page('/stitches/' + run.id)).text, /activity-bike|Choose a bike/)
+  assert.equal(profileReads, before)
+  for (const part of source.records) {
+    part.activity.sport_type = 'GravelRide'
+    part.activity.gear_id = 'b123'
+  }
+  const ride = await newJob(164, source)
+  const old = profileBikes
+  try {
+    profileBikes = [{ id: 'b123', name: 'Road bike' }]
+    assert.doesNotMatch((await c.page('/stitches/' + ride.id)).text, /id="bike-choice"/)
+    profileBikes = null
+    assert.match((await c.page('/stitches/' + ride.id)).text, /Couldn’t load your bikes/)
+    await confirmTestRemoval(c, ride.id)
+    await c.post('/stitches/' + ride.id + '/upload', confirmation)
+    assert.equal((await job(ride.id, 164))?.pendingBike?.id, 'b123')
+  } finally {
+    profileBikes = old
+  }
+})
 
 test('a confirmed ride keeps its original bike once, even with competing status checks', async () => {
   const c = new Client()

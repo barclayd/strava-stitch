@@ -16,6 +16,7 @@ import * as s from 'remix/data-schema'
 import { routes } from '../../routes.ts'
 import { account, job, patchJob, type JobMetadata } from '../../data/store.ts'
 import * as strava from '../../data/strava.ts'
+import { bikePicker } from './bikes.ts'
 import { StitchPage } from './page.tsx'
 import { track } from '../../data/analytics.ts'
 import { activityIds, createPreview, selectionMessage } from './preview.ts'
@@ -65,6 +66,7 @@ export default createController(routes.stitches, {
       return context.render(
         <StitchPage
           job={j}
+          bikes={await bikePicker(j, auth, session.get('bikeReturn') === context.url.pathname)}
           firstname={auth.firstname}
           canUpload={auth.scope.includes('activity:write')}
           csrf={getCsrfToken(context)}

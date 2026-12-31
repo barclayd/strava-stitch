@@ -12,6 +12,7 @@ export class StravaError extends Error {
     super(message)
   }
 }
+export const bikeScope = 'profile:read_all'
 export const SCOPES = ['read', 'activity:read', 'activity:read_all', 'activity:write']
 type TokenResponse = {
   access_token: string
@@ -109,6 +110,39 @@ export async function get<T>(id: number, path: string): Promise<T> {
   }
   // Only full recording streams need more room for long, sensor-rich activities.
   return readJson<T>(response, path.includes('/streams?keys=time,') ? 16_000_000 : undefined)
+}
+// Never expose a detailed profile to the app or the general-purpose read helper.
+// An optional gear lookup must not invalidate a working activity session.
+export async function athleteBikes(owner: number) {
+  const auth = await credentials(owner)
+  if (auth.id !== owner || !auth.scope.includes(bikeScope)) return
+  const response = await fetch(API + '/athlete', {
+    headers: { Authorization: 'Bearer ' + auth.access_token },
+    signal: AbortSignal.timeout(2500),
+    redirect: 'manual',
+  })
+  if (!response.ok) {
+    await response.body?.cancel()
+    return
+  }
+  const profile = await readJson<{
+    id: number
+    bikes?: { id: string; name: string; retired?: boolean }[]
+  }>(response, 512_000)
+  if (profile.id !== owner || !Array.isArray(profile.bikes)) return
+  const bikes = new Map<string, string>()
+  for (const bike of profile.bikes) {
+    if (
+      bike &&
+      !bike.retired &&
+      typeof bike.id === 'string' &&
+      /^b[1-9]\d{0,24}$/.test(bike.id) &&
+      typeof bike.name === 'string' &&
+      bike.name.trim()
+    )
+      bikes.set(bike.id, bike.name.trim().slice(0, 160))
+  }
+  return bikes
 }
 export const listActivities = (id: number, page: number) =>
   get<Activity[]>(id, `/athlete/activities?per_page=30&page=${page}`)

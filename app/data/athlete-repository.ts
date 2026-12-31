@@ -51,8 +51,10 @@ export class AthleteRepository {
     const value = this.db.query<{ payload: string }>('SELECT payload FROM account LIMIT 1')[0]
     return value ? unseal<Account>(value.payload, this.key) : undefined
   }
-  saveAccount(value: Account) {
+  saveAccount(value: Account, expectedConnection?: string) {
     const existing = this.account()
+    if (expectedConnection && existing?.connectionId !== expectedConnection)
+      throw new Error('Your Strava connection changed.')
     if (existing && existing.id !== value.id) throw new Error('Account ownership mismatch.')
     this.db.query(
       'INSERT INTO account VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',

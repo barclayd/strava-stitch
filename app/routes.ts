@@ -59,6 +59,8 @@ export const routes = route({
     workspace: get('/mobile/v1/workspace'),
     create: post('/mobile/v1/previews'),
     show: get('/mobile/v1/previews/:id'),
+    bikeAccess: post('/mobile/v1/previews/:id/bike-access'),
+    bikes: post('/mobile/v1/previews/:id/bikes'),
     upload: post('/mobile/v1/previews/:id/upload'),
     status: get('/mobile/v1/previews/:id/status'),
     download: get('/mobile/v1/previews/:id/download'),

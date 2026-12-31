@@ -7,8 +7,9 @@ import { createController } from 'remix/router'
 import { Session } from 'remix/session'
 import { redirect } from 'remix/response/redirect'
 import { routes } from '../../routes.ts'
-import { connectAccount, requestAccess } from './connect.ts'
-import { forgetAccount } from '../../data/store.ts'
+import { prepareBikeAccess } from '../stitches/bikes.ts'
+import { connectAccount, requestAccess, type BikeAccess } from './connect.ts'
+import { account, forgetAccount, job } from '../../data/store.ts'
 import { placement, type AnalyticsPlacement } from '../../analytics.ts'
 import { track } from '../../data/analytics.ts'
 import { runtime } from '../../data/runtime.ts'
@@ -18,11 +19,25 @@ import { safeReturn, takeReturn } from './return-to.ts'
 
 export default createController(routes.auth, {
   actions: {
-    connect({ get }) {
+    async connect({ get }) {
       const session = get(Session),
         state = Buffer.from(randomBytes(32)).toString('hex'),
         form = get(FormData),
         source = placement(form.get('source'))
+      const preview = form.get('bikePreview')
+      if (preview !== null) {
+        const id = session.get('athleteId')
+        const auth = typeof id === 'number' && (await account(id))
+        if (!auth || typeof preview !== 'string' || !/^[a-f0-9-]{36}$/.test(preview))
+          return new Response('Preview unavailable.', { status: 404 })
+        const j = await job(preview, auth.id)
+        if (!j) return new Response('Preview unavailable.', { status: 404 })
+        const returnTo = routes.stitches.show.href({ id: preview })
+        const bikes = await prepareBikeAccess(j, auth, form.get('title'), form.get('description'))
+        if (!bikes) return redirect(returnTo + '#activity-bike', 303)
+        session.set('oauth', { state, expires: Date.now() + 600000, bikes, returnTo })
+        return requestAccess(state, routes.auth.callback.href(), bikes)
+      }
       session.set('oauth', {
         state,
         expires: Date.now() + 600000,
@@ -42,6 +57,7 @@ export default createController(routes.auth, {
         | {
             state: string
             expires: number
+            bikes?: BikeAccess
             source?: AnalyticsPlacement
             returnTo?: string
             videoPlayed?: boolean
@@ -96,7 +112,7 @@ export default createController(routes.auth, {
             : 'We couldn’t find your connection request in this browser. Try again here and finish in the same browser with cookies enabled.',
         )
       }
-      if (pending.expires <= Date.now()) {
+      if (pending.expires <= Date.now() && !pending.bikes) {
         session.unset('oauth')
         track('oauth_expired', 'home')
         return recover(
@@ -116,6 +132,25 @@ export default createController(routes.auth, {
         )
       }
       session.unset('oauth')
+      if (pending.bikes) {
+        const target = safeReturn(pending.returnTo)
+        if (!target || pending.bikes.athleteId !== session.get('athleteId'))
+          return redirect(routes.home.href(), 303)
+        const code = url.searchParams.get('code')
+        if (code && !url.searchParams.has('error') && pending.expires > Date.now()) {
+          try {
+            await connectAccount(code, url, () => {}, pending.bikes)
+            session.regenerateId(true)
+            session.flash('bikeReturn', target)
+          } catch {
+            session.flash(
+              'error',
+              'Couldn’t connect your bike list. You can still upload with the automatic selection.',
+            )
+          }
+        }
+        return redirect(target + '#activity-bike', 303)
+      }
       if (url.searchParams.has('error')) {
         track('strava_connect_cancelled', 'home', pending.source)
         session.flash('error', 'Connection cancelled. You can still explore the example.')
