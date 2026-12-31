@@ -76,6 +76,7 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null)
     var title by mutableStateOf("Sunday in the Peaks")
     var description by mutableStateOf(example.description)
+    var bike by mutableStateOf<String?>(null)
     var gaps by mutableStateOf(false)
     var confirmed by mutableStateOf(false)
     var pollError by mutableStateOf(false)
@@ -227,16 +228,53 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun chooseBike(launch: (String) -> Unit) {
+        val item = preview ?: return
+        val token = account?.token ?: return
+        if (step != Step.Finish || !item.canUpload || item.bikes?.access != "request") return
+        act {
+            val signIn = SignIn.create().copy(bikePreview = item.id)
+            val ticket = api.bikeTicket(token, item.id, signIn, title, description)
+            val url = withContext(Dispatchers.IO) { session.begin("preview", signIn, ticket) }
+            launch(url)
+        }
+    }
+
     fun callback(url: String) {
         viewModelScope.launch {
             operation?.join()
             act {
-                val payload =
+                val callback =
                     withContext(Dispatchers.IO) { session.consume(url) }
                         ?: return@act run {
                             error = "Connection cancelled or expired. Try connecting again."
                         }
-                val credentials = api.exchange(payload)
+                val id = callback.bikePreview
+                if (id != null) {
+                    val token = account?.token ?: return@act
+                    if (preview == null) {
+                        // Android reclaimed the screen. Recover the saved draft without consent.
+                        val restored = api.preview(token, id)
+                        if (restored.status.canSubmit) {
+                            openPreview(restored)
+                            step = Step.Finish
+                        }
+                    }
+                    val item = preview ?: return@act
+                    if (item.id != id || step != Step.Finish) return@act
+                    if (callback.payload == null) {
+                        message = "Bike access skipped. You can still upload."
+                        return@act
+                    }
+                    val picker = api.bikes(token, id, callback.payload)
+                    currentCoroutineContext().ensureActive()
+                    preview = item.copy(bikes = picker)
+                    bike = picker?.takeIf { it.access == "available" }?.selected
+                    if (picker == null) message = "No other bikes available."
+                    if (picker?.access == "request") message = "Bike access skipped. You can still upload."
+                    return@act
+                }
+                val credentials = api.exchange(callback.payload ?: return@act)
                 withContext(Dispatchers.IO) { session.remember(credentials) }
                 use(credentials)
             }
@@ -384,20 +422,25 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
             val token = account?.token ?: return@act
             val result = if (id == null) api.create(token, selection) else api.preview(token, id)
             currentCoroutineContext().ensureActive()
-            resetPreview()
-            preview = result
-            status = result.status
-            title = result.title
-            description = result.description
-            step = if (status.state == "ready") Step.Review else Step.Upload
-            expiry = viewModelScope.launch {
-                delay((result.expires - System.currentTimeMillis()).coerceAtLeast(1))
-                operation?.cancel()
-                resetPreview()
-                error = "This preview has expired. Make a new preview from your activities."
-            }
-            capture()
+            openPreview(result)
         }
+    }
+
+    private fun openPreview(result: Preview) {
+        resetPreview()
+        preview = result
+        bike = result.bikes?.takeIf { it.access == "available" }?.selected
+        status = result.status
+        title = result.title
+        description = result.description
+        step = if (status.state == "ready") Step.Review else Step.Upload
+        expiry = viewModelScope.launch {
+            delay((result.expires - System.currentTimeMillis()).coerceAtLeast(1))
+            operation?.cancel()
+            resetPreview()
+            error = "This preview has expired. Make a new preview from your activities."
+        }
+        capture()
     }
 
     fun resetTitle() {
@@ -410,6 +453,7 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
         capturing?.cancel()
         step = if (signedIn) Step.Choose else Step.Welcome
         preview = null
+        bike = null
         status = example.status
         gaps = false
         confirmed = false
@@ -436,7 +480,7 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
         val token = account?.token ?: return
         if (busy || !item.canUpload) return
         val before = status
-        val form = before.uploadForm(title, description, gaps, confirmed, removal) ?: return
+        val form = before.uploadForm(title, description, gaps, confirmed, removal, bike) ?: return
         val sending = form.removal != null
         event(
             when {

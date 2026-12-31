@@ -97,7 +97,12 @@ export async function createPreview(
   }
 }
 
-export async function updateStatus(j: JobMetadata, result: strava.Upload, submitted?: Merge) {
+export async function updateStatus(
+  j: JobMetadata,
+  result: strava.Upload,
+  submitted?: Merge,
+  bikeChoice = 'auto',
+) {
   const previous = j.state
   const uploadId = Number(result.id_str ?? result.id)
   if (previous === 'processing' && (result.id_str ?? result.id) != null && uploadId !== j.uploadId)
@@ -125,7 +130,11 @@ export async function updateStatus(j: JobMetadata, result: strava.Upload, submit
   }
   // Only the confirmed upload can request a bike. Status checks cannot choose one.
   const bike =
-    submitted && previous === 'submitting' && j.removalConfirmed && mergedBikeId(submitted)
+    submitted &&
+    previous === 'submitting' &&
+    j.removalConfirmed &&
+    bikeChoice !== 'default' &&
+    (bikeChoice === 'auto' ? mergedBikeId(submitted) : bikeChoice)
   const saved = await patchJob(
     j.id,
     j.owner,

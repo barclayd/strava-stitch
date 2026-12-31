@@ -4,12 +4,17 @@ import { timingSafeEqual } from 'node:crypto'
 import { routes } from '../../routes.ts'
 import { nativePlatform, placement, type AnalyticsPlacement } from '../../analytics.ts'
 import { runtime } from '../../data/runtime.ts'
-import { issueCode, nonce, validNonce, type AppRequest } from '../../data/mobile.ts'
+import { issueCode, nonce, takeBikeTicket, validNonce, type AppRequest } from '../../data/mobile.ts'
 import { track } from '../../data/analytics.ts'
-import { requestAccess, connectAccount } from '../auth/connect.ts'
+import { requestAccess, connectAccount, type BikeAccess } from '../auth/connect.ts'
 import { connectionFailureReason, type ConnectionStage } from '../auth/connection-failure.ts'
 
-type Pending = AppRequest & { csrf: string; expires: number; source: AnalyticsPlacement }
+type Pending = AppRequest & {
+  bikes?: BikeAccess & { preview: string }
+  csrf: string
+  expires: number
+  source: AnalyticsPlacement
+}
 function appAnalytics(pending: AppRequest) {
   const analytics = runtime().analytics
   if (!pending.analytics) analytics.enabled = false
@@ -22,7 +27,7 @@ function finish(state: string, result: { code: string } | { error: string }) {
 }
 export default createController(routes.appAuth, {
   actions: {
-    authorize({ request, url, get }) {
+    async authorize({ request, url, get }) {
       const params = url.searchParams,
         platform = nativePlatform(params.get('platform')),
         state = params.get('state'),
@@ -34,7 +39,7 @@ export default createController(routes.appAuth, {
         !validNonce(challenge) ||
         [...params.keys()].some(
           (k) =>
-            !['platform', 'state', 'challenge', 'analytics', 'source'].includes(k) ||
+            !['platform', 'state', 'challenge', 'analytics', 'source', 'bikes'].includes(k) ||
             params.getAll(k).length !== 1,
         )
       )
@@ -48,10 +53,14 @@ export default createController(routes.appAuth, {
         csrf: nonce(),
         expires: Date.now() + 600000,
       }
+      if (params.has('bikes')) {
+        pending.bikes = await takeBikeTicket(params.get('bikes')!, pending)
+        if (!pending.bikes) return finish(state, { error: 'expired' })
+      }
       appAnalytics(pending)
       get(Session).set('mobileOAuth', pending)
-      track('strava_connect_started', 'home', pending.source)
-      return requestAccess(pending.csrf, routes.appAuth.callback.href())
+      if (!pending.bikes) track('strava_connect_started', 'home', pending.source)
+      return requestAccess(pending.csrf, routes.appAuth.callback.href(), pending.bikes)
     },
     async callback({ request, url, get }) {
       if (request.method !== 'GET') return new Response(null, { status: 405 })
@@ -74,31 +83,38 @@ export default createController(routes.appAuth, {
         return finish(pending.state, { error: 'expired' })
       }
       if (url.searchParams.has('error')) {
-        track('strava_connect_cancelled', 'home', pending.source)
+        if (!pending.bikes) track('strava_connect_cancelled', 'home', pending.source)
         return finish(pending.state, { error: 'cancelled' })
       }
       const code = url.searchParams.get('code')
       if (!code) {
-        track('strava_connect_failed', 'home', pending.source, 'missing_code')
+        if (!pending.bikes) track('strava_connect_failed', 'home', pending.source, 'missing_code')
         return finish(pending.state, { error: 'missing_code' })
       }
       let stage: ConnectionStage = 'token_exchange_failed'
       try {
-        const { athleteId, scope } = await connectAccount(code, url, (step) => {
-          stage = step
-        })
-        const handoff = await issueCode(athleteId, pending)
+        const { athleteId, scope } = await connectAccount(
+          code,
+          url,
+          (step) => {
+            stage = step
+          },
+          pending.bikes,
+        )
+        const handoff = await issueCode(athleteId, pending, pending.bikes?.preview)
+        if (pending.bikes) return finish(pending.state, { code: handoff })
         track('strava_connected', 'workspace', pending.source)
         if (!scope.includes('activity:write'))
           track('strava_write_missing', 'workspace', pending.source)
         return finish(pending.state, { code: handoff })
       } catch (error) {
-        track(
-          'strava_connect_failed',
-          'home',
-          pending.source,
-          connectionFailureReason(error, stage),
-        )
+        if (!pending.bikes)
+          track(
+            'strava_connect_failed',
+            'home',
+            pending.source,
+            connectionFailureReason(error, stage),
+          )
         return finish(pending.state, { error: 'connection_failed' })
       }
     },

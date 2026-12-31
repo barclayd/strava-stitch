@@ -45,7 +45,7 @@ export function createRuntime(env: Env, request?: Request, ctx?: ExecutionContex
         : undefined,
     store: {
       account: (owner) => athlete(owner).account(),
-      saveAccount: (value) => athlete(value.id).saveAccount(value),
+      saveAccount: (value, expected) => athlete(value.id).saveAccount(value, expected),
       forgetAccount: (owner) => athlete(owner).forgetAccount(),
       invalidateAccount: (owner, token) => athlete(owner).invalidateAccount(token),
       verifyDeauthorization: (owner) => athlete(owner).verifyDeauthorization(),

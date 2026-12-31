@@ -88,6 +88,15 @@ data class Blocker(val reason: String, val event: String? = null)
 
 @Serializable data class Join(val seconds: Double, val metres: Double? = null)
 
+@Serializable data class BikeOption(val value: String, val label: String)
+
+@Serializable
+data class BikePicker(val access: String, val options: List<BikeOption>, val selected: String)
+
+@Serializable data class BikeResponse(val bikes: BikePicker? = null)
+
+@Serializable data class BikeTicket(val ticket: String)
+
 @Serializable
 data class Preview(
     val id: String,
@@ -104,6 +113,7 @@ data class Preview(
     val pointCount: Int,
     val activities: List<Recording>,
     val joins: List<Join>,
+    val bikes: BikePicker? = null,
     val removalConfirmed: Boolean = false,
     val activityId: Long? = null,
     val preparation: String? = null,
@@ -134,6 +144,7 @@ data class Status(
         gaps: Boolean,
         confirmed: Boolean,
         removed: Boolean,
+        bike: String? = null,
     ): Upload? {
         if (!canSubmit || !confirmed || !gaps || title.isBlank() || title.length > 100) return null
         if (removed != (preparation != null)) return null
@@ -144,6 +155,7 @@ data class Status(
             "reviewed",
             "upload",
             if (removed || removalConfirmed) "removed" else null,
+            bike,
         )
     }
 }
@@ -170,6 +182,7 @@ data class Upload(
     val gaps: String,
     val confirm: String,
     val removal: String? = null,
+    val bike: String? = null,
 )
 
 fun pollInterval(checks: Int) =

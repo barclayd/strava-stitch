@@ -82,6 +82,20 @@ struct StitchAPI {
         let body = try JSONEncoder().encode(["code": code, "verifier": verifier])
         return try await decode(request("token", payload: body, privateCall: false))
     }
+    func bikeTicket(_ id: String, signIn: SignIn, title: String, description: String) async throws -> String {
+        struct Ticket: Decodable { let ticket: String }
+        let body = try JSONEncoder().encode([
+            "state": signIn.state, "challenge": signIn.challenge, "title": title, "description": description,
+        ])
+        let result: Ticket = try await decode(request("previews/\(id)/bike-access", payload: body))
+        return result.ticket
+    }
+    func bikes(_ id: String, code: String, verifier: String) async throws -> BikePicker? {
+        struct Result: Decodable { let bikes: BikePicker? }
+        let body = try JSONEncoder().encode(["code": code, "verifier": verifier])
+        let result: Result = try await decode(request("previews/\(id)/bikes", payload: body))
+        return result.bikes
+    }
     func workspace(page: Int) async throws -> Workspace {
         try await decode(request("workspace", page: page))
     }

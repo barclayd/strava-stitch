@@ -1,7 +1,14 @@
 import { createRouter, createContextKey } from 'remix/router'
 import { routes } from '../../routes.ts'
 import { clientPoint, nativePlatform } from '../../analytics.ts'
-import { appAccount, redeemCode } from '../../data/mobile.ts'
+import { bikePicker, prepareBikeAccess } from '../stitches/bikes.ts'
+import {
+  appAccount,
+  bikeTicket,
+  redeemBikeCode,
+  validNonce,
+  redeemCode,
+} from '../../data/mobile.ts'
 import { runtime } from '../../data/runtime.ts'
 import { track } from '../../data/analytics.ts'
 import { forgetAccount, jobs, job, type Job, type Account } from '../../data/store.ts'
@@ -172,7 +179,11 @@ router.post(api.create, async ({ get }) => {
   if (!ids) return failure(selectionMessage)
   try {
     const { job: saved, merge } = await createPreview(auth.id, ids)
-    return Response.json(previewDetails({ ...saved, merge }, auth), { status: 201 })
+    const j = { ...saved, merge }
+    return Response.json(
+      { ...previewDetails(j, auth), bikes: await bikePicker(j, auth) },
+      { status: 201 },
+    )
   } catch (error) {
     if (error instanceof StravaError) throw error
     if (error instanceof ActivityOwnershipError) return failure(error.message, 403)
@@ -198,7 +209,41 @@ async function ownPreview(
   return j ? action(j, session.auth) : missing()
 }
 router.get(api.show, ({ get, params }) =>
-  ownPreview(get(identity)!, params.id, (j, auth) => Response.json(previewDetails(j, auth))),
+  ownPreview(get(identity)!, params.id, async (j, auth) =>
+    Response.json({ ...previewDetails(j, auth), bikes: await bikePicker(j, auth) }),
+  ),
+)
+router.post(api.bikeAccess, ({ get, params, request }) =>
+  ownPreview(get(identity)!, params.id, async (j, auth) => {
+    const { state, challenge, title, description } = get(body)
+    if (!validNonce(state) || !validNonce(challenge)) return failure('Invalid request.')
+    const connection = await prepareBikeAccess(j, auth, title, description)
+    if (!connection) return failure('Reopen the preview to check your bike list.', 409)
+    const ticket = await bikeTicket({
+      ...connection,
+      platform: nativePlatform(request.headers.get('X-Stitch-Platform'))!,
+      state,
+      challenge,
+      preview: j.id,
+    })
+    return ticket ? Response.json({ ticket }) : failure('Try again.', 503)
+  }),
+)
+router.post(api.bikes, ({ get, params, request }) =>
+  ownPreview(get(identity)!, params.id, async (j, auth) => {
+    const { code, verifier } = get(body)
+    if (
+      !(await redeemBikeCode(
+        nativePlatform(request.headers.get('X-Stitch-Platform'))!,
+        code,
+        verifier,
+        j.id,
+        auth,
+      ))
+    )
+      return failure('This bike request has expired.', 400)
+    return Response.json({ bikes: await bikePicker(j, auth) })
+  }),
 )
 router.get(api.download, ({ get, params, request }) =>
   ownPreview(get(identity)!, params.id, (j) => serveDownload(j, request)),
@@ -219,6 +264,7 @@ router.post(api.upload, ({ get, params }) =>
       !data.title.trim() ||
       data.title.length > 100 ||
       typeof data.description !== 'string' ||
+      (data.bike !== undefined && typeof data.bike !== 'string') ||
       (data.removal !== undefined && data.removal !== 'removed')
     )
       return failure('Review the joins and confirm before uploading.')
@@ -232,7 +278,7 @@ router.post(api.upload, ({ get, params }) =>
     )
       return Response.json(uploadResult(j, '', 'removed'))
     const form = new FormData()
-    for (const key of ['title', 'description', 'confirm', 'gaps', 'removal'])
+    for (const key of ['title', 'description', 'confirm', 'gaps', 'removal', 'bike'])
       if (typeof data[key] === 'string') form.set(key, data[key])
     return submitUpload(
       auth,

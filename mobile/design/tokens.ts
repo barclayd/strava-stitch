@@ -13,6 +13,7 @@ function matchesPhone(query: string) {
     case '(any-pointer: coarse)':
     case '(prefers-reduced-motion: no-preference)':
       return true
+    case '(forced-colors: active)':
     case '(prefers-reduced-motion: reduce)':
     case '(hover: hover) and (pointer: fine)':
     case 'print':

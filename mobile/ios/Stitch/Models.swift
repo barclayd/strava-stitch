@@ -191,11 +191,21 @@ struct Status: Decodable {
     var title: String?
 }
 
+struct BikePicker: Decodable {
+    struct Option: Decodable {
+        let value, label: String
+    }
+    let access: String
+    let options: [Option]
+    let selected: String
+}
+
 struct Preview: Decodable, Identifiable {
     struct Join: Decodable {
         let seconds: Double
         let metres: Double?
     }
+    let bikes: BikePicker?
     let id, title, description, format: String
     let expires: Double
     let canUpload: Bool
@@ -226,14 +236,17 @@ struct Upload: Encodable {
     let gaps = "reviewed"
     let confirm = "upload"
     let removal: String?
+    let bike: String?
 
-    init?(title: String, description: String, reviewed: Bool, confirmed: Bool, removed: Bool, state: Phase) {
+    init?(title: String, description: String, reviewed: Bool, confirmed: Bool, removed: Bool, state: Phase,
+        bike: String? = nil) {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard state.canSubmit, !clean.isEmpty, clean.utf16.count <= 100, reviewed, confirmed else {
             return nil
         }
         self.title = clean
         self.description = description
+        self.bike = bike
         self.removal = removed ? "removed" : nil
     }
 }

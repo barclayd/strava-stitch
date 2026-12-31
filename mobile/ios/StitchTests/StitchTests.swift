@@ -90,6 +90,29 @@ final class StitchTests: XCTestCase {
         }
     }
 
+    func testOptionalBikePermissionAndSelection() throws {
+        var signIn = try SignIn(excluded: true, source: "preview")
+        XCTAssertFalse(signIn.url.absoluteString.contains("bikes="))
+        let cancelled = URL(string: "com.barksoft.stitch://auth/callback?state=\(signIn.state)&error=cancelled")!
+        XCTAssertThrowsError(try signIn.code(from: cancelled)) { XCTAssertTrue($0 is CancellationError) }
+        XCTAssertThrowsError(try signIn.addBikeTicket("bad&code=value"))
+        let ticket = String(repeating: "t", count: 43)
+        try signIn.addBikeTicket(ticket)
+        XCTAssertTrue(signIn.url.absoluteString.hasSuffix("&bikes=" + ticket))
+        XCTAssertFalse(signIn.url.absoluteString.contains(signIn.verifier))
+        XCTAssertNil(Preview.demo.bikes)
+        let data = Data(#"{"access":"available","options":[{"label":"Road","value":"choice"}],"selected":"choice"}"#.utf8)
+        let picker = try JSONDecoder().decode(BikePicker.self, from: data)
+        for removed in [false, true] {
+            let upload = try XCTUnwrap(Upload(
+                title: "Ride", description: "", reviewed: true, confirmed: true,
+                removed: removed, state: .ready, bike: picker.selected))
+            let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(upload)) as? [String: String]
+            XCTAssertEqual(json?["bike"], "choice")
+            XCTAssertEqual(json?["removal"], removed ? "removed" : nil)
+        }
+    }
+
     func testRequestsStayOnStitchAndAnalyticsAreAnonymous() throws {
         let api = StitchAPI(session: session, excluded: true)
         let request = try api.request("workspace", page: 2)

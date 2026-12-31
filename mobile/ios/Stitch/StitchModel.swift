@@ -29,6 +29,9 @@ final class StitchModel: ObservableObject {
     @Published var status = Preview.demo.status
     @Published var title = Preview.demo.title
     @Published var story = Preview.demo.description
+    @Published private(set) var bikes: BikePicker?
+    @Published var bike: String?
+    @Published private(set) var bikeNotice: String?
     @Published var reviewed = false
     @Published var confirmed = false
     @Published var showRemoval = false
@@ -158,6 +161,36 @@ final class StitchModel: ObservableObject {
             await refresh()
             track(.page_view)
         } catch { receive(error) }
+    }
+
+    private func applyBikes(_ picker: BikePicker?) {
+        bikes = picker
+        bike = picker?.access == "available" ? picker?.selected : nil
+        bikeNotice = nil
+    }
+
+    func chooseBike() async {
+        guard !demo, screen == .finish, preview.canUpload, bikes?.access == "request",
+            !busy, !sending else { return }
+        let id = preview.id
+        busy = true
+        defer { busy = false }
+        do {
+            var signIn = try SignIn(excluded: api.excluded, source: "preview")
+            let ticket = try await api.bikeTicket(id, signIn: signIn, title: title, description: story)
+            guard preview.id == id else { return }
+            try signIn.addBikeTicket(ticket)
+            let code = try await browser.start(signIn)
+            guard preview.id == id else { return }
+            let picker = try await api.bikes(id, code: code, verifier: signIn.verifier)
+            guard preview.id == id else { return }
+            applyBikes(picker)
+            if picker == nil { bikeNotice = "No other bikes available." }
+            if picker?.access == "request" { bikeNotice = "Bike access skipped. You can still upload." }
+        } catch {
+            guard preview.id == id, !(error is CancellationError) else { return }
+            bikeNotice = "Bike list unavailable. You can still upload with the automatic choice."
+        }
     }
 
     func signOut(disconnect: Bool) async {
@@ -302,6 +335,7 @@ final class StitchModel: ObservableObject {
         statusMessage = nil
         title = result.title
         story = result.description
+        applyBikes(result.bikes)
         confirmed = false
         reviewed = false
         if photos?.id != result.id { photos = nil }
@@ -361,7 +395,7 @@ final class StitchModel: ObservableObject {
             removed == showRemoval, !removed || status.preparation != nil,
             let request = Upload(
                 title: title, description: story, reviewed: reviewed, confirmed: confirmed,
-                removed: removed || status.removalConfirmed == true, state: status.state)
+                removed: removed || status.removalConfirmed == true, state: status.state, bike: bike)
         else { return }
         let id = preview.id
         let submitting = status.removalConfirmed == true || removed

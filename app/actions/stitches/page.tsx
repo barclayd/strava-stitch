@@ -1,3 +1,4 @@
+import type { BikePicker } from './bikes.ts'
 import { routeCoordinates } from './summary.ts'
 import type { Handle } from 'remix/component'
 import { Shell } from '../../ui/shell.tsx'
@@ -21,6 +22,7 @@ function joinLocation(metres: number | null) {
 export function StitchPage(
   handle: Handle<{
     job: Job
+    bikes?: BikePicker
     csrf: string
     firstname?: string
     canUpload: boolean
@@ -215,6 +217,7 @@ export function StitchPage(
                 <UploadPanel
                   key={j.id}
                   id={j.id}
+                  bikes={handle.props.bikes}
                   csrf={csrf}
                   title={j.title}
                   description={j.description ?? mergedDescription(j.merge)}

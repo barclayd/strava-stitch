@@ -253,6 +253,10 @@ fun Finish(model: StitchModel, save: (Save) -> Unit) {
     ) {
         model.status.error?.takeIf { it.isNotBlank() }?.let { Banner(it, true) }
         Editor(model)
+        if (preview.canUpload) preview.bikes?.let { picker ->
+            Space(if (compact) 10 else 16)
+            BikeField(model, picker)
+        }
         Space(if (compact) 10 else 18)
         SummaryButton(
             Icons.Rounded.Download,
@@ -312,7 +316,63 @@ fun Finish(model: StitchModel, save: (Save) -> Unit) {
 }
 
 @Composable
-fun SummaryButton(icon: ImageVector, title: String, detail: String, action: () -> Unit) {
+private fun BikeField(model: StitchModel, picker: BikePicker) {
+    var expanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    when (picker.access) {
+        "request" -> {
+            SummaryButton(Icons.Rounded.DirectionsBike, "Choose a bike", "Optional") {
+                if (!model.busy) expanded = true
+            }
+            if (expanded) AlertDialog(
+                onDismissRequest = { expanded = false },
+                title = { Heading("Show your Strava bikes?") },
+                text = {
+                    Copy("Strava requires full profile access to list your bikes. Skip this to keep the automatic choice.")
+                },
+                confirmButton = {
+                    Link("Continue to Strava") {
+                        expanded = false
+                        model.chooseBike(context::browse)
+                    }
+                },
+                dismissButton = { Link("Cancel") { expanded = false } },
+            )
+        }
+        "available" -> Box {
+            SummaryButton(
+                Icons.Rounded.DirectionsBike,
+                "Bike",
+                picker.options.find { it.value == model.bike }?.label.orEmpty(),
+                indicator = Icons.Rounded.ExpandMore,
+            ) { if (!model.busy) expanded = true }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                picker.options.forEach { option ->
+                    val selected = option.value == model.bike
+                    DropdownMenuItem(
+                        text = { Copy(option.label, 16, if (selected) D.green else D.ink) },
+                        modifier = Modifier.semantics { this.selected = selected },
+                        trailingIcon = { if (selected) Icon(Icons.Rounded.Check, null, tint = D.green) },
+                        onClick = {
+                            model.bike = option.value
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        }
+        else -> Copy("Couldn’t load your bikes. You can still upload with the automatic choice.")
+    }
+}
+
+@Composable
+fun SummaryButton(
+    icon: ImageVector,
+    title: String,
+    detail: String,
+    indicator: ImageVector = Icons.Rounded.ChevronRight,
+    action: () -> Unit,
+) {
     Surface(
         onClick = action,
         shape = RoundedCornerShape(16.dp),
@@ -329,7 +389,7 @@ fun SummaryButton(icon: ImageVector, title: String, detail: String, action: () -
                 Copy(title, 16, D.green, 600, 21f)
                 Copy(detail, 13, D.reason, 480, 19f)
             }
-            Icon(Icons.Rounded.ChevronRight, null, tint = D.green)
+            Icon(indicator, null, tint = D.green)
         }
     }
 }

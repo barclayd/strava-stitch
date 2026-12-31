@@ -1,3 +1,4 @@
+import type { BikePicker } from '../bikes.ts'
 import { track } from '../../public/interactions.ts'
 import { clientEntry, on, ref, type Handle } from 'remix/component'
 import {
@@ -126,6 +127,8 @@ function UploadForm(
     title: string
     description: string
     csrf: string
+    bikes?: BikePicker
+    bike?: string
     retry: boolean
     removalConfirmed?: boolean
     prepared?: boolean
@@ -136,6 +139,7 @@ function UploadForm(
   let confirmed = Boolean(handle.props.prepared),
     gaps = Boolean(handle.props.prepared),
     enhanced = false,
+    bike = handle.props.bike,
     title = handle.props.title,
     description = handle.props.description
   // The native form relies on required fields until the client can update the button.
@@ -151,11 +155,20 @@ function UploadForm(
       method="post"
       action={routes.stitches.upload.href({ id: handle.props.id })}
       mix={on('submit', (event) => {
+        if (event.submitter?.getAttribute('name') === 'bikePreview') return
         event.preventDefault()
         handle.props.submit(event.currentTarget)
       })}
     >
       <input type="hidden" name="_csrf" value={handle.props.csrf} />
+      {/* Enter in the title must keep the normal submit action, never start OAuth. */}
+      {handle.props.bikes?.access === 'request' && (
+        <button
+          hidden
+          type="submit"
+          disabled={handle.props.pending || (enhanced && (!confirmed || !gaps))}
+        />
+      )}
       <ActivityFields
         idPrefix="activity"
         title={title}
@@ -169,6 +182,55 @@ function UploadForm(
           handle.update()
         }}
       />
+      {handle.props.bikes && (
+        <div
+          class="activity-field bike-picker"
+          id="activity-bike"
+          mix={on('change', (event) => {
+            if (event.target instanceof HTMLSelectElement) {
+              bike = event.target.value
+              handle.update()
+            }
+          })}
+        >
+          {handle.props.bikes.access === 'request' ? (
+            <details>
+              <summary class="inline-link">Choose a bike</summary>
+              <p class="description-help">
+                Strava needs your permission to share your full profile so we can list your bikes.
+                Skip this to keep the automatic choice.
+              </p>
+              <button
+                type="submit"
+                name="bikePreview"
+                value={handle.props.id}
+                formAction={routes.auth.connect.href()}
+                formNoValidate
+                class="button button-outline wide"
+              >
+                Show my Strava bikes ↗
+              </button>
+            </details>
+          ) : handle.props.bikes.access === 'available' ? (
+            <>
+              <label for="bike-choice">Bike</label>
+              <select name="bike" class="title-input" id="bike-choice">
+                {handle.props.bikes.options.map(({ value, label }) => (
+                  <option key={value} value={value} selected={bike === value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <p class="description-help">
+              {handle.props.bikes.access === 'empty'
+                ? 'No other bikes available. Stitch will keep the automatic choice.'
+                : 'Couldn’t load your bikes. You can still upload with the automatic choice.'}
+            </p>
+          )}
+        </div>
+      )}
       <label class="check-line">
         <input
           type="checkbox"
@@ -236,6 +298,7 @@ function UploadPreparation(
     csrf: string
     title: string
     description: string
+    bike?: string
     state: Preparation
     submit: (form: HTMLFormElement) => void
     dismiss: () => void
@@ -360,6 +423,7 @@ function UploadPreparation(
         <input type="hidden" name="_csrf" value={handle.props.csrf} />
         <input type="hidden" name="title" value={handle.props.title} />
         <input type="hidden" name="description" value={handle.props.description} />
+        {handle.props.bike && <input type="hidden" name="bike" value={handle.props.bike} />}
         <input type="hidden" name="gaps" value="reviewed" />
         <input type="hidden" name="confirm" value="upload" />
         <label class="check-line">
@@ -395,6 +459,7 @@ function UploadPreparation(
 }
 
 type PanelProps = {
+  bikes?: BikePicker
   id: string
   csrf: string
   title: string
@@ -420,6 +485,7 @@ export const UploadPanel = clientEntry(
   '/client/upload-form.js#UploadPanel',
   function UploadPanel(handle: Handle<PanelProps>) {
     let result = handle.props.initial,
+      bike = handle.props.bikes?.access === 'available' ? handle.props.bikes.selected : undefined,
       title = handle.props.title,
       description = handle.props.description,
       pending = false,
@@ -523,6 +589,7 @@ export const UploadPanel = clientEntry(
       checkError = ''
       title = String(data.get('title')).trim()
       description = String(data.get('description'))
+      if (data.has('bike')) bike = String(data.get('bike'))
       if (sending) {
         result = { state: 'submitting' }
         void reveal()
@@ -647,6 +714,8 @@ export const UploadPanel = clientEntry(
                 </div>
               )}
               <UploadForm
+                bikes={handle.props.bikes}
+                bike={bike}
                 id={id}
                 csrf={csrf}
                 title={title}
@@ -659,6 +728,7 @@ export const UploadPanel = clientEntry(
               />
               {preparation && !removalConfirmed && (
                 <UploadPreparation
+                  bike={bike}
                   id={id}
                   csrf={csrf}
                   state={preparation}

@@ -2,10 +2,10 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { NativePlatform } from '../analytics.ts'
 import type { SessionData } from './sessions.ts'
 import { runtime } from './runtime.ts'
-import { account } from './store.ts'
+import { account, type Account } from './store.ts'
 
 type Connection = { athleteId: number; connectionId: string; platform: NativePlatform }
-type Grant = Connection & { expires: number }
+type Grant = Connection & { expires: number; bikePreview?: string }
 export type AppRequest = {
   platform: NativePlatform
   state: string
@@ -35,7 +35,27 @@ function storage(key: string) {
   return backend(key)
 }
 
-export async function issueCode(athleteId: number, request: AppRequest) {
+// Hand off an authenticated upgrade to the system browser without putting the app
+// session, athlete ID or editable preview data in its URL.
+type BikeRequest = Connection & { state: string; challenge: string; preview: string }
+export async function bikeTicket(request: BikeRequest) {
+  const ticket = nonce()
+  if (await storage('mobile:bikes:' + digest(ticket)).save([request, {}], 'handoff')) return ticket
+}
+export async function takeBikeTicket(ticket: string, request: Omit<AppRequest, 'analytics'>) {
+  if (!validNonce(ticket)) return
+  const data = await storage('mobile:bikes:' + digest(ticket)).consume()
+  const saved = data?.[0] as BikeRequest | undefined
+  if (
+    saved &&
+    saved.platform === request.platform &&
+    saved.state === request.state &&
+    saved.challenge === request.challenge
+  )
+    return saved
+}
+
+export async function issueCode(athleteId: number, request: AppRequest, bikePreview?: string) {
   const current = await account(athleteId)
   if (!current?.connectionId || current.id !== athleteId)
     throw new Error('Connect Strava to continue.')
@@ -45,6 +65,7 @@ export async function issueCode(athleteId: number, request: AppRequest) {
     connectionId: current.connectionId,
     platform: request.platform,
     expires: Date.now() + 90000,
+    bikePreview,
   }
   if (
     !(await storage(codeKey(request.platform, code, request.challenge)).save(
@@ -68,10 +89,31 @@ async function authorised(data: SessionData | undefined, platform: NativePlatfor
   const auth = await account(grant.athleteId)
   if (auth?.connectionId === grant.connectionId && auth.id === grant.athleteId) return auth
 }
-export async function redeemCode(platform: NativePlatform, code: unknown, verifier: unknown) {
+async function redeemGrant(
+  platform: NativePlatform,
+  code: unknown,
+  verifier: unknown,
+  bikePreview?: string,
+) {
   if (!validNonce(code) || !validNonce(verifier)) return
   const data = await storage(codeKey(platform, code, digest(verifier))).consume()
-  const auth = await authorised(data, platform)
+  if ((data?.[0] as Grant | undefined)?.bikePreview !== bikePreview) return
+  return authorised(data, platform)
+}
+
+export async function redeemBikeCode(
+  platform: NativePlatform,
+  code: unknown,
+  verifier: unknown,
+  preview: string,
+  auth: Account,
+) {
+  const grant = await redeemGrant(platform, code, verifier, preview)
+  return grant && grant.id === auth.id && grant.connectionId === auth.connectionId
+}
+
+export async function redeemCode(platform: NativePlatform, code: unknown, verifier: unknown) {
+  const auth = await redeemGrant(platform, code, verifier)
   if (!auth?.connectionId) return
   const token = nonce(),
     expires = Date.now() + 604800000
