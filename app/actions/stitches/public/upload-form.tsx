@@ -593,7 +593,7 @@ export const UploadPanel = clientEntry(
               <p>
                 {checkError ||
                   (state === 'processing'
-                    ? 'This can take a few minutes. We’ll update this page automatically.'
+                    ? 'Just a moment… We’ll update this page automatically.'
                     : pending
                       ? 'Verifying your originals and sending your stitch.'
                       : 'Waiting for Strava to confirm your upload.')}
