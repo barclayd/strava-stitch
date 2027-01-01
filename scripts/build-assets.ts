@@ -1,7 +1,21 @@
+import { resolve } from 'node:path'
+import type { Plugin } from 'esbuild'
+
 import { build } from 'esbuild'
 import { zipSync } from 'fflate'
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { buildImages } from './build-images.ts'
+// Client components read only the active page's interactive messages.
+const localeSource: Plugin = {
+  name: 'browser-language',
+  setup(build) {
+    build.onResolve({ filter: /^\.\/source\.ts$/ }, (args) =>
+      args.importer === resolve('app/i18n/translate.ts')
+        ? { path: resolve('app/i18n/browser.ts') }
+        : undefined,
+    )
+  },
+}
 
 rmSync('dist/assets', { recursive: true, force: true })
 mkdirSync('dist/assets', { recursive: true })
@@ -23,6 +37,7 @@ await build({
     'sample-ride': 'app/actions/agents/public/sample-ride.tsx',
     'gpx-files': 'app/actions/agents/public/gpx-files.tsx',
     'guide-reader': 'app/actions/public/guide-reader.ts',
+    language: 'app/actions/public/language.ts',
     analytics: 'app/actions/public/analytics.ts',
     'recent-stitch': 'app/ui/public/recent-stitch.tsx',
     workspace: 'app/actions/public/workspace.tsx',
@@ -34,6 +49,7 @@ await build({
     'photo-backup': 'app/actions/stitches/public/photo-backup.tsx',
   },
   outdir: 'dist/assets/client',
+  plugins: [localeSource],
   bundle: true,
   splitting: true,
   format: 'esm',
@@ -54,6 +70,7 @@ writeFileSync(
 await build({
   entryPoints: ['app/actions/agents/public/ride-card.tsx'],
   outfile: 'dist/assets/client/ride-card.js',
+  plugins: [localeSource],
   bundle: true,
   format: 'iife',
   platform: 'browser',

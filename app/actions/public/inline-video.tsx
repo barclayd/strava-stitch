@@ -1,3 +1,4 @@
+import { t, link } from '../../i18n/translate.ts'
 import { clientEntry, on, ref, type Handle } from 'remix/component'
 import { mergeVideo, videoHost } from '../../merge-video.ts'
 import { routes } from '../../routes.ts'
@@ -27,7 +28,7 @@ export const InlineVideo = clientEntry(
         <div class="video-stage">
           {src ? (
             <iframe
-              title={mergeVideo.title}
+              title={t(mergeVideo.title)}
               src={src}
               allow="autoplay; encrypted-media; picture-in-picture"
               allowFullScreen
@@ -41,8 +42,8 @@ export const InlineVideo = clientEntry(
             <a
               data-rmx-document
               class="video-poster"
-              href={routes.video.href()}
-              aria-label="Play video about merging two Strava rides, 1 minute 2 seconds"
+              href={link(routes.video.href())}
+              aria-label={t('Play video about merging two Strava rides, 1 minute 2 seconds')}
               data-funnel="video_click"
               data-funnel-placement="inline_video"
               mix={on('click', (event) => play(event))}
@@ -52,18 +53,18 @@ export const InlineVideo = clientEntry(
                 <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                   <path d="M3 2.7a1 1 0 0 1 1.5-.87l9.2 5.3a1 1 0 0 1 0 1.74l-9.2 5.3A1 1 0 0 1 3 13.3Z" />
                 </svg>
-                Play video
+                {t('Play video')}
                 <time dateTime={mergeVideo.duration}>1:02</time>
               </span>
             </a>
           )}
         </div>
         <div class="video-links">
-          <a data-rmx-document class="inline-link" href={routes.video.href()}>
-            Video and transcript
+          <a data-rmx-document class="inline-link" href={link(routes.video.href())}>
+            {t('Video and transcript')}
           </a>
           {src && (
-            <a class="inline-link" href={mergeVideo.url} aria-label="Watch on YouTube">
+            <a class="inline-link" href={mergeVideo.url} aria-label={t('Watch on YouTube')}>
               YouTube <span aria-hidden="true">↗</span>
             </a>
           )}

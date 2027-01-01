@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/translate.ts'
 import { track } from '../../public/interactions.ts'
 import { clientEntry, on, ref, type Handle } from 'remix/component'
 import { photoName, photoZip } from './photo-zip.ts'
@@ -45,7 +46,7 @@ function backupView(handle: Handle<Props>) {
   }
   const available = () => !clearing && !lifetime?.aborted && Date.now() < handle.props.expires
   const check = () => {
-    if (!available()) throw new Error('This preview is no longer available.')
+    if (!available()) throw new Error(t('This preview is no longer available.'))
   }
   const refresh = async () => {
     try {
@@ -53,7 +54,7 @@ function backupView(handle: Handle<Props>) {
       if (available()) value = latest
     } catch (e) {
       storageFailure()
-      error = e instanceof Error ? e.message : 'Browser storage is unavailable.'
+      error = e instanceof Error ? e.message : t('Browser storage is unavailable.')
     }
     if (!lifetime?.aborted) {
       ready = true
@@ -76,7 +77,7 @@ function backupView(handle: Handle<Props>) {
     const timer = setInterval(() => {
       if (Date.now() >= handle.props.expires) {
         value = undefined
-        error = 'This preview has expired. Keep the ZIP files you downloaded.'
+        error = t('This preview has expired. Keep the ZIP files you downloaded.')
         handle.update()
         clearInterval(timer)
       }
@@ -120,22 +121,24 @@ function backupView(handle: Handle<Props>) {
         track(events[action][1], 'preview', action === 'photos' ? zipStage : undefined)
       error =
         action === 'photos' && !filePrepared
-          ? 'Couldn’t prepare the ZIP. Try again or open each saved photo in the gallery to download it separately. Keep your originals.'
+          ? t(
+              'Couldn’t prepare the ZIP. Try again or open each saved photo in the gallery to download it separately. Keep your originals.',
+            )
           : e instanceof Error
             ? e.message
-            : 'Download failed. Please try again.'
+            : t('Download failed. Please try again.')
     } finally {
       busy = ''
       if (!lifetime?.aborted) handle.update()
     }
   }
   const photos = () =>
-    run('photos', 'Preparing photos…', async () => {
+    run('photos', t('Preparing photos…'), async () => {
       zipStage = 'snapshot'
       const snapshot = await localBackup(handle.props.id, handle.props.expires)
       check()
       value = snapshot
-      if (!snapshot.photos.length) throw new Error('No saved photos.')
+      if (!snapshot.photos.length) throw new Error(t('No saved photos.'))
       const fingerprint = JSON.stringify(snapshot.manifest)
       zipStage = 'archive'
       const { blob, filename, complete } = await photoZip(snapshot, check)
@@ -150,14 +153,14 @@ function backupView(handle: Handle<Props>) {
       })
     })
   const activities = () =>
-    run('activities', 'Preparing activities…', async () => {
+    run('activities', t('Preparing activities…'), async () => {
       const response = await fetch(routes.stitches.backup.href({ id: handle.props.id }), {
         signal: lifetime,
       })
       if (!response.ok || !response.headers.get('content-type')?.includes('application/zip'))
-        throw new Error('The activity backup could not be downloaded. Please try again.')
+        throw new Error(t('The activity backup could not be downloaded. Please try again.'))
       const blob = await response.blob()
-      if (!blob.size) throw new Error('The activity backup was empty. Please try again.')
+      if (!blob.size) throw new Error(t('The activity backup was empty. Please try again.'))
       check()
       saveFile(blob, 'stitch-backup.zip')
       filePrepared = true
@@ -215,12 +218,12 @@ export const PhotoBackup = clientEntry(
     }
     let useBytes = false
     async function capture() {
-      await view.run('capture', 'Saving photos…', async () => {
+      await view.run('capture', t('Saving photos…'), async () => {
         const response = await fetch(routes.stitches.photos.href({ id: handle.props.id }), {
           signal: view.signal,
         })
         if (!response.ok)
-          throw new Error('Could not check photos. Keep your originals and try again.')
+          throw new Error(t('Could not check photos. Keep your originals and try again.'))
         const manifest = (await response.json()) as PhotoList
         await view.change((v) => {
           if (JSON.stringify(v.manifest) !== JSON.stringify(manifest)) v.photosDownloaded = false
@@ -237,16 +240,16 @@ export const PhotoBackup = clientEntry(
               routes.stitches.photo.href({ id: handle.props.id, photo: item.key }),
               { signal: view.signal },
             )
-            if (!response.ok) throw new Error('Photo unavailable')
+            if (!response.ok) throw new Error(t('Photo unavailable'))
             const blob = await response.blob()
             if (!['image/jpeg', 'image/png', 'image/webp'].includes(blob.type) || !blob.size)
-              throw new Error('Invalid image')
+              throw new Error(t('Invalid image'))
             downloaded = true
             if (
               (view.value?.photos.reduce((n, p) => n + p.blob.size, 0) ?? 0) + blob.size >
               maxLocalBytes
             )
-              throw new Error('Photo backup too large')
+              throw new Error(t('Photo backup too large'))
             // Decode the actual downloaded bytes before considering the image saved.
             const url = URL.createObjectURL(blob),
               image = new Image()
@@ -260,7 +263,7 @@ export const PhotoBackup = clientEntry(
               view.change((v) => {
                 if (!v.photos.some((p) => p.key === item.key)) {
                   if (v.photos.reduce((n, p) => n + p.blob.size, 0) + blob.size > maxLocalBytes)
-                    throw new Error('Photo backup too large')
+                    throw new Error(t('Photo backup too large'))
                   v.photos.push({ ...item, blob: data })
                 }
               }, data === blob)
@@ -282,7 +285,9 @@ export const PhotoBackup = clientEntry(
         if (downloadFailed && !view.signal?.aborted) track('photo_download_failed', 'preview')
         if (failed || !allPhotosSaved(view.value))
           throw new Error(
-            'Some photos could not be saved or counted. Keep the originals until you have saved the missing photos yourself. Videos are not included.',
+            t(
+              'Some photos could not be saved or counted. Keep the originals until you have saved the missing photos yourself. Videos are not included.',
+            ),
           )
       })
     }
@@ -316,7 +321,7 @@ export const PhotoBackup = clientEntry(
           mix={[view.mounted, initialized]}
         >
           <div class="photo-heading">
-            <h2 id="photo-backup-title">Your photos, together.</h2>
+            <h2 id="photo-backup-title">{t('Your photos, together.')}</h2>
             {manifest && (
               <span
                 class="backup-badge"
@@ -324,14 +329,14 @@ export const PhotoBackup = clientEntry(
                 role="status"
               >
                 {manifest.expected === 0 && manifest.complete
-                  ? 'No photos attached'
+                  ? t('No photos attached')
                   : manifest.expected === null
-                    ? `${photos.length} saved · total unverified`
-                    : `${photos.length} of ${manifest.expected} photos saved`}
+                    ? t('{0} saved · total unverified', photos.length)
+                    : t('{0} of {1} photos saved', photos.length, manifest.expected)}
               </span>
             )}
           </div>
-          <p>Photos don’t carry over. Download any you want to add to your stitch later.</p>
+          <p>{t('Photos don’t carry over. Download any you want to add to your stitch later.')}</p>
           {photos.length > 0 && (
             <div class="photo-grid" data-count={Math.min(photos.length, 5)}>
               {photos.slice(0, 5).map((p, index) => (
@@ -342,8 +347,8 @@ export const PhotoBackup = clientEntry(
                   aria-haspopup="dialog"
                   aria-label={
                     index === 4 && photos.length > 5
-                      ? `View remaining ${photos.length - 4} saved photos`
-                      : `View saved photo ${index + 1}`
+                      ? t('View remaining {0} saved photos', photos.length - 4)
+                      : t('View saved photo {0}', index + 1)
                   }
                   mix={on('click', async (event) => {
                     selected = index
@@ -354,7 +359,7 @@ export const PhotoBackup = clientEntry(
                 >
                   <img
                     src={urls.get(p.key)}
-                    alt={`Saved photo ${index + 1} from activity ${p.source}`}
+                    alt={t('Saved photo {0} from activity {1}', index + 1, p.source)}
                     loading="lazy"
                   />
                   {index === 4 && photos.length > 5 && (
@@ -368,7 +373,7 @@ export const PhotoBackup = clientEntry(
           )}
           <dialog
             class="photo-viewer"
-            aria-label="Saved photo viewer"
+            aria-label={t('Saved photo viewer')}
             mix={[
               viewerRef,
               on('close', () => {
@@ -393,7 +398,7 @@ export const PhotoBackup = clientEntry(
                   class="photo-viewer-control"
                   href={urls.get(photos[selected].key)}
                   download={photoName(photos[selected], selected)}
-                  aria-label="Download this photo"
+                  aria-label={t('Download this photo')}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
@@ -403,7 +408,7 @@ export const PhotoBackup = clientEntry(
               <button
                 type="button"
                 class="photo-viewer-control"
-                aria-label="Close photo viewer"
+                aria-label={t('Close photo viewer')}
                 autoFocus
                 mix={on('click', () => viewer?.close())}
               >
@@ -440,7 +445,7 @@ export const PhotoBackup = clientEntry(
               {photos[selected] && (
                 <img
                   src={urls.get(photos[selected].key)}
-                  alt={`Saved photo ${selected + 1}`}
+                  alt={t('Saved photo {0}', selected + 1)}
                   draggable={false}
                 />
               )}
@@ -449,7 +454,7 @@ export const PhotoBackup = clientEntry(
               <button
                 type="button"
                 class="photo-viewer-control"
-                aria-label="Previous photo"
+                aria-label={t('Previous photo')}
                 mix={on('click', () => movePhoto(-1))}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -459,7 +464,7 @@ export const PhotoBackup = clientEntry(
               <button
                 type="button"
                 class="photo-viewer-control"
-                aria-label="Next photo"
+                aria-label={t('Next photo')}
                 mix={on('click', () => movePhoto(1))}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -470,7 +475,7 @@ export const PhotoBackup = clientEntry(
             <div
               class="photo-viewer-counter"
               role="status"
-              aria-label={`Photo ${selected + 1} of ${photos.length}`}
+              aria-label={t('Photo {0} of {1}', selected + 1, photos.length)}
             >
               {selected + 1} / {photos.length}
             </div>
@@ -483,7 +488,8 @@ export const PhotoBackup = clientEntry(
                 disabled={!view.ready || Boolean(view.busy)}
                 mix={on('click', capture)}
               >
-                {view.busy || (manifest ? 'Retry saving photos' : 'Save photos in this browser')}
+                {view.busy ||
+                  (manifest ? t('Retry saving photos') : t('Save photos in this browser'))}
               </button>
             )}
             {photos.length > 0 && (
@@ -496,22 +502,25 @@ export const PhotoBackup = clientEntry(
                 {view.busy && allPhotosSaved(view.value)
                   ? view.busy
                   : allPhotosSaved(view.value)
-                    ? 'Download photos ↓'
-                    : `Download ${photos.length} saved photos ↓`}
+                    ? t('Download photos ↓')
+                    : t('Download {0} saved photos ↓', photos.length)}
               </button>
             )}
           </div>
           {view.error && (
             <p class="backup-error" role="alert">
-              {view.error}
+              {t(view.error)}
             </p>
           )}
           <p class="fine-print">
-            Browser copies are temporary. Strava’s image quality may differ from your camera
-            originals.
+            {t(
+              'Browser copies are temporary. Strava’s image quality may differ from your camera originals.',
+            )}
           </p>
           <noscript>
-            Enable JavaScript to save and download photos. The activity ZIP does not include photos.
+            {t(
+              'Enable JavaScript to save and download photos. The activity ZIP does not include photos.',
+            )}
           </noscript>
         </section>
       )
@@ -528,15 +537,17 @@ export function BackupChecklistBody(handle: Handle<Props>) {
     return (
       <div class="backup-checklist" mix={view.mounted}>
         <span class="backup-badge" data-ready={ready ? 'true' : 'false'} role="status">
-          {ready ? '✓ Downloads prepared' : 'Optional'}
+          {ready ? t('✓ Downloads prepared') : t('Optional')}
         </span>
         <ul>
           <li>
             <span aria-hidden="true">{value?.activitiesDownloaded ? '✓' : '○'}</span>
             <span>
-              Activity files{' '}
+              {t('Activity files')}{' '}
               <small>
-                {value?.activitiesDownloaded ? 'Download prepared' : 'Not downloaded here yet'}
+                {value?.activitiesDownloaded
+                  ? t('Download prepared')
+                  : t('Not downloaded here yet')}
               </small>
             </span>
             <a
@@ -548,7 +559,7 @@ export function BackupChecklistBody(handle: Handle<Props>) {
                 void view.activities()
               })}
             >
-              Download ↓
+              {t('Download ↓')}
             </a>
           </li>
           <li>
@@ -556,15 +567,15 @@ export function BackupChecklistBody(handle: Handle<Props>) {
               {noPhotos || (allPhotosSaved(value) && value?.photosDownloaded) ? '✓' : '○'}
             </span>
             <span>
-              Photos{' '}
+              {t('Photos')}{' '}
               <small>
                 {noPhotos
-                  ? 'None attached'
+                  ? t('None attached')
                   : value?.photosDownloaded && allPhotosSaved(value)
-                    ? 'Download prepared'
+                    ? t('Download prepared')
                     : allPhotosSaved(value)
-                      ? 'Saved in browser · download next'
-                      : 'Save and check in the gallery'}
+                      ? t('Saved in browser · download next')
+                      : t('Save and check in the gallery')}
               </small>
             </span>
             <button
@@ -578,20 +589,21 @@ export function BackupChecklistBody(handle: Handle<Props>) {
                 document.getElementById('photo-backup')?.focus()
               })}
             >
-              {value?.photos.length ? 'Download ↓' : 'View photos'}
+              {value?.photos.length ? t('Download ↓') : t('View photos')}
             </button>
           </li>
         </ul>
         {view.busy && <p role="status">{view.busy}</p>}
         {view.error && (
           <p class="backup-error" role="alert">
-            {view.error}
+            {t(view.error)}
           </p>
         )}
         {!handle.props.compact && (
           <p class="backup-losses">
-            Activity files are rebuilt from Strava data, not original device files. Photos can be
-            added back manually; videos aren’t included.
+            {t(
+              'Activity files are rebuilt from Strava data, not original device files. Photos can be added back manually; videos aren’t included.',
+            )}
           </p>
         )}
       </div>

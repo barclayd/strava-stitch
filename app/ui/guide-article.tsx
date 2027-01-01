@@ -1,3 +1,4 @@
+import { t, link, localeTag } from '../i18n/translate.ts'
 import type { Handle, RemixNode } from 'remix/component'
 import { routes } from '../routes.ts'
 import { guideAuthor, type PageSeo } from '../seo.ts'
@@ -44,14 +45,14 @@ export function GuideArticle(handle: Handle<Props>) {
   return () => {
     const { csrf, firstname, seo, topic, label, updated, heading, intro, sections, children } =
       handle.props
-    const minutes = Math.max(1, Math.ceil(words([intro, children]) / 220))
+    const minutes = Math.max(1, Math.ceil(words([t(intro), children]) / 220))
     const sample = guideSample(topic)
     const related = topic ? 'related-guides' : 'more-guides'
     const contents = (
       <ol>
         {sections.map(({ id, title }) => (
           <li key={id}>
-            <a href={'#' + id}>{title}</a>
+            <a href={'#' + id}>{t(title)}</a>
           </li>
         ))}
       </ol>
@@ -62,23 +63,23 @@ export function GuideArticle(handle: Handle<Props>) {
           <article class="guide-article">
             <div class="reading-progress" aria-hidden="true" />
             <div class="guide-meta">
-              <nav class="breadcrumbs" aria-label="Breadcrumb">
-                <a href={routes.home.href()}>Stitch</a>
+              <nav class="breadcrumbs" aria-label={t('Breadcrumb')}>
+                <a href={link(routes.home.href())}>Stitch</a>
                 <span aria-hidden="true">/</span>
                 {label ? (
                   <>
-                    <a href={routes.guide.href()}>Merge Strava activities</a>
+                    <a href={link(routes.guide.href())}>{t('Merge Strava activities')}</a>
                     <span aria-hidden="true">/</span>
-                    <span aria-current="page">{label}</span>
+                    <span aria-current="page">{t(label)}</span>
                   </>
                 ) : (
-                  <span aria-current="page">Merge Strava activities</span>
+                  <span aria-current="page">{t('Merge Strava activities')}</span>
                 )}
               </nav>
               <span>
-                Updated{' '}
+                {t('Updated')}{' '}
                 <time dateTime={updated}>
-                  {new Date(updated).toLocaleDateString('en-GB', {
+                  {new Date(updated).toLocaleDateString(localeTag(), {
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric',
@@ -89,25 +90,27 @@ export function GuideArticle(handle: Handle<Props>) {
             </div>
             <header class="guide-heading">
               <div>
-                <h1>{heading}</h1>
-                <p class="guide-deck">{intro}</p>
+                <h1>{t(heading)}</h1>
+                <p class="guide-deck">{t(intro)}</p>
                 <p class="article-byline">
                   <span>
-                    By <strong>{guideAuthor}</strong>
+                    {t('By')} <strong>{guideAuthor}</strong>
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span>{minutes} min read</span>
+                  <span>
+                    {minutes} {t('min read')}
+                  </span>
                 </p>
               </div>
               <GuideExample sample={sample} />
             </header>
             <details class="guide-jump">
-              <summary>In this guide</summary>
-              <nav aria-label="On this page">{contents}</nav>
+              <summary>{t('In this guide')}</summary>
+              <nav aria-label={t('On this page')}>{contents}</nav>
             </details>
             <div class="article-layout">
-              <nav class="article-toc" aria-label="On this page">
-                <strong>In this guide</strong>
+              <nav class="article-toc" aria-label={t('On this page')}>
+                <strong>{t('In this guide')}</strong>
                 {contents}
               </nav>
               <div class="article-body">{children}</div>
@@ -115,27 +118,29 @@ export function GuideArticle(handle: Handle<Props>) {
           </article>
           <GuideActions csrf={csrf} firstname={firstname} sample={sample} />
           <nav class="guide-related" id={related} aria-labelledby="related-title">
-            <h2 id="related-title">{topic ? 'Related guides' : 'Guides for your activity'}</h2>
+            <h2 id="related-title">
+              {topic ? t('Related guides') : t('Guides for your activity')}
+            </h2>
             <ul>
               {topic && (
                 <li>
                   <a
-                    href={routes.guide.href()}
+                    href={link(routes.guide.href())}
                     data-funnel="guide_click"
                     data-funnel-placement="guide"
                   >
-                    How to merge Strava activities
+                    {t('How to merge Strava activities')}
                   </a>
                 </li>
               )}
               {(topic ? relatedTopics[topic] : guideTopicKeys).map((key) => (
                 <li key={key}>
                   <a
-                    href={routes[key].href()}
+                    href={link(routes[key].href())}
                     data-funnel="guide_click"
                     data-funnel-placement="guide"
                   >
-                    {guideTopics[key].heading}
+                    {t(guideTopics[key].heading)}
                   </a>
                 </li>
               ))}

@@ -268,6 +268,22 @@ generated from Wrangler configuration; do not edit them by hand.
 See [AGENTS.md](AGENTS.md) for code organization. Retain the DM Sans licence in
 `public/fonts/` when distributing the application.
 
+## Website languages
+
+English stays on the original paths. German, Spanish, French, Italian and
+Dutch use translated paths under `/de/`, `/es/`, `/fr/`, `/it/` and `/nl/`.
+Add each new public route to `app/i18n/paths.ts`. OAuth, API and download
+paths stay unchanged. The homepage suggests a supported browser language,
+and the header remembers an explicit choice for one year.
+
+Use `t('English source copy')` at the point of display. Add the source to
+`app/i18n/en.ts` and its translation to each language file, preserving
+numbered placeholders. Use the `ui` group for interactive components and
+`pages` for server-only copy. Only the selected UI dictionary is included
+in interactive HTML. Keep athlete data and internal values outside translation
+lookups. Use `link()` for internal page links and `localeTag()` with Intl.
+The catalogue, routing, SEO and private preview checks run with `npm test`.
+
 ## Funnel analytics
 
 Cloudflare Analytics Engine records aggregate CTA clicks, completed Strava connections,

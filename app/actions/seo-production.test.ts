@@ -1,3 +1,5 @@
+import { languages } from '../i18n/languages.ts'
+import { pageLink } from '../i18n/routes.ts'
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
 import { test, after } from 'node:test'
@@ -485,7 +487,9 @@ test('production sitemap lists only public canonicals; robots and HEAD do not cr
   const urls = [...body.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1])
   assert.deepEqual(
     urls,
-    Object.values(publicPages).map((page) => publicOrigin + page.path),
+    languages.flatMap((lang) =>
+      Object.values(publicPages).map((page) => publicOrigin + pageLink(page.path, lang)),
+    ),
   )
   assert.doesNotMatch(body, /stitches|example|auth|localhost|staging|\?page/)
   const robot = await get('/robots.txt')
@@ -932,4 +936,58 @@ test('the comparison documents the alternatives and the limits of the connected 
   assert.match(html, /Stitch rejects overlaps/)
   assert.match(html, /direct Strava import/)
   assert.match(html, /local GPX merger/)
+})
+
+test('each translated public page is server-rendered, self-canonical, and reciprocal', async () => {
+  for (const language of languages) {
+    for (const [key, { path, title }] of Object.entries(publicPages)) {
+      const local = pageLink(path, language)
+      const response = await get(local)
+      assert.equal(response.status, 200, local)
+      assert.equal(response.headers.get('Content-Language'), language)
+      assert.match(response.headers.get('X-Robots-Tag')!, /^index, follow/)
+      const html = await response.text()
+      assert.ok(html.includes('<html lang="' + language + '-'), local)
+      assert.ok(html.includes('rel="canonical" href="' + publicOrigin + local + '"'), local)
+      assert.ok(html.includes('hreflang="x-default" href="' + publicOrigin + path + '"'), local)
+      for (const code of languages)
+        assert.ok(
+          html.includes(
+            'rel="alternate" hreflang="' +
+              code +
+              '" href="' +
+              publicOrigin +
+              pageLink(path, code) +
+              '"',
+          ),
+          local + ' ' + code,
+        )
+      if (language !== 'en') assert.ok(!html.includes('>' + title + '</title>'), local)
+      if (key.endsWith('Guide') || key === 'guide') {
+        assert.ok(html.includes('href="' + pageLink('/example', language)), local)
+        const graph = JSON.parse(
+          html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1],
+        )['@graph']
+        const article = graph.find((node: { headline?: string }) => node.headline)
+        assert.equal(article.inLanguage.split('-')[0], language)
+        assert.equal(article.url, publicOrigin + local)
+      }
+    }
+  }
+})
+test('language hints do not force navigation, alter OAuth targets or expose browser headers', async () => {
+  const response = await worker.fetch(publicOrigin + '/', {
+    headers: { 'Accept-Language': 'es-MX,fr;q=0.3' },
+  })
+  const html = await response.text()
+  assert.equal(response.status, 200)
+  assert.match(html, /Continuar en español/)
+  assert.doesNotMatch(html, /es-MX/)
+  const page = await get('/es/')
+  const body = await page.text()
+  assert.match(body, /action="\/auth\/strava"/)
+  assert.match(body, /Combina tus/)
+  assert.match(body, /13,53/)
+  assert.ok(page.headers.getSetCookie().some((c) => c.startsWith('stitch_language=es;')))
+  assert.doesNotMatch(body, /stitch_language=es|Continuar en español/)
 })

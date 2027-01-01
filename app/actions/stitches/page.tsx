@@ -1,3 +1,4 @@
+import { t, link, localeTag } from '../../i18n/translate.ts'
 import type { BikePicker } from './bikes.ts'
 import { routeCoordinates } from './summary.ts'
 import type { Handle } from 'remix/component'
@@ -15,8 +16,11 @@ import { photoCount } from '../../data/photos.ts'
 
 function joinLocation(metres: number | null) {
   if (metres === null)
-    return 'No GPS at this join, so the distance between endpoints is unavailable.'
-  return `Endpoints are ${metres >= 1000 ? `${km(metres)} km` : `${Math.round(metres)} m`} apart.`
+    return t('No GPS at this join, so the distance between endpoints is unavailable.')
+  return t(
+    'Endpoints are {0} apart.',
+    metres >= 1000 ? `${km(metres)} km` : `${Math.round(metres)} m`,
+  )
 }
 
 export function StitchPage(
@@ -35,12 +39,12 @@ export function StitchPage(
     const { job: j, csrf, firstname, canUpload, error, demo } = handle.props,
       m = j.merge,
       format = fileFormat(m.records).toUpperCase(),
-      sport = sportLabel(m.records[0].activity.sport_type)
+      sport = t(sportLabel(m.records[0].activity.sport_type))
     const download = demo ? routes.demoDownload.href() : routes.stitches.download.href({ id: j.id })
     const complete = !demo && j.state === 'complete'
     const downloadLink = (
       <a class="download-link" href={download} download>
-        Download {format} <span aria-hidden="true">↓</span>
+        {t('Download')} {format} <span aria-hidden="true">↓</span>
       </a>
     )
     const tracks = m.records.map((r) => ({
@@ -57,8 +61,8 @@ export function StitchPage(
         analyticsPage={demo ? 'example' : 'preview'}
       >
         <main id="main" class="main-content review-main">
-          <a data-rmx-document class="back-link" href={routes.home.href()}>
-            ← Choose activities
+          <a data-rmx-document class="back-link" href={link(routes.home.href())}>
+            {t('← Choose activities')}
           </a>
           <ReviewHeading
             key={j.id}
@@ -66,13 +70,15 @@ export function StitchPage(
             title={j.title}
             activityId={complete ? j.activityId : undefined}
             demo={demo}
-            summary={`${sport} · ${m.records.length} activities · ${day(m.start)}`}
+            summary={t('{0} · {1} activities · {2}', sport, m.records.length, day(m.start))}
           />
           {m.joins.some((g) => (g.metres ?? 0) > 1000) && (
             <div class="alert">
-              The activities end and restart {km(Math.max(...m.joins.map((g) => g.metres ?? 0)))} km
-              apart at one join. Stitch leaves this gap unconnected. Check that these activities
-              belong together.
+              {t('The activities end and restart')}{' '}
+              {km(Math.max(...m.joins.map((g) => g.metres ?? 0)))}{' '}
+              {t(
+                'km apart at one join. Stitch leaves this gap unconnected. Check that these activities belong together.',
+              )}
             </div>
           )}
           <div class="review-grid">
@@ -84,26 +90,26 @@ export function StitchPage(
                     {km(m.distance)}
                     <small> km</small>
                   </strong>
-                  <span>Combined distance</span>
+                  <span>{t('Combined distance')}</span>
                 </div>
                 <div>
                   <strong>{duration(m.moving)}</strong>
-                  <span>Moving time</span>
+                  <span>{t('Moving time')}</span>
                 </div>
                 <div>
                   <strong>{duration(m.elapsed)}</strong>
-                  <span>Elapsed time</span>
+                  <span>{t('Elapsed time')}</span>
                 </div>
                 <div>
                   <strong>
                     {Math.round(m.elevation)}
                     <small> m</small>
                   </strong>
-                  <span>Climbing</span>
+                  <span>{t('Climbing')}</span>
                 </div>
               </div>
               <div class="stats-footer">
-                <p class="fine-print">Strava may recalculate totals after import.</p>
+                <p class="fine-print">{t('Strava may recalculate totals after import.')}</p>
                 {!complete && downloadLink}
               </div>
               {demo && (
@@ -120,7 +126,7 @@ export function StitchPage(
                 />
               )}
               <section class="timeline-section">
-                <h2>Every part, in its place.</h2>
+                <h2>{t('Every part, in its place.')}</h2>
                 <div class="timeline">
                   {m.records.map((r, i) => (
                     <div class="timeline-part" key={r.activity.id}>
@@ -132,7 +138,8 @@ export function StitchPage(
                           <h3>{r.activity.name}</h3>
                           <p>
                             {time(r.activity.start_date_local ?? r.activity.start_date)} ·{' '}
-                            {km(r.activity.distance)} km · {duration(r.activity.moving_time)} moving
+                            {km(r.activity.distance)} {t('km ·')} {duration(r.activity.moving_time)}{' '}
+                            {t('moving')}
                           </p>
                           {demo && r.activity.description && (
                             <p class="source-description">{r.activity.description}</p>
@@ -144,9 +151,9 @@ export function StitchPage(
                             href={'https://www.strava.com/activities/' + r.activity.id}
                             target="_blank"
                             rel="noreferrer"
-                            aria-label={'View ' + r.activity.name + ' on Strava'}
+                            aria-label={t('View {0} on Strava', r.activity.name)}
                           >
-                            View on Strava ↗
+                            {t('View on Strava ↗')}
                           </a>
                         )}
                       </div>
@@ -154,10 +161,12 @@ export function StitchPage(
                         <div class="join-note">
                           <span aria-hidden="true">Ⅱ</span>
                           <div>
-                            <strong>{duration(m.joins[i].seconds)} between activities</strong>
+                            <strong>
+                              {duration(m.joins[i].seconds)} {t('between activities')}
+                            </strong>
                             <p>
-                              {joinLocation(m.joins[i].metres)} The gap stays in elapsed time; no
-                              connecting points are added.
+                              {joinLocation(m.joins[i].metres)}{' '}
+                              {t('The gap stays in elapsed time; no connecting points are added.')}
                             </p>
                           </div>
                         </div>
@@ -167,30 +176,40 @@ export function StitchPage(
                 </div>
               </section>
               <details class="preservation">
-                <summary>What comes along?</summary>
+                <summary>{t('What comes along?')}</summary>
                 <p>
                   {m.records.some((r) => r.combinedSamples)
-                    ? `Stitch combined matching readings at identical times within a recording. The file contains ${m.pointCount.toLocaleString('en-GB')} distinct samples with their original timestamps.`
-                    : `All ${m.pointCount.toLocaleString('en-GB')} recorded samples and their original timestamps.`}{' '}
-                  Available GPS, elevation, temperature, heart rate, and cadence are included in{' '}
-                  {format}, at the precision it supports. Recorded distance is included when
-                  complete across all selected activities.
+                    ? t(
+                        'Stitch combined matching readings at identical times within a recording. The file contains {0} distinct samples with their original timestamps.',
+                        m.pointCount.toLocaleString(localeTag()),
+                      )
+                    : t(
+                        'All {0} recorded samples and their original timestamps.',
+                        m.pointCount.toLocaleString(localeTag()),
+                      )}{' '}
+                  {t(
+                    'Available GPS, elevation, temperature, heart rate, and cadence are included in',
+                  )}{' '}
+                  {format}
+                  {t(
+                    ', at the precision it supports. Recorded distance is included when complete across all selected activities.',
+                  )}
                 </p>
                 <p>
-                  This is reconstructed from Strava data. Photos, kudos, comments, original laps,
-                  pool lengths, workout sets, measured power, and device metadata are not
-                  transferred.
+                  {t(
+                    'This is reconstructed from Strava data. Photos, kudos, comments, original laps, pool lengths, workout sets, measured power, and device metadata are not transferred.',
+                  )}
                 </p>
                 {format === 'FIT' && (
                   <p>
-                    FIT preserves recordings without adding GPS. Its laps mark the source activities
-                    and its timer pauses mark the gaps between them. Original pause events within
-                    each activity are unavailable.
+                    {t(
+                      'FIT preserves recordings without adding GPS. Its laps mark the source activities and its timer pauses mark the gaps between them. Original pause events within each activity are unavailable.',
+                    )}
                   </p>
                 )}
                 <p>
-                  Direct uploads keep the {sport} sport type. Check the sport when importing a
-                  downloaded file yourself.
+                  {t('Direct uploads keep the')} {sport}{' '}
+                  {t('sport type. Check the sport when importing a downloaded file yourself.')}
                 </p>
               </details>
             </div>
@@ -202,11 +221,11 @@ export function StitchPage(
                   <span class="finish-icon" aria-hidden="true">
                     ↗
                   </span>
-                  <h2>Ready when you are.</h2>
+                  <h2>{t('Ready when you are.')}</h2>
                   <p>
                     {demo
-                      ? 'Connect Strava to stitch your own activities.'
-                      : 'Allow uploads to send this activity to Strava.'}
+                      ? t('Connect Strava to stitch your own activities.')
+                      : t('Allow uploads to send this activity to Strava.')}
                   </p>
                   <form data-rmx-document action={routes.auth.connect.href()} method="post">
                     <input type="hidden" name="_csrf" value={csrf} />

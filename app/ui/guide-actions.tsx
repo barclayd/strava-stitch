@@ -1,3 +1,4 @@
+import { t, link, localeTag } from '../i18n/translate.ts'
 import type { Handle } from 'remix/component'
 import { routes } from '../routes.ts'
 import type { GuideTopic } from '../guide-topics.ts'
@@ -39,23 +40,31 @@ export function GuideExample(handle: Handle<{ sample: Sample }>) {
     return (
       <a
         class="guide-example"
-        href={href}
+        href={link(href)}
         data-funnel="example_click"
         data-funnel-placement="guide_intro"
       >
         <span class="example-label">
-          <span>Sample {sport}</span>
-          <span>{total} km</span>
+          <span>
+            {sport === 'ride'
+              ? t('Sample ride')
+              : sport === 'run'
+                ? t('Sample run')
+                : t('Sample swim')}
+          </span>
+          <span>{total.toLocaleString(localeTag())} km</span>
         </span>
         <span class="example-split">
-          <strong>{distances[0]} km</strong>
-          <span>{gap} gap</span>
-          <strong>{distances[1]} km</strong>
+          <strong>{distances[0].toLocaleString(localeTag())} km</strong>
+          <span>
+            {gap} {t('gap')}
+          </span>
+          <strong>{distances[1].toLocaleString(localeTag())} km</strong>
         </span>
         <span class="example-link">
-          Try the example <span aria-hidden="true">→</span>
+          {t('Try the example')} <span aria-hidden="true">→</span>
         </span>
-        <span class="example-free">No account needed</span>
+        <span class="example-free">{t('No account needed')}</span>
       </a>
     )
   }
@@ -65,18 +74,18 @@ export function GuideActions(handle: Handle<{ csrf: string; firstname?: string; 
   return () => (
     <aside class="guide-finish" aria-labelledby="guide-finish-title">
       <div>
-        <h2 id="guide-finish-title">Ready to merge your activities?</h2>
-        <p>Preview the join for free. Your originals stay untouched.</p>
+        <h2 id="guide-finish-title">{t('Ready to merge your activities?')}</h2>
+        <p>{t('Preview the join for free. Your originals stay untouched.')}</p>
       </div>
       <div class="guide-actions">
         {handle.props.firstname ? (
           <a
             class="button button-dark"
-            href={routes.home.href()}
+            href={link(routes.home.href())}
             data-funnel="stitch_click"
             data-funnel-placement="guide"
           >
-            Your Activities <span aria-hidden="true">→</span>
+            {t('Your Activities')} <span aria-hidden="true">→</span>
           </a>
         ) : (
           <form data-rmx-document method="post" action={routes.auth.connect.href()}>
@@ -86,11 +95,11 @@ export function GuideActions(handle: Handle<{ csrf: string; firstname?: string; 
         )}
         <a
           class="button button-outline"
-          href={handle.props.sample.href}
+          href={link(handle.props.sample.href)}
           data-funnel="example_click"
           data-funnel-placement="guide"
         >
-          Try the example <span aria-hidden="true">→</span>
+          {t('Try the example')} <span aria-hidden="true">→</span>
         </a>
       </div>
     </aside>

@@ -1,3 +1,5 @@
+import { t } from '../i18n/translate.ts'
+import type { ExamplePreview } from './public/example-flow.tsx'
 import type { GuideTopic } from '../guide-topics.ts'
 import type { Action } from 'remix/router'
 import { createController } from 'remix/router'
@@ -45,6 +47,28 @@ function guideAction(topic: GuideTopic): Action<(typeof routes)[GuideTopic]> {
   }
 }
 
+// Only synthetic fixtures use translated names. Strava activities are always verbatim.
+function localExample(preview: ExamplePreview): ExamplePreview {
+  const activities = preview.activities.map((a) => ({
+    ...a,
+    name: t(a.name),
+    description: t(a.description),
+  }))
+  const sample = preview.sample
+  return {
+    ...preview,
+    activities,
+    title: activities
+      .map((a) => a.name)
+      .join(' + ')
+      .slice(0, 100),
+    description: activities
+      .map((a) => a.description)
+      .filter(Boolean)
+      .join('\n'),
+    sample: sample && { ...sample, heading: t(sample.heading), intro: t(sample.intro) },
+  }
+}
 export default createController(routes, {
   actions: {
     async home(context) {
@@ -71,7 +95,7 @@ export default createController(routes, {
         <HomePage
           seo={pageSeo('home', context.url, typeof id === 'number' || !!error)}
           activities={activities}
-          example={!auth ? examplePreview : undefined}
+          example={!auth ? localExample(examplePreview) : undefined}
           csrf={getCsrfToken(context)}
           firstname={auth?.firstname}
           error={error}
@@ -202,7 +226,9 @@ export default createController(routes, {
     demo(context) {
       const sample = sampleFor(context.url.searchParams)
       if (!sample) return new Response('Example not found', { status: 404 })
-      return context.render(<ExamplePage example={sample.preview} csrf={getCsrfToken(context)} />)
+      return context.render(
+        <ExamplePage example={localExample(sample.preview)} csrf={getCsrfToken(context)} />,
+      )
     },
     demoDownload(context) {
       const sample = sampleFor(context.url.searchParams)

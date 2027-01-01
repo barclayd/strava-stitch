@@ -1,3 +1,4 @@
+import { t } from '../i18n/translate.ts'
 import { on, type Handle } from 'remix/component'
 
 // Shared by the interactive example and the real upload form.
@@ -15,7 +16,7 @@ export function ActivityFields(
     return (
       <div class="activity-fields">
         <div class="activity-field">
-          <label for={p.idPrefix + '-title'}>Title</label>
+          <label for={p.idPrefix + '-title'}>{t('Title')}</label>
           <input
             class="title-input"
             id={p.idPrefix + '-title'}
@@ -27,7 +28,7 @@ export function ActivityFields(
           />
         </div>
         <div class="activity-field">
-          <label for={p.idPrefix + '-description'}>Description</label>
+          <label for={p.idPrefix + '-description'}>{t('Description')}</label>
           <textarea
             class="description-input"
             id={p.idPrefix + '-description'}
@@ -36,11 +37,12 @@ export function ActivityFields(
             value={p.description}
             mix={on('input', (event) => p.onDescriptionInput(event.currentTarget.value))}
             aria-describedby={p.idPrefix + '-description-help'}
-            placeholder="How’d it go? Share more about your activity."
+            placeholder={t('How’d it go? Share more about your activity.')}
           />
           <p class="description-help" id={p.idPrefix + '-description-help'}>
-            Existing descriptions are combined in activity order, one per line. Edit, add to them,
-            or leave this blank.
+            {t(
+              'Existing descriptions are combined in activity order, one per line. Edit, add to them, or leave this blank.',
+            )}
           </p>
         </div>
       </div>

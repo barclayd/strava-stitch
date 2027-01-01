@@ -366,3 +366,21 @@ test('only known photo ZIP stages can be sent with a browser failure', async () 
   assert.equal(points.at(-1)?.blobs?.[4], '')
   assert.doesNotMatch(JSON.stringify(points), /private/)
 })
+
+test('language events contain one supported code, never a preference list or private data', async () => {
+  const event = { ...point, event: 'language_accepted', language: 'fr' }
+  const { analytics, points } = fixture(
+    'true',
+    request(event, { 'Accept-Language': 'de-DE,fr;q=0.4' }),
+  )
+  assert.equal((await receiveAnalytics(request(event), analytics)).status, 204)
+  assert.equal(points[0].blobs?.[11], 'fr')
+  assert.equal(points[0].blobs?.[10], '')
+  assert.doesNotMatch(JSON.stringify(points), /de-DE/)
+  for (const language of ['xx', 'fr-CA', 'fr,en', {}, null])
+    assert.equal((await receiveAnalytics(request({ ...event, language }), analytics)).status, 400)
+  assert.equal(points.length, 1)
+  const excluded = fixture('true', request(event, { DNT: '1' }))
+  await receiveAnalytics(request(event), excluded.analytics)
+  assert.equal(excluded.points.length, 0)
+})

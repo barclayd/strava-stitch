@@ -1,3 +1,5 @@
+import { translatedError } from '../../../i18n/errors.ts'
+import { t, localeTag } from '../../../i18n/translate.ts'
 import { clientEntry, on, type Handle } from 'remix/component'
 import { combineFiles, activityTypes, type ActivityType } from '../gpx.ts'
 import { sportLabel } from '../../../data/sports.ts'
@@ -29,7 +31,7 @@ export const FileMerger = clientEntry(
         result = merged
         url = URL.createObjectURL(result.data)
       } catch (e) {
-        error = e instanceof Error ? e.message : 'Could not read the files.'
+        error = e instanceof Error ? e.message : t('Could not read the files.')
       } finally {
         pending = false
         if (!handle.signal.aborted) handle.update()
@@ -37,7 +39,7 @@ export const FileMerger = clientEntry(
     }
     return () => (
       <section class="file-picker" aria-labelledby="file-heading">
-        <h2 id="file-heading">Choose your recordings</h2>
+        <h2 id="file-heading">{t('Choose your recordings')}</h2>
         <label
           mix={on('change', (event) => {
             if (event.target instanceof HTMLSelectElement) {
@@ -47,17 +49,17 @@ export const FileMerger = clientEntry(
             }
           })}
         >
-          Sport
+          {t('Sport')}
           <select disabled={pending}>
             {activityTypes.map((item) => (
               <option key={item} value={item}>
-                {sportLabel(item)}
+                {t(sportLabel(item))}
               </option>
             ))}
           </select>
         </label>
         <label>
-          GPX files
+          {t('GPX files')}
           <input
             type="file"
             accept=".gpx,application/gpx+xml"
@@ -70,21 +72,22 @@ export const FileMerger = clientEntry(
             })}
           />
         </label>
-        <p>Select all the parts together. Stitch puts them in time order.</p>
+        <p>{t('Select all the parts together. Stitch puts them in time order.')}</p>
         <div aria-live="polite">
-          {error && <p class="alert">{error}</p>}
+          {error && <p class="alert">{translatedError(error)}</p>}
           {result && (
             <div class="file-result">
               <h3>
-                {km(result.distanceMetres)} km · {result.segments} segments
+                {km(result.distanceMetres)} {t('km ·')} {result.segments} {t('segments')}
               </h3>
               <p>
-                {result.points.toLocaleString('en-GB')} points in time order. Check the gaps before
-                saving.
+                {result.points.toLocaleString(localeTag())}{' '}
+                {t('points in time order. Check the gaps before saving.')}
               </p>
               {result.gaps.map(({ seconds, metres }, i) => (
                 <p key={i}>
-                  Parts {i + 1} and {i + 2} · {seconds} s apart · {metres} m unrecorded
+                  {t('Parts')} {i + 1} {t('and')} {i + 2} · {seconds} {t('s apart ·')} {metres}{' '}
+                  {t('m unrecorded')}
                 </p>
               ))}
             </div>
@@ -92,7 +95,7 @@ export const FileMerger = clientEntry(
         </div>
         {result ? (
           <a data-rmx-document class="button button-dark" href={url} download="stitch-merged.gpx">
-            Download merged GPX ↓
+            {t('Download merged GPX ↓')}
           </a>
         ) : (
           <button
@@ -101,10 +104,10 @@ export const FileMerger = clientEntry(
             disabled={pending || !files.length}
             mix={on('click', preview)}
           >
-            {pending ? 'Checking files…' : 'Preview merge →'}
+            {pending ? t('Checking files…') : t('Preview merge →')}
           </button>
         )}
-        <noscript>Turn on JavaScript to process GPX files locally.</noscript>
+        <noscript>{t('Turn on JavaScript to process GPX files locally.')}</noscript>
       </section>
     )
   },

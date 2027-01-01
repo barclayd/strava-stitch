@@ -1,3 +1,4 @@
+import { language, type Language } from '../i18n/languages.ts'
 import type {
   Attribution,
   Metrics,
@@ -30,6 +31,7 @@ export function timing(start?: number) {
   return timings[index]
 }
 export type Analytics = {
+  language?: Language
   attribution?: Attribution
   enabled: boolean
   track(
@@ -59,6 +61,7 @@ export function createAnalytics(
       // Use the current client for interactive events. A background expiry or bike
       // update has no request, so it inherits the preview's client instead.
       const platform = nativePlatform(request ? analytics.attribution?.platform : metrics?.platform)
+      const lang = !platform && language(request ? analytics.language : metrics?.language)
       const reasons =
         event === 'preview_failed'
           ? previewFailureReasons
@@ -80,7 +83,7 @@ export function createAnalytics(
             'v1',
             reason && reasons.some((allowed) => allowed === reason) ? reason : '',
             platform ? 'mobile' : device,
-            ...(metrics || platform
+            ...(metrics || platform || lang
               ? [
                   channels.find((value) => value === metrics?.channel) ?? '',
                   analyticsPages.find((value) => isGuide(value) && value === metrics?.guide) ?? '',
@@ -88,7 +91,8 @@ export function createAnalytics(
                   timings.find((value) => value === metrics?.timing) ?? '',
                 ]
               : []),
-            ...(platform ? [platform] : []),
+            ...(platform || lang ? [platform ?? ''] : []),
+            ...(lang ? [lang] : []),
           ],
           doubles: [1],
         })
@@ -145,7 +149,14 @@ export async function receiveAnalytics(request: Request, analytics: Analytics): 
     offset += chunk.byteLength
   }
   try {
-    const point = clientPoint(JSON.parse(new TextDecoder().decode(bytes)))
+    const input = JSON.parse(new TextDecoder().decode(bytes))
+    if (input && typeof input === 'object' && 'language' in input) {
+      const lang = language(input.language)
+      if (!lang) return reply(400)
+      analytics.language = lang
+      delete input.language
+    }
+    const point = clientPoint(input)
     if (!point) return reply(400)
     analytics.track(point.event, point.page, point.placement, point.reason)
     return reply(204)

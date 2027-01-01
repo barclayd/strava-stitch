@@ -1,3 +1,5 @@
+import { restoreSelection } from './language-selection.ts'
+import { t, link } from '../../i18n/translate.ts'
 import { clientEntry, on, type Handle, type RemixNode } from 'remix/component'
 import { routes } from '../../routes.ts'
 import { RouteMap } from '../../ui/public/route-map.tsx'
@@ -6,6 +8,7 @@ import { track } from './interactions.ts'
 import type { ClientEvent } from '../../analytics.ts'
 import { sportLabel } from '../../data/sports.ts'
 
+const localSport = (value: string) => t(sportLabel(value))
 type WorkspaceProps = {
   activities: ActivitySummary[]
   csrf: string
@@ -29,7 +32,7 @@ function overlapReason(activity: ActivitySummary, chosen: ActivitySummary[]) {
       otherStart <= start + activity.elapsed * 1000
     )
   })
-  if (part >= 0) return `Overlaps with Part ${part + 1}.`
+  if (part >= 0) return t('Overlaps with Part {0}.', part + 1)
 }
 
 // Only the no-GPS examples use a timeline in place of a map.
@@ -50,7 +53,7 @@ export function SampleTimeline(handle: Handle<{ activities: ActivitySummary[] }>
                 </span>
               </li>
               <li>
-                <strong>Break</strong>
+                <strong>{t('Break')}</strong>
                 <span>
                   {time(end(first))}–{time(second.start)}
                 </span>
@@ -66,8 +69,8 @@ export function SampleTimeline(handle: Handle<{ activities: ActivitySummary[] }>
         </ol>
         <figcaption>
           {second
-            ? 'Recorded without GPS. The FIT file keeps the recorded times and distances.'
-            : 'Choose both recordings to see the timeline.'}
+            ? t('Recorded without GPS. The FIT file keeps the recorded times and distances.')
+            : t('Choose both recordings to see the timeline.')}
         </figcaption>
       </figure>
     )
@@ -121,6 +124,20 @@ export function WorkspaceContent(
     selectionError = ''
   if (!handle.props.connected)
     selected = new Set(handle.props.activities.slice(0, 2).map((r) => r.id))
+  handle.queueTask(() => {
+    if (!handle.props.connected) return
+    void restoreSelection(
+      handle.props.activities,
+      handle.signal,
+      () => selected,
+      (value) => {
+        if (!selected.size && !pending) {
+          selected = value
+          handle.update()
+        }
+      },
+    )
+  })
   const counted = new Set<ClientEvent>()
   function once(event: ClientEvent) {
     if (!handle.props.connected || handle.props.example || counted.has(event)) return
@@ -129,7 +146,7 @@ export function WorkspaceContent(
   }
   let searchTimer: ReturnType<typeof setTimeout> | undefined
   function matches(r: ActivitySummary) {
-    return (r.name + ' ' + day(r.start) + ' ' + sportLabel(r.sport))
+    return (r.name + ' ' + day(r.start) + ' ' + localSport(r.sport))
       .toLowerCase()
       .includes(query.toLowerCase())
   }
@@ -157,12 +174,15 @@ export function WorkspaceContent(
     selectionError = ''
     if (selected.has(id)) selected.delete(id)
     else if (!activity || activity.unavailable)
-      selectionError = activity?.unavailable ?? 'Activity unavailable.'
+      selectionError = activity?.unavailable ?? t('Activity unavailable.')
     else if (first && first.sport !== activity.sport)
-      selectionError = `Choose ${sportLabel(first.sport)} activities for this stitch, or deselect them to start another sport.`
+      selectionError = t(
+        'Choose {0} activities for this stitch, or deselect them to start another sport.',
+        localSport(first.sport),
+      )
     else if (conflict) selectionError = conflict
     else if (selected.size < 8) selected.add(id)
-    else selectionError = 'Choose up to eight activities at a time.'
+    else selectionError = t('Choose up to eight activities at a time.')
     updateSelection(selected)
   }
   return () => {
@@ -182,9 +202,11 @@ export function WorkspaceContent(
           <div class="panel-heading">
             <h2 id="activities-title">
               {connected
-                ? 'Your Activities'
-                : 'Try it with a sample ' +
-                  sportLabel(activities[0]?.sport ?? 'Ride').toLowerCase()}
+                ? t('Your Activities')
+                : t(
+                    'Try it with a sample {0}',
+                    localSport(activities[0]?.sport ?? 'Ride').toLocaleLowerCase(),
+                  )}
             </h2>
             <span class="count-badge">{activities.length}</span>
           </div>
@@ -196,11 +218,11 @@ export function WorkspaceContent(
           >
             {showSportHint ? (
               <>
-                Only <strong>{sportLabel(selectedSport)}</strong> activities can be added. Clear
-                your selection to switch sports.
+                {t('Only')} <strong>{localSport(selectedSport)}</strong>{' '}
+                {t('activities can be added. Clear your selection to switch sports.')}
               </>
             ) : (
-              'Choose two to eight activities of the same sport. We’ll put them in order.'
+              t('Choose two to eight activities of the same sport. We’ll put them in order.')
             )}
           </p>
           {connected ? (
@@ -208,8 +230,8 @@ export function WorkspaceContent(
               <span aria-hidden="true">⌕</span>
               <input
                 type="search"
-                placeholder="Name, date or sport…"
-                aria-label="Search activities on this page"
+                placeholder={t('Name, date or sport…')}
+                aria-label={t('Search activities on this page')}
                 value={query}
                 mix={on('input', (e) => {
                   query = e.currentTarget.value
@@ -225,7 +247,8 @@ export function WorkspaceContent(
             </label>
           ) : (
             <div class="demo-note">
-              EXAMPLE ACTIVITIES <span>{noGpsSample ? 'No GPS' : 'Peak District, UK'}</span>
+              {t('EXAMPLE ACTIVITIES')}{' '}
+              <span>{noGpsSample ? t('No GPS') : t('Peak District, UK')}</span>
             </div>
           )}
           <Selection
@@ -267,7 +290,7 @@ export function WorkspaceContent(
                             ? `activity-${r.id}-sport activity-instructions`
                             : undefined
                       }
-                      aria-label={'Select ' + r.name}
+                      aria-label={t('Select') + ' ' + r.name}
                       mix={on('change', () => toggle(r.id))}
                     />
                     <span
@@ -286,11 +309,11 @@ export function WorkspaceContent(
                           class="ride-order"
                           style={active ? { color: labelColours[index] } : undefined}
                         >
-                          {active ? 'PART ' + (index + 1) : sportLabel(r.sport)}
+                          {active ? t('PART') + ' ' + (index + 1) : localSport(r.sport)}
                         </span>
                       </div>
                       <h3>{r.name}</h3>
-                      {active && <span class="activity-sport">{sportLabel(r.sport)}</span>}
+                      {active && <span class="activity-sport">{localSport(r.sport)}</span>}
                       <p>
                         <span>
                           {km(r.distance)} <small>km</small>
@@ -304,7 +327,7 @@ export function WorkspaceContent(
                       </p>
                       {reason && (
                         <p class="activity-reason" id={`activity-${r.id}-reason`}>
-                          {reason}
+                          {t(reason)}
                         </p>
                       )}
                     </div>
@@ -313,11 +336,13 @@ export function WorkspaceContent(
               })}
               {!visible.length && (
                 <div class="list-empty">
-                  <h3>{activities.length ? 'No matching activities' : 'No activities here yet'}</h3>
+                  <h3>
+                    {activities.length ? t('No matching activities') : t('No activities here yet')}
+                  </h3>
                   <p>
                     {activities.length
-                      ? 'Try a different name, date, or sport.'
-                      : 'Try another page or record an activity in Strava.'}
+                      ? t('Try a different name, date, or sport.')
+                      : t('Try another page or record an activity in Strava.')}
                   </p>
                 </div>
               )}
@@ -325,13 +350,15 @@ export function WorkspaceContent(
             {connected && (page > 1 || hasMore) && (
               <div class="pagination">
                 {page > 1 ? (
-                  <a href={routes.home.href() + '?page=' + (page - 1)}>← Newer</a>
+                  <a href={link(routes.home.href() + '?page=' + (page - 1))}>{t('← Newer')}</a>
                 ) : (
                   <span />
                 )}
-                <span>Page {page}</span>
+                <span>
+                  {t('Page')} {page}
+                </span>
                 {hasMore ? (
-                  <a href={routes.home.href() + '?page=' + (page + 1)}>Older →</a>
+                  <a href={link(routes.home.href() + '?page=' + (page + 1))}>{t('Older →')}</a>
                 ) : (
                   <span />
                 )}
@@ -340,7 +367,9 @@ export function WorkspaceContent(
             <div class="selection-footer">
               <div class="selection-controls">
                 <span class="selected-caption" aria-live="polite">
-                  {selected.size} {selected.size === 1 ? 'activity' : 'activities'} selected
+                  {selected.size === 1
+                    ? t('1 activity selected')
+                    : t('{0} activities selected', selected.size)}
                 </span>
                 {selected.size > 0 && (
                   <button
@@ -352,11 +381,11 @@ export function WorkspaceContent(
                       updateSelection(selected)
                     })}
                   >
-                    Clear selection
+                    {t('Clear selection')}
                   </button>
                 )}
               </div>
-              {selectionError && <p role="alert">{selectionError}</p>}
+              {selectionError && <p role="alert">{t(selectionError)}</p>}
               {connected ? null : handle.props.example ? (
                 <button
                   class="button button-dark wide"
@@ -366,7 +395,7 @@ export function WorkspaceContent(
                   disabled={selected.size < 2}
                   mix={on('click', (event) => handle.props.example?.onPreview(event))}
                 >
-                  Review this join <span aria-hidden="true">→</span>
+                  {t('Review this join')} <span aria-hidden="true">→</span>
                 </button>
               ) : (
                 <a
@@ -376,7 +405,7 @@ export function WorkspaceContent(
                   href={selected.size >= 2 ? routes.demo.href() : undefined}
                   aria-disabled={selected.size < 2}
                 >
-                  Preview this example <span>→</span>
+                  {t('Preview this example')} <span>→</span>
                 </a>
               )}
             </div>
@@ -394,17 +423,17 @@ export function WorkspaceContent(
             >
               {pending ? (
                 <>
-                  <span class="spinner" /> Reading your activities…
+                  <span class="spinner" /> {t('Reading your activities…')}
                 </>
               ) : (
                 <>
-                  Preview stitched activity <span>→</span>
+                  {t('Preview stitched activity')} <span>→</span>
                 </>
               )}
             </button>
           </div>
         )}
-        <section class="visual-panel" aria-label="Your selected activities">
+        <section class="visual-panel" aria-label={t('Your selected activities')}>
           {noGpsSample ? (
             <SampleTimeline activities={chosen} />
           ) : (
@@ -418,11 +447,11 @@ export function WorkspaceContent(
                 {km(metres)}
                 <small> km</small>
               </strong>
-              <span>Combined distance</span>
+              <span>{t('Combined distance')}</span>
             </div>
             <div class="summary-number">
               <strong>{duration(moving)}</strong>
-              <span>Moving time</span>
+              <span>{t('Moving time')}</span>
             </div>
           </div>
           {(!connected || chosen.length > 0) && (
@@ -430,11 +459,11 @@ export function WorkspaceContent(
               {chosen.map((r, i) => (
                 <span key={r.id}>
                   <i style={{ background: colours[i] }} />
-                  Part {i + 1}
+                  {t('Part')} {i + 1}
                 </span>
               ))}
               {!connected && (
-                <span class="legend-note">Illustrative sample · no account needed</span>
+                <span class="legend-note">{t('Illustrative sample · no account needed')}</span>
               )}
             </div>
           )}

@@ -1,3 +1,4 @@
+import { t, link } from '../i18n/translate.ts'
 import type { Handle } from 'remix/component'
 import { Shell } from '../ui/shell.tsx'
 import { ExampleFlow, type ExamplePreview } from './public/example-flow.tsx'
@@ -9,20 +10,22 @@ export function ExamplePage(handle: Handle<{ csrf: string; example: ExamplePrevi
     return (
       <Shell
         csrf={handle.props.csrf}
-        title={sample ? sample.heading + ' — Stitch' : 'Explore an example stitch — Stitch'}
+        title={sample ? sample.heading + ' — Stitch' : t('Explore an example stitch — Stitch')}
         clientFeatures="example"
         analyticsPage="example"
       >
         <main id="main" class="main-content review-main">
-          <a data-rmx-document class="back-link" href={routes.home.href()}>
-            ← Back to Stitch
+          <a data-rmx-document class="back-link" href={link(routes.home.href())}>
+            {t('← Back to Stitch')}
           </a>
           <div class="review-heading">
             <div>
-              <h1>{sample?.heading ?? 'Every part, together.'}</h1>
+              <h1>{sample?.heading ?? t('Every part, together.')}</h1>
               <p>
                 {sample?.intro ??
-                  'Explore a sample ride, review the pause, and make the title and story your own.'}
+                  t(
+                    'Explore a sample ride, review the pause, and make the title and story your own.',
+                  )}
               </p>
             </div>
           </div>

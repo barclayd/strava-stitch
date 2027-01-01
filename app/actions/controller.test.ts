@@ -206,7 +206,7 @@ after(async () => {
 })
 
 class Client {
-  cookie = ''
+  cookies = new Map<string, string>()
   csrf = ''
   async request(
     path: string,
@@ -217,14 +217,14 @@ class Client {
     } = {},
   ) {
     const headers = new Headers(options.headers)
-    if (this.cookie) headers.set('cookie', this.cookie)
+    if (this.cookies.size) headers.set('cookie', [...this.cookies.values()].join('; '))
     const response = await worker.fetch(origin + path, {
       ...options,
       headers: Object.fromEntries(headers),
       redirect: 'manual',
     })
-    const set = response.headers.get('set-cookie')
-    if (set) this.cookie = set.split(';')[0]
+    for (const set of response.headers.getSetCookie())
+      this.cookies.set(set.split('=')[0], set.split(';')[0])
     return response
   }
   async page(path = '/') {
@@ -287,6 +287,32 @@ test('signed-out and signed-in homepages both include the recent stitch notifica
   for (const { text } of [signedOut, signedIn]) {
     assert.match(text, /id="stitch-toast"/)
     assert.match(text, /"moduleUrl":"\/client\/recent-stitch\.js"/)
+  }
+})
+
+test('translated workspaces preserve athlete text, form targets and upload confirmations', async () => {
+  const c = new Client()
+  await c.login(314)
+  const before = uploads
+  activityOverrides[101] = { name: 'Your Activities', description: 'Choose activities' }
+  try {
+    const { text } = await c.page('/fr/')
+    assert.match(text, /Vos activités/)
+    assert.match(text, /<h3>Your Activities<\/h3>/)
+    assert.match(text, /action="\/stitches"/)
+    const response = await c.post(routes.stitches.create.href(), { activities: ['101', '102'] })
+    assert.equal(response.status, 303)
+    const path = response.headers.get('Location')!
+    assert.ok(path.startsWith('/stitches/'))
+    const preview = await c.page(path)
+    assert.match(preview.text, /Your Activities \+ Test ride 102/)
+    assert.match(preview.text, /Choose activities/)
+    assert.match(preview.text, /J’ai vérifié les interruptions/)
+    assert.match(preview.text, /name="confirm" value="upload"/)
+    assert.match(preview.text, /name="gaps" value="reviewed"/)
+    assert.equal(uploads, before)
+  } finally {
+    delete activityOverrides[101]
   }
 })
 
@@ -1363,7 +1389,11 @@ test('local pages, authenticated previews, downloads, and errors stay out of sea
   assert.match(guide.text, /up to 200,000 recorded samples/)
   const garmin = await c.page(routes.garminGuide.href())
   assert.match(garmin.text, /up to 200,000 recorded samples/)
-  assert.doesNotMatch(guide.text, /type="module"|modulepreload/)
+  assert.doesNotMatch(guide.text, /modulepreload/)
+  assert.deepEqual(
+    [...guide.text.matchAll(/type="module" src="([^"]+)"/g)].map((match) => match[1]),
+    ['/client/language.js'],
+  )
   assert.match(guide.text, /href="https:\/\/stravastitch.com\/guides\/merge-strava-activities"/)
   const xml = await c.request('/sitemap.xml')
   assert.equal(xml.headers.get('set-cookie'), null)
