@@ -1,3 +1,4 @@
+import type { Language } from './i18n/languages.ts'
 // Only these fixed labels may leave the application. Never add activity or account data here.
 export const analyticsDevices = ['mobile', 'desktop', 'tablet', 'unknown'] as const
 export type AnalyticsDevice = (typeof analyticsDevices)[number]
@@ -111,6 +112,7 @@ export type NativePlatform = 'ios' | 'android'
 export const nativePlatform = (value: unknown): NativePlatform | undefined =>
   value === 'ios' || value === 'android' ? value : undefined
 export type Attribution = {
+  language?: Language
   platform?: NativePlatform
   channel?: (typeof channels)[number]
   guide?: AnalyticsPage
@@ -135,6 +137,9 @@ export const analyticsPlacements = [
 ] as const
 export type AnalyticsPlacement = (typeof analyticsPlacements)[number]
 export const clientEvents = [
+  'language_changed',
+  'language_accepted',
+  'language_dismissed',
   'page_view',
   'connect_click',
   'stitch_click',

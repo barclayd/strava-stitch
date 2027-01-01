@@ -1,3 +1,4 @@
+import { t } from '../../i18n/translate.ts'
 import { clientEntry, on, ref, unsafeHTML, type Handle } from 'remix/component'
 import { colours, type Track } from '../../actions/public/format.ts'
 import { mapFullscreen } from './map-fullscreen.ts'
@@ -106,7 +107,7 @@ export const RouteMap = clientEntry(
           (600 - (maxY - minY) * scale) / 2 + (maxY - y) * scale,
         ]
       }
-      const fullscreenLabel = expanded ? 'Exit fullscreen' : 'View map fullscreen'
+      const fullscreenLabel = expanded ? t('Exit fullscreen') : t('View map fullscreen')
       const viewport = (
         <div class={'map-viewport' + (ready && points.length > 1 ? ' has-basemap' : '')}>
           <div
@@ -143,7 +144,7 @@ export const RouteMap = clientEntry(
             <div class="map-surface" data-rmx-preserve-dom innerHTML={unsafeHTML('')} />
           </div>
           <div class="map-label">
-            <span class="live-dot"></span> Route preview
+            <span class="live-dot"></span> {t('Route preview')}
           </div>
           <div class="north" aria-hidden="true">
             N<span>↑</span>
@@ -152,7 +153,9 @@ export const RouteMap = clientEntry(
             <svg
               viewBox={view.join(' ')}
               role="img"
-              aria-label="Selected route activities; each colour is a separate activity. Gaps are not connected."
+              aria-label={t(
+                'Selected route activities; each colour is a separate activity. Gaps are not connected.',
+              )}
               mix={[
                 on('pointerdown', (e) => {
                   if (drag || !e.isPrimary) return
@@ -223,38 +226,44 @@ export const RouteMap = clientEntry(
               <span class="empty-mark">↗</span>
               <h3>
                 {handle.props.tracks.length
-                  ? 'No GPS route to preview.'
-                  : 'Every part takes shape here.'}
+                  ? t('No GPS route to preview.')
+                  : t('Every part takes shape here.')}
               </h3>
               <p>
                 {handle.props.tracks.length
-                  ? 'Indoor activities can still be stitched when Strava has recorded timestamps.'
-                  : 'Select activities to see their routes together.'}
+                  ? t(
+                      'Indoor activities can still be stitched when Strava has recorded timestamps.',
+                    )
+                  : t('Select activities to see their routes together.')}
               </p>
             </div>
           )}
           {points.length > 1 && (unavailable || tracks.length < handle.props.tracks.length) && (
             <span class="map-caption">
               {unavailable
-                ? 'Street map unavailable. Your routes are still shown.'
-                : 'Some selected activities have no route to preview.'}
+                ? t('Street map unavailable. Your routes are still shown.')
+                : t('Some selected activities have no route to preview.')}
             </span>
           )}
           {points.length > 1 && (
-            <div class="map-tools" role="group" aria-label="Map controls">
-              <button type="button" aria-label="Zoom in" mix={on('click', () => zoom(0.75))}>
+            <div class="map-tools" role="group" aria-label={t('Map controls')}>
+              <button type="button" aria-label={t('Zoom in')} mix={on('click', () => zoom(0.75))}>
                 <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M4 10h12M10 4v12" />
                 </svg>
               </button>
-              <button type="button" aria-label="Zoom out" mix={on('click', () => zoom(1 / 0.75))}>
+              <button
+                type="button"
+                aria-label={t('Zoom out')}
+                mix={on('click', () => zoom(1 / 0.75))}
+              >
                 <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M4 10h12" />
                 </svg>
               </button>
               <button
                 type="button"
-                aria-label="Reset map"
+                aria-label={t('Reset map')}
                 mix={on('click', () => {
                   if (ready) {
                     basemap?.reset()
@@ -291,11 +300,11 @@ export const RouteMap = clientEntry(
             <div class="map-attribution">
               ©{' '}
               <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-                OpenStreetMap contributors
+                {t('OpenStreetMap contributors')}
               </a>{' '}
               ·{' '}
               <a href="https://protomaps.com" target="_blank" rel="noreferrer">
-                Protomaps
+                {t('Protomaps')}
               </a>
             </div>
           )}
@@ -314,7 +323,7 @@ export const RouteMap = clientEntry(
           })}
         >
           {viewport}
-          <dialog class="map-dialog" aria-label="Route preview" />
+          <dialog class="map-dialog" aria-label={t('Route preview')} />
         </div>
       )
     }

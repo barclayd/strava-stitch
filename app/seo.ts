@@ -1,3 +1,5 @@
+import { languages } from './i18n/languages.ts'
+import { localizedPath } from './i18n/paths.ts'
 import { mergeVideo } from './merge-video.ts'
 
 // Public search identity is fixed; never derive canonical URLs from request headers or activity data.
@@ -286,10 +288,12 @@ export function sitemap(origin: string): string {
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    entries
-      .map(
-        ([key, page]) =>
-          `  <url><loc>${publicOrigin}${page.path}</loc>${key === 'guide' ? `<lastmod>${guideUpdated}</lastmod>` : 'updated' in page ? `<lastmod>${page.updated}</lastmod>` : ''}</url>`,
+    languages
+      .flatMap((language) =>
+        entries.map(
+          ([key, page]) =>
+            `  <url><loc>${publicOrigin}${localizedPath(key as PublicPage, page.path, language)}</loc>${key === 'guide' ? `<lastmod>${guideUpdated}</lastmod>` : 'updated' in page ? `<lastmod>${page.updated}</lastmod>` : ''}</url>`,
+        ),
       )
       .join('\n') +
     '\n</urlset>\n'

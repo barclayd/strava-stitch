@@ -1,3 +1,5 @@
+import { translatedError } from '../../../i18n/errors.ts'
+import { t, link } from '../../../i18n/translate.ts'
 import type { BikePicker } from '../bikes.ts'
 import { track } from '../../public/interactions.ts'
 import { clientEntry, on, ref, type Handle } from 'remix/component'
@@ -19,10 +21,11 @@ export const ExampleDetails = clientEntry(
       description = handle.props.description
     return () => (
       <section class="example-details" aria-labelledby="example-details-heading">
-        <h2 id="example-details-heading">Your title and story, together.</h2>
+        <h2 id="example-details-heading">{t('Your title and story, together.')}</h2>
         <p class="example-details-intro">
-          Both original titles are combined for you. The descriptions come along too. Try editing
-          them, just as you can before uploading your own stitch to Strava.
+          {t(
+            'Both original titles are combined for you. The descriptions come along too. Try editing them, just as you can before uploading your own stitch to Strava.',
+          )}
         </p>
         <ActivityFields
           idPrefix="example"
@@ -38,7 +41,7 @@ export const ExampleDetails = clientEntry(
           }}
         />
         <div class="example-details-footer">
-          <p>Demo edits aren’t saved or included in the sample download.</p>
+          <p>{t('Demo edits aren’t saved or included in the sample download.')}</p>
           <button
             type="button"
             class="text-button"
@@ -48,7 +51,7 @@ export const ExampleDetails = clientEntry(
               handle.update()
             })}
           >
-            Reset example
+            {t('Reset example')}
           </button>
         </div>
       </section>
@@ -92,10 +95,10 @@ export const ReviewHeading = clientEntry(
                 <svg class="complete-tick" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="m7 12.5 3.3 3.3L17 9" />
                 </svg>
-                Stitch complete.
+                {t('Stitch complete.')}
               </h1>
               <p class="complete-note">
-                {title} is now on Strava.{' '}
+                {title} {t('is now on Strava.')}{' '}
                 <a
                   class="inline-link"
                   href={'https://www.strava.com/activities/' + activityId}
@@ -104,14 +107,14 @@ export const ReviewHeading = clientEntry(
                   target="_blank"
                   rel="noreferrer"
                 >
-                  View activity ↗
+                  {t('View activity ↗')}
                 </a>
               </p>
             </div>
           ) : (
             <div>
-              {handle.props.demo && <span class="eyebrow">EXAMPLE PREVIEW</span>}
-              <h1>Every part, together.</h1>
+              {handle.props.demo && <span class="eyebrow">{t('EXAMPLE PREVIEW')}</span>}
+              <h1>{t('Every part, together.')}</h1>
               <p>{handle.props.summary}</p>
             </div>
           )}
@@ -195,10 +198,11 @@ function UploadForm(
         >
           {handle.props.bikes.access === 'request' ? (
             <details>
-              <summary class="inline-link">Choose a bike</summary>
+              <summary class="inline-link">{t('Choose a bike')}</summary>
               <p class="description-help">
-                Strava needs your permission to share your full profile so we can list your bikes.
-                Skip this to keep the automatic choice.
+                {t(
+                  'Strava needs your permission to share your full profile so we can list your bikes. Skip this to keep the automatic choice.',
+                )}
               </p>
               <button
                 type="submit"
@@ -208,16 +212,16 @@ function UploadForm(
                 formNoValidate
                 class="button button-outline wide"
               >
-                Show my Strava bikes ↗
+                {t('Show my Strava bikes ↗')}
               </button>
             </details>
           ) : handle.props.bikes.access === 'available' ? (
             <>
-              <label for="bike-choice">Bike</label>
+              <label for="bike-choice">{t('Bike')}</label>
               <select name="bike" class="title-input" id="bike-choice">
                 {handle.props.bikes.options.map(({ value, label }) => (
                   <option key={value} value={value} selected={bike === value}>
-                    {label}
+                    {value === 'default' || value === 'auto' ? t(label) : label}
                   </option>
                 ))}
               </select>
@@ -225,8 +229,8 @@ function UploadForm(
           ) : (
             <p class="description-help">
               {handle.props.bikes.access === 'empty'
-                ? 'No other bikes available. Stitch will keep the automatic choice.'
-                : 'Couldn’t load your bikes. You can still upload with the automatic choice.'}
+                ? t('No other bikes available. Stitch will keep the automatic choice.')
+                : t('Couldn’t load your bikes. You can still upload with the automatic choice.')}
             </p>
           )}
         </div>
@@ -244,7 +248,9 @@ function UploadForm(
           })}
         />
         <span>
-          I’ve reviewed the gaps. Keep the original times and leave unrecorded sections blank.
+          {t(
+            'I’ve reviewed the gaps. Keep the original times and leave unrecorded sections blank.',
+          )}
         </span>
       </label>
       <label class="check-line">
@@ -259,7 +265,9 @@ function UploadForm(
             handle.update()
           })}
         />
-        <span>Upload this stitched activity using my Strava account’s default visibility.</span>
+        <span>
+          {t('Upload this stitched activity using my Strava account’s default visibility.')}
+        </span>
       </label>
       <button
         id="upload-submit"
@@ -269,25 +277,25 @@ function UploadForm(
       >
         {handle.props.pending ? (
           <>
-            <span class="spinner" /> Checking originals…
+            <span class="spinner" /> {t('Checking originals…')}
           </>
         ) : (
           <>
             {handle.props.removalConfirmed
               ? handle.props.retry
-                ? 'Retry upload'
-                : 'Upload to Strava'
-              : 'Continue to upload'}{' '}
+                ? t('Retry upload')
+                : t('Upload to Strava')
+              : t('Continue to upload')}{' '}
             <span>↗</span>
           </>
         )}
       </button>
       <p class="fine-print">
-        Check your{' '}
+        {t('Check your')}{' '}
         <a href="https://www.strava.com/settings/privacy" target="_blank" rel="noreferrer">
-          Strava privacy settings
+          {t('Strava privacy settings')}
         </a>{' '}
-        first. Stitch cannot set upload visibility.
+        {t('first. Stitch cannot set upload visibility.')}
       </p>
     </form>
   )
@@ -337,49 +345,54 @@ function UploadPreparation(
         <button
           type="button"
           class="dialog-close"
-          aria-label="Close upload guidance"
+          aria-label={t('Close upload guidance')}
           mix={on('click', () => dialog?.close())}
         >
           ×
         </button>
         <h2 id="upload-preparation-title" tabIndex={-1} autoFocus>
-          {handle.props.error ? 'Check your originals.' : 'Your stitch is ready.'}
+          {handle.props.error ? t('Check your originals.') : t('Your stitch is ready.')}
         </h2>
         {handle.props.error ? (
           <div class="alert" role="alert" id="upload-preparation-intro">
-            {handle.props.error}
+            {translatedError(handle.props.error)}
           </div>
         ) : handle.props.state === 'removed' ? (
           <div class="info-banner" id="upload-preparation-intro">
-            <strong>Your originals are no longer on Strava.</strong>
-            <p>Confirm below to upload your stitch.</p>
+            <strong>{t('Your originals are no longer on Strava.')}</strong>
+            <p>{t('Confirm below to upload your stitch.')}</p>
           </div>
         ) : (
           <div class="info-banner" id="upload-preparation-intro">
-            <strong>Strava still has your originals.</strong>
+            <strong>{t('Strava still has your originals.')}</strong>
             <p>
-              Strava treats your stitch as a duplicate while an original is still there. Save
-              anything you want to keep before deleting the originals yourself.
+              {t(
+                'Strava treats your stitch as a duplicate while an original is still there. Save anything you want to keep before deleting the originals yourself.',
+              )}
             </p>
           </div>
         )}
       </div>
       <ol class="upload-steps">
         <li>
-          <h3>Keep a copy</h3>
-          <p>Photos don’t carry over. Download any you want to add to your stitch later.</p>
+          <h3>{t('Keep a copy')}</h3>
+          <p>{t('Photos don’t carry over. Download any you want to add to your stitch later.')}</p>
           <BackupChecklistBody id={handle.props.id} expires={handle.props.expires} compact />
         </li>
         <li>
           <h3>
             {handle.props.state === 'present'
-              ? 'Delete the originals in Strava'
-              : 'Check the originals in Strava'}
+              ? t('Delete the originals in Strava')
+              : t('Check the originals in Strava')}
           </h3>
           <p>
             {handle.props.state === 'present'
-              ? 'Check that your stitch isn’t already on Strava. Open each part below and delete only the originals you want to replace.'
-              : 'Check that these are the parts you deleted and your stitch isn’t already on Strava.'}
+              ? t(
+                  'Check that your stitch isn’t already on Strava. Open each part below and delete only the originals you want to replace.',
+                )
+              : t(
+                  'Check that these are the parts you deleted and your stitch isn’t already on Strava.',
+                )}
           </p>
           <div class="upload-source-links">
             {handle.props.sources.map((source, i) => (
@@ -390,24 +403,26 @@ function UploadPreparation(
                 target="_blank"
                 rel="noreferrer"
               >
-                Part {i + 1} · {source.name} · View on Strava ↗
+                {t('Part')} {i + 1} · {source.name} {t('· View on Strava ↗')}
               </a>
             ))}
           </div>
           <p class="upload-restore-note">
-            Strava keeps deleted activities for 30 days, but kudos and comments don’t come back.{' '}
+            {t(
+              'Strava keeps deleted activities for 30 days, but kudos and comments don’t come back.',
+            )}{' '}
             <a
               href="https://support.strava.com/en-us/articles/15401877-how-do-i-restore-a-deleted-activity"
               target="_blank"
               rel="noreferrer"
             >
-              How to restore ↗
+              {t('How to restore ↗')}
             </a>
           </p>
         </li>
         <li>
-          <h3>Upload your stitch</h3>
-          <p>Uses your default Strava visibility. Previews expire after 24 hours.</p>
+          <h3>{t('Upload your stitch')}</h3>
+          <p>{t('Uses your default Strava visibility. Previews expire after 24 hours.')}</p>
         </li>
       </ol>
       <form
@@ -438,10 +453,10 @@ function UploadPreparation(
               handle.update()
             })}
           />
-          <span>I’ve deleted these originals in Strava.</span>
+          <span>{t('I’ve deleted these originals in Strava.')}</span>
         </label>
         <button class="button button-dark wide" type="submit" disabled={enhanced && !removed}>
-          Verify and upload to Strava ↗
+          {t('Verify and upload to Strava ↗')}
         </button>
       </form>
       <a
@@ -452,7 +467,7 @@ function UploadPreparation(
           dialog?.close()
         })}
       >
-        Back to preview
+        {t('Back to preview')}
       </a>
     </dialog>
   )
@@ -559,7 +574,7 @@ export const UploadPanel = clientEntry(
         if (handle.signal.aborted) return
         if (!checkError) track('upload_poll_interrupted', 'preview')
         unavailable = error instanceof PreviewUnavailable
-        checkError = 'Couldn’t reach Strava. We’ll try again automatically.'
+        checkError = t('Couldn’t reach Strava. We’ll try again automatically.')
       } finally {
         checking = false
         if (!handle.signal.aborted) {
@@ -604,7 +619,7 @@ export const UploadPanel = clientEntry(
         if (error instanceof PreviewUnavailable) unavailable = true
         else if (sending) {
           // Strava may already have received the file. Recover with GET only.
-          checkError = 'Checking whether the upload went through…'
+          checkError = t('Checking whether the upload went through…')
         } else
           result = {
             ...result,
@@ -632,9 +647,11 @@ export const UploadPanel = clientEntry(
       if (unavailable)
         return (
           <div class="upload-panel" mix={mounted}>
-            <h2 tabIndex={-1}>Preview unavailable</h2>
+            <h2 tabIndex={-1}>{t('Preview unavailable')}</h2>
             <p role="alert" tabIndex={-1}>
-              Your session or preview may have expired. Check Strava before starting another upload.
+              {t(
+                'Your session or preview may have expired. Check Strava before starting another upload.',
+              )}
             </p>
             <a
               class="button button-outline wide"
@@ -642,10 +659,10 @@ export const UploadPanel = clientEntry(
               target="_blank"
               rel="noreferrer"
             >
-              Check Strava ↗
+              {t('Check Strava ↗')}
             </a>
-            <a data-rmx-document class="download-link" href={routes.home.href()}>
-              Return to Stitch
+            <a data-rmx-document class="download-link" href={link(routes.home.href())}>
+              {t('Return to Stitch')}
             </a>
           </div>
         )
@@ -655,18 +672,22 @@ export const UploadPanel = clientEntry(
             {waiting ? <span class="spinner" /> : complete ? '✓' : '↗'}
           </span>
           <div role="status" aria-atomic="true">
-            <h2 tabIndex={-1}>{headings[state]}</h2>
+            <h2 tabIndex={-1}>{t(headings[state])}</h2>
             {waiting && (
               <p>
                 {checkError ||
                   (state === 'processing'
-                    ? 'Just a moment… We’ll update this page automatically.'
+                    ? t('Just a moment… We’ll update this page automatically.')
                     : pending
-                      ? 'Verifying your originals and sending your stitch.'
-                      : 'Waiting for Strava to confirm your upload.')}
+                      ? t('Verifying your originals and sending your stitch.')
+                      : t('Waiting for Strava to confirm your upload.'))}
               </p>
             )}
-            {complete && <p class="complete-note">{title} is now on Strava.</p>}
+            {complete && (
+              <p class="complete-note">
+                {title} {t('is now on Strava.')}
+              </p>
+            )}
           </div>
           {complete ? (
             <>
@@ -678,39 +699,42 @@ export const UploadPanel = clientEntry(
                 target="_blank"
                 rel="noreferrer"
               >
-                View on Strava <span aria-hidden="true">↗</span>
+                {t('View on Strava')} <span aria-hidden="true">↗</span>
               </a>
               <p class="upload-photo-note">
-                Add your saved photos in Strava with Edit Activity → Media.
+                {t('Add your saved photos in Strava with Edit Activity → Media.')}
               </p>
               <a class="download-link" href={routes.stitches.download.href({ id })} download>
-                Download {format} <span aria-hidden="true">↓</span>
+                {t('Download')} {format} <span aria-hidden="true">↓</span>
               </a>
             </>
           ) : waiting ? null : state === 'unknown' ? (
             <>
-              <p>{error || 'Check Strava before starting another upload.'}</p>
+              <p>
+                {(error && translatedError(error)) ||
+                  t('Check Strava before starting another upload.')}
+              </p>
               <a
                 class="button button-outline wide"
                 href="https://www.strava.com/athlete/training"
                 target="_blank"
                 rel="noreferrer"
               >
-                Check Strava ↗
+                {t('Check Strava ↗')}
               </a>
             </>
           ) : (
             <>
               <p>
                 {removalConfirmed
-                  ? `Originals checked. Confirm below to upload as ${sport}.`
+                  ? t('Originals checked. Confirm below to upload as {0}.', sport)
                   : state === 'duplicate'
-                    ? 'Strava found a duplicate. Review the originals before trying again.'
-                    : `Uploads to Strava as ${sport}.`}
+                    ? t('Strava found a duplicate. Review the originals before trying again.')
+                    : t('Uploads to Strava as {0}.', sport)}
               </p>
               {error && !preparation && state !== 'duplicate' && (
                 <div class="alert" role="alert" tabIndex={-1}>
-                  {error}
+                  {translatedError(error)}
                 </div>
               )}
               <UploadForm

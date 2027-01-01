@@ -1,3 +1,4 @@
+import type { LanguageContext } from '../i18n/request.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { SessionStorage } from 'remix/session'
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider'
@@ -8,6 +9,7 @@ import type { MobileStorage } from './mobile.ts'
 import type { RideOnEvent } from './ride-on-events.ts'
 
 export type Runtime = {
+  web?: LanguageContext
   config: AppConfig
   store: Store
   mobile?: MobileStorage
@@ -25,3 +27,4 @@ export function runtime() {
   return value
 }
 export const withRuntime = <T>(value: Runtime, action: () => T) => context.run(value, action)
+export const webContext = () => context.getStore()?.web

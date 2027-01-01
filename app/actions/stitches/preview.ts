@@ -47,7 +47,12 @@ export async function createPreview(
   const started = Date.now()
   const analytics = runtime().analytics
   const metrics: Metrics =
-    source === 'assistant' ? { channel: 'assistant' } : { ...analytics.attribution }
+    source === 'assistant'
+      ? { channel: 'assistant' }
+      : {
+          ...analytics.attribution,
+          ...(analytics.language ? { language: analytics.language } : {}),
+        }
   let stage: PreviewStage = 'activity_load'
   try {
     const records = []

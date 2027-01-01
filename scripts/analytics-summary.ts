@@ -1,3 +1,4 @@
+import { languages } from '../app/i18n/languages.ts'
 import { analyticsDevices } from '../app/analytics.ts'
 
 export type AnalyticsRow = {
@@ -7,6 +8,7 @@ export type AnalyticsRow = {
   reason?: string
   device?: string
   platform?: string
+  language?: string
   channel?: string
   guide?: string
   encoding?: string
@@ -146,4 +148,32 @@ export function analyticsSummary(rows: AnalyticsRow[]) {
       { step: 'Sample files served', events: count('example_downloaded') },
     ],
   }
+}
+
+export function languageCounts(rows: AnalyticsRow[]) {
+  return languages.flatMap((language) => {
+    const web = rows.filter((row) => row.language === language && clientFor(row) === 'Web')
+    if (!web.length) return []
+    const total = (event: string, channel?: string) =>
+      web.reduce(
+        (count, row) =>
+          count +
+          (row.event === event && (!channel || row.channel === channel) ? Number(row.total) : 0),
+        0,
+      )
+    return [
+      {
+        language,
+        views: total('page_view'),
+        google: total('arrival', 'google'),
+        accepted: total('language_accepted'),
+        dismissed: total('language_dismissed'),
+        switched: total('language_changed'),
+        connected: total('strava_connected'),
+        previews: total('preview_created'),
+        uploaded: total('upload_completed'),
+        failed: total('upload_failed'),
+      },
+    ]
+  })
 }

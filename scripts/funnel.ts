@@ -36,19 +36,17 @@ async function queryFunnel(period: string, token: string | undefined, details = 
     throw new Error(
       'Configure the production Cloudflare account and FUNNEL dataset in wrangler.jsonc.',
     )
-  const extra = details
-    ? ', blob7 AS channel, blob8 AS guide, blob9 AS encoding, blob10 AS timing'
-    : ''
+  const extra = details ? ', blob8 AS guide, blob9 AS encoding, blob10 AS timing' : ''
   const group =
-    'event, page, placement, reason, device, platform' +
-    (details ? ', channel, guide, encoding, timing' : '')
+    'event, page, placement, reason, device, platform, language, channel' +
+    (details ? ', guide, encoding, timing' : '')
   const response = await fetch(
     `https://api.cloudflare.com/client/v4/accounts/${account}/analytics_engine/sql`,
     {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(30000),
-      body: `SELECT blob1 AS event, blob2 AS page, blob3 AS placement, blob5 AS reason, blob6 AS device, blob11 AS platform${extra}, SUM(_sample_interval * double1) AS total
+      body: `SELECT blob1 AS event, blob2 AS page, blob3 AS placement, blob5 AS reason, blob6 AS device, blob11 AS platform, blob12 AS language, blob7 AS channel${extra}, SUM(_sample_interval * double1) AS total
 FROM ${dataset}
 WHERE ${period} AND blob4 = 'v1'
 GROUP BY ${group}

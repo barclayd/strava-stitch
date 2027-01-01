@@ -1,3 +1,4 @@
+import { t, link, localeTag } from '../../../i18n/translate.ts'
 import { on, type Handle } from 'remix/component'
 import { exampleMerge } from '../../example.ts'
 
@@ -10,7 +11,11 @@ const duration = (seconds: number) =>
   [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map((v, i) => (i === 0 ? v : String(v).padStart(2, '0')))
     .join(':')
-const km = (metres: number) => (metres / 1000).toFixed(2)
+const km = (metres: number) =>
+  (metres / 1000).toLocaleString(localeTag(), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
 const parts = exampleMerge.records
 const heights = parts.flatMap((r) => r.points.map((p) => p.altitude!))
 const low = Math.min(...heights),
@@ -43,22 +48,26 @@ export function Ride(handle: Handle<{ openExample?: () => Promise<boolean> }>) {
     return (
       <section class="ride-sample" id="sample-ride" aria-labelledby="ride-title">
         <div class="ride-top">
-          <span class="ride-mark">Sample ride</span>
-          <span>Synthetic data</span>
+          <span class="ride-mark">{t('Sample ride')}</span>
+          <span>{t('Synthetic data')}</span>
         </div>
         <h2 id="ride-title">
-          {overlap ? 'These rides overlap' : km(exampleMerge.distance) + ' km'}
+          {overlap ? t('These rides overlap') : km(exampleMerge.distance) + ' km'}
         </h2>
         <div class="ride-label">
-          <span>Out · {km(parts[0].activity.distance)} km</span>
-          <span>Home · {km(parts[1].activity.distance)} km</span>
+          <span>
+            {t('Out ·')} {km(parts[0].activity.distance)} km
+          </span>
+          <span>
+            {t('Home ·')} {km(parts[1].activity.distance)} km
+          </span>
         </div>
         <svg
           role="img"
           aria-label={
             overlap
-              ? 'Elevation traces overlap by a minute'
-              : 'Two elevation traces separated by ' + gap + ' seconds'
+              ? t('Elevation traces overlap by a minute')
+              : t('Two elevation traces separated by {0} seconds', gap)
           }
           viewBox="0 0 360 90"
           width="360"
@@ -100,7 +109,7 @@ export function Ride(handle: Handle<{ openExample?: () => Promise<boolean> }>) {
           ))}
         </svg>
         <fieldset>
-          <legend>Try a different break</legend>
+          <legend>{t('Try a different break')}</legend>
           <div class="ride-options">
             {choices.map((item, i) => (
               <button
@@ -112,19 +121,21 @@ export function Ride(handle: Handle<{ openExample?: () => Promise<boolean> }>) {
                   handle.update()
                 })}
               >
-                {item.label}
+                {t(item.label)}
               </button>
             ))}
           </div>
         </fieldset>
         <div role="status" aria-live="polite" class="ride-feedback">
-          <strong>{overlap ? 'One minute recorded twice' : duration(elapsed) + ' elapsed'}</strong>
+          <strong>
+            {overlap ? t('One minute recorded twice') : duration(elapsed) + ' ' + t('elapsed')}
+          </strong>
           <p>
             {overlap
-              ? 'Keep both originals. Stitch needs consecutive recordings.'
+              ? t('Keep both originals. Stitch needs consecutive recordings.')
               : selected === 0
-                ? '123 m between points. The missing stretch stays unrecorded.'
-                : 'The extra pause changes elapsed time. Distance stays the same.'}
+                ? t('123 m between points. The missing stretch stays unrecorded.')
+                : t('The extra pause changes elapsed time. Distance stays the same.')}
           </p>
         </div>
         {handle.props.openExample ? (
@@ -136,20 +147,20 @@ export function Ride(handle: Handle<{ openExample?: () => Promise<boolean> }>) {
               handle.update()
             })}
           >
-            Open original sample ↗
+            {t('Open original sample ↗')}
           </button>
         ) : (
           <a
             class="ride-link"
-            href="/example"
+            href={link('/example')}
             data-rmx-document
             data-funnel="example_click"
             data-funnel-placement="agents"
           >
-            Open original sample →
+            {t('Open original sample →')}
           </a>
         )}
-        {linkError && <p role="status">Open stravastitch.com/example in your browser.</p>}
+        {linkError && <p role="status">{t('Open stravastitch.com/example in your browser.')}</p>}
       </section>
     )
   }

@@ -1,3 +1,4 @@
+import { localeTag } from '../../i18n/translate.ts'
 export type Track = { id: number; name: string; coordinates: [number, number][] }
 export type ActivitySummary = {
   id: number
@@ -38,18 +39,23 @@ export function duration(seconds: number) {
   return `${Math.floor(n / 3600)}:${String(Math.floor(n / 60) % 60).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`
 }
 export const km = (metres: number) =>
-  (metres / 1000).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
+  (metres / 1000).toLocaleString(localeTag(), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 2,
+  })
 export const day = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', {
+  new Intl.DateTimeFormat(localeTag(), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',
   }).format(new Date(iso))
 export const time = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(
-    new Date(iso),
-  )
+  new Intl.DateTimeFormat(localeTag(), {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  }).format(new Date(iso))
 export function decodePolyline(encoded: string): [number, number][] {
   let index = 0,
     lat = 0,

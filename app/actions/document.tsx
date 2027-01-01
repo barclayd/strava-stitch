@@ -1,3 +1,10 @@
+import { localeTag, link } from '../i18n/translate.ts'
+import { current } from '../i18n/source.ts'
+import { languages, locales } from '../i18n/languages.ts'
+import { pageLink } from '../i18n/routes.ts'
+import { localSeo } from '../i18n/metadata.ts'
+import { publicOrigin } from '../seo.ts'
+import { interactiveMessages } from '../i18n/messages.ts'
 import type { Handle, RemixNode } from 'remix/component'
 import { css, unsafeHTML } from 'remix/component'
 import { entryHref, entryPreloads, type ClientFeatures } from '../assets.ts'
@@ -15,10 +22,19 @@ export interface DocumentProps {
 }
 export function Document(handle: Handle<DocumentProps>) {
   return () => {
-    const { children, head, title = 'Stitch', seo, clientFeatures, analyticsPage } = handle.props
+    const {
+      children,
+      head,
+      title = 'Stitch',
+      seo: original,
+      clientFeatures,
+      analyticsPage,
+    } = handle.props
+    const seo = original && localSeo(original)
+    const lang = current()
     const isVideo = seo?.type === 'video.other'
     return (
-      <html lang="en-GB">
+      <html lang={localeTag()}>
         <head>
           <meta charSet="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -29,6 +45,18 @@ export function Document(handle: Handle<DocumentProps>) {
             <>
               <meta name="description" content={seo.description} />
               <link rel="canonical" href={seo.canonical} />
+              {original &&
+                languages.map((code) => (
+                  <link
+                    key={code}
+                    rel="alternate"
+                    hrefLang={code}
+                    href={
+                      publicOrigin + pageLink(original.canonical.slice(publicOrigin.length), code)
+                    }
+                  />
+                ))}
+              {original && <link rel="alternate" hrefLang="x-default" href={original.canonical} />}
               {seo.indexable && (
                 <>
                   <link
@@ -41,7 +69,7 @@ export function Document(handle: Handle<DocumentProps>) {
                     href="/openapi.json"
                     type="application/vnd.oai.openapi+json"
                   />
-                  <link rel="service-doc" href="/agents" type="text/html" />
+                  <link rel="service-doc" href={link('/agents')} type="text/html" />
                 </>
               )}
               <meta property="og:title" content={seo.title} />
@@ -49,7 +77,7 @@ export function Document(handle: Handle<DocumentProps>) {
               <meta property="og:type" content={seo.type} />
               <meta property="og:url" content={seo.canonical} />
               <meta property="og:site_name" content="Stitch" />
-              <meta property="og:locale" content="en_GB" />
+              <meta property="og:locale" content={locales[lang].replace('-', '_')} />
               <meta property="og:image" content={seo.image} />
               <meta property="og:image:secure_url" content={seo.image} />
               <meta property="og:image:type" content={isVideo ? 'image/jpeg' : 'image/png'} />
@@ -106,6 +134,16 @@ export function Document(handle: Handle<DocumentProps>) {
               href={href}
             />
           ))}
+          {analyticsPage && (
+            <script data-rmx-key="language-menu" type="module" src="/client/language.js"></script>
+          )}
+          {lang !== 'en' && clientFeatures && (
+            <script
+              id="stitch-copy"
+              type="application/json"
+              innerHTML={unsafeHTML(serializeJsonLd(interactiveMessages(lang)))}
+            />
+          )}
           {clientFeatures && (
             <script data-rmx-key="client-runtime" type="module" src={entryHref}></script>
           )}

@@ -1,3 +1,4 @@
+import { t, link } from '../../i18n/translate.ts'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { getCsrfToken } from 'remix/middleware/csrf'
 import { Document } from '../document.tsx'
@@ -66,20 +67,20 @@ export default createController(routes.auth, {
       const signedIn = typeof session.get('athleteId') === 'number'
       function recover(message: string, retry = true) {
         return context.render(
-          <Document title="Reconnect to Strava — Stitch">
+          <Document title={t('Reconnect to Strava — Stitch')}>
             <header class="site-header">
               <Brand />
-              <a class="inline-link" href={routes.home.href()}>
-                Return to Stitch
+              <a class="inline-link" href={link(routes.home.href())}>
+                {t('Return to Stitch')}
               </a>
             </header>
             <main class="prose-page consent-page">
-              <h1>Let’s get you back to Stitch.</h1>
-              <p class="lead">{message}</p>
+              <h1>{t('Let’s get you back to Stitch.')}</h1>
+              <p class="lead">{t(message)}</p>
               {signedIn ? (
                 <div class="consent-actions">
-                  <a class="button button-dark" href={routes.home.href()}>
-                    Your Activities →
+                  <a class="button button-dark" href={link(routes.home.href())}>
+                    {t('Your Activities →')}
                   </a>
                 </div>
               ) : retry ? (

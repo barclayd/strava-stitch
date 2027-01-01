@@ -1,3 +1,4 @@
+import { webLanguage } from './app/i18n/request.ts'
 import { serveMobile } from './app/actions/mobile/api.ts'
 import { nativePlatform } from './app/analytics.ts'
 import { packMerge, unpackMerge } from './app/data/preview-storage.ts'
@@ -240,7 +241,13 @@ export default {
         runtime.analytics.attribution = {
           platform: nativePlatform(request.headers.get('X-Stitch-Platform')),
         }
-      const response = await withRuntime(runtime, () => router.fetch(bounded))
+      const web = webLanguage(bounded)
+      if (web instanceof Response) return web
+      runtime.web = web.context
+      if (!runtime.analytics.attribution?.platform)
+        runtime.analytics.language = web.context.language
+      const response = await withRuntime(runtime, () => router.fetch(web.request))
+      web.finish(response)
       if (response.headers.get('X-Robots-Tag')?.startsWith('index,'))
         response.headers.set('Link', links)
       if (!response.headers.has('X-Robots-Tag')) response.headers.set('X-Robots-Tag', noIndex)

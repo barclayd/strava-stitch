@@ -1,12 +1,14 @@
+import { t, localeTag } from '../../i18n/translate.ts'
 import { clientEntry, on, ref, type Handle } from 'remix/component'
 
 const seenKey = 'stitch-recent-shown'
 
 function elapsed(minutes: number) {
-  if (minutes === 0) return 'Just now'
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`
-  const hours = Math.floor(minutes / 60)
-  return `${hours} hour${hours === 1 ? '' : 's'} ago`
+  if (minutes === 0) return t('Just now')
+  const rtf = new Intl.RelativeTimeFormat(localeTag())
+  return minutes < 60
+    ? rtf.format(-minutes, 'minute')
+    : rtf.format(-Math.floor(minutes / 60), 'hour')
 }
 
 export const RecentStitch = clientEntry(
@@ -91,12 +93,12 @@ export const RecentStitch = clientEntry(
     return () => (
       <div mix={ref(mount)} data-nosnippet>
         <span class="toast-announcement" role="status" aria-atomic="true">
-          {phase === 'open' ? `Someone stitched a route. ${age}.` : ''}
+          {phase === 'open' ? t('Someone stitched a route. {0}.', age) : ''}
         </span>
         <aside
           id="stitch-toast"
           popover="manual"
-          aria-label="Recent stitch"
+          aria-label={t('Recent stitch')}
           hidden={phase === 'waiting' || phase === 'done'}
           data-phase={phase}
           mix={[
@@ -127,13 +129,13 @@ export const RecentStitch = clientEntry(
             </svg>
           </span>
           <div class="toast-copy">
-            <strong>Someone stitched a route</strong>
+            <strong>{t('Someone stitched a route')}</strong>
             <span class="toast-time">{age}</span>
           </div>
           <button
             id="toast-dismiss"
             type="button"
-            aria-label="Dismiss notification"
+            aria-label={t('Dismiss notification')}
             mix={on('click', dismiss)}
           >
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">

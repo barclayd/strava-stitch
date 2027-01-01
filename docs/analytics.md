@@ -283,6 +283,20 @@ identify an assistant, a unique user, a recommendation or an upload. The report
 keeps them apart from real account outcomes. No tool arguments, prompts, GPX
 contents, file names or local preview events are collected.
 
+## Website languages
+
+The website reports the displayed language with each event. A first visit to
+the English homepage can suggest a language. `language_accepted` and
+`language_changed` count the destination language. `language_dismissed`
+counts keeping English. A Google arrival can therefore be English even when
+the subsequent preview is Spanish. The weekly report and `npm run analytics`
+group event counts by language, excluding native apps and historical rows
+without a language. These are counts of events, not unique people.
+
+Language preferences are functional cookies. They have no identifier and the
+analytics endpoint accepts only a supported two-letter code. It never receives
+the browser preference list as an event field. Standard opt-outs still apply.
+
 ## Data and privacy
 
 Each row contains `blob1 = event`, `blob2 = page`, `blob3 = placement`,
@@ -290,7 +304,7 @@ Each row contains `blob1 = event`, `blob2 = page`, `blob3 = placement`,
 `blob6 = device category`, and `double1 = 1`. Optional server dimensions are
 `blob7 = source category`, `blob8 = guide`, `blob9 = fit or gpx`,
 `blob10 = duration band` (boundaries at 2, 5, 10, 30 and 60 seconds), and
-`blob11 = native platform` (empty outside the apps). Existing
+`blob11 = native platform` (empty outside the apps). Website events use `blob12 = language` (en, de, es, fr, it or nl). Existing
 event names, dimension positions and v1 queries remain valid. Older rows have an
 empty device field. `index1` is the event name and
 Cloudflare supplies the timestamp and sampling weight. Page labels are `home`,

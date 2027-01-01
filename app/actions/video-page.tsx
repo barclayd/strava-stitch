@@ -1,3 +1,4 @@
+import { t, link } from '../i18n/translate.ts'
 import type { Handle } from 'remix/component'
 import { mergeVideo } from '../merge-video.ts'
 import { routes } from '../routes.ts'
@@ -8,12 +9,12 @@ export function VideoPage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
   return () => (
     <Shell {...handle.props} analyticsPage="video">
       <main id="main" class="guide-page">
-        <nav class="breadcrumbs" aria-label="Breadcrumb">
-          <a href={routes.home.href()}>Stitch</a>
+        <nav class="breadcrumbs" aria-label={t('Breadcrumb')}>
+          <a href={link(routes.home.href())}>Stitch</a>
           <span aria-hidden="true">/</span>
-          <a href={routes.guide.href()}>Merge Strava activities</a>
+          <a href={link(routes.guide.href())}>{t('Merge Strava activities')}</a>
           <span aria-hidden="true">/</span>
-          <span>Video</span>
+          <span>{t('Video')}</span>
         </nav>
         <article class="video-guide">
           <header>
@@ -27,19 +28,20 @@ export function VideoPage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
               >
                 <path d="M3 2.7a1 1 0 0 1 1.5-.87l9.2 5.3a1 1 0 0 1 0 1.74l-9.2 5.3A1 1 0 0 1 3 13.3Z" />
               </svg>
-              Video guide <span aria-hidden="true">·</span>{' '}
+              {t('Video guide')} <span aria-hidden="true">·</span>{' '}
               <time dateTime={mergeVideo.duration}>1:02</time>
             </p>
-            <h1>{mergeVideo.title}</h1>
+            <h1>{t(mergeVideo.title)}</h1>
             <p class="guide-deck">
-              Hit finish instead of pause? Watch how to check the gap between two recordings and
-              upload a single 26.5 km ride to Strava.
+              {t(
+                'Hit finish instead of pause? Watch how to check the gap between two recordings and upload a single 26.5 km ride to Strava.',
+              )}
             </p>
           </header>
           <div class="video-media">
             <iframe
               id="video"
-              title={mergeVideo.title}
+              title={t(mergeVideo.title)}
               src={mergeVideo.embed}
               referrerpolicy="strict-origin-when-cross-origin"
               allow="encrypted-media; picture-in-picture"
@@ -47,23 +49,23 @@ export function VideoPage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
             />
             <div class="video-caption">
               <a class="inline-link" href={mergeVideo.url}>
-                Watch on YouTube <span aria-hidden="true">↗</span>
+                {t('Watch on YouTube')} <span aria-hidden="true">↗</span>
               </a>
               <details id="transcript">
-                <summary>Read transcript</summary>
-                <p>Choose a timestamp to watch that part on YouTube.</p>
+                <summary>{t('Read transcript')}</summary>
+                <p>{t('Choose a timestamp to watch that part on YouTube.')}</p>
                 <ol>
                   {mergeVideo.chapters.map(({ start, heading, text }) => (
                     <li key={start} id={`chapter-${start}`}>
                       <a
                         href={`${mergeVideo.url}&t=${start}s`}
-                        aria-label={`Watch “${heading}” at ${start} seconds on YouTube`}
+                        aria-label={t('Watch “{0}” at {1} seconds on YouTube', t(heading), start)}
                       >
                         0:{String(start).padStart(2, '0')}
                       </a>
                       <div>
-                        <h2>{heading}</h2>
-                        <p>{text}</p>
+                        <h2>{t(heading)}</h2>
+                        <p>{t(text)}</p>
                       </div>
                     </li>
                   ))}
@@ -74,19 +76,19 @@ export function VideoPage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
           <div class="video-next">
             <a
               class="button button-dark"
-              href={routes.demo.href()}
+              href={link(routes.demo.href())}
               data-funnel="example_click"
               data-funnel-placement="video"
             >
-              Try the sample ride <span aria-hidden="true">→</span>
+              {t('Try the sample ride')} <span aria-hidden="true">→</span>
             </a>
             <a
               class="inline-link"
-              href={routes.guide.href()}
+              href={link(routes.guide.href())}
               data-funnel="guide_click"
               data-funnel-placement="video"
             >
-              Read the step-by-step guide
+              {t('Read the step-by-step guide')}
             </a>
           </div>
         </article>

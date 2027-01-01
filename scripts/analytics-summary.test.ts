@@ -1,6 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { analyticsDeviceSummary, analyticsSummary, type AnalyticsRow } from './analytics-summary.ts'
+import {
+  analyticsDeviceSummary,
+  analyticsSummary,
+  languageCounts,
+  type AnalyticsRow,
+} from './analytics-summary.ts'
 
 test('real outcomes stay separate from embedded demos, reconnects, and upload attempts', () => {
   const summary = analyticsSummary([
@@ -166,4 +171,31 @@ test('only real account connector previews and their uploads count towards compl
     [4, 2, 1],
   )
   assert.equal(summary.agents.find((row) => row.step === 'mcp_check')?.events, 23)
+})
+
+test('the language breakdown separates web outcomes and excludes historical and native events', () => {
+  const web = { event: 'page_view', placement: 'header', page: 'home', language: 'nl', total: '2' }
+  assert.deepEqual(
+    languageCounts([
+      web,
+      { ...web, event: 'arrival', channel: 'google' },
+      { ...web, event: 'upload_completed', total: 1 },
+      { ...web, language: undefined },
+      { ...web, platform: 'ios' },
+    ]),
+    [
+      {
+        language: 'nl',
+        views: 2,
+        google: 2,
+        accepted: 0,
+        dismissed: 0,
+        switched: 0,
+        connected: 0,
+        previews: 0,
+        uploaded: 1,
+        failed: 0,
+      },
+    ],
+  )
 })

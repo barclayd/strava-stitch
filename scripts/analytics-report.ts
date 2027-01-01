@@ -1,5 +1,10 @@
 import { loadFunnel } from './funnel.ts'
-import { analyticsDeviceSummary, analyticsSummary, clientCounts } from './analytics-summary.ts'
+import {
+  analyticsDeviceSummary,
+  analyticsSummary,
+  languageCounts,
+  clientCounts,
+} from './analytics-summary.ts'
 
 if (process.argv.includes('--help')) {
   console.log(
@@ -12,6 +17,8 @@ if (process.argv.includes('--help')) {
       summary = analyticsSummary(rows),
       devices = analyticsDeviceSummary(rows)
     console.log(`Stitch funnel — last ${days} days (event counts, not unique people)`)
+    console.log('Website by language')
+    console.table(languageCounts(rows))
     console.log('Real stitch outcomes:')
     console.table(summary.outcomes)
     console.log('Acquisition and upload attempts:')

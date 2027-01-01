@@ -1,5 +1,11 @@
 import { timings } from '../app/analytics.ts'
-import { clients, clientFor, clientCounts, type AnalyticsRow } from './analytics-summary.ts'
+import {
+  clients,
+  clientFor,
+  clientCounts,
+  languageCounts,
+  type AnalyticsRow,
+} from './analytics-summary.ts'
 
 const zone = 'Europe/London'
 const day = 86400000
@@ -279,5 +285,19 @@ export function healthReport(current: Rows, prior: Rows, label: string) {
     'Direct includes hidden referrers. Guide totals can overlap source totals. Assistant previews originate in the connector.',
     'Preview outcomes lag by about a day. Upload time runs from confirmation to observed outcome and includes waiting for status checks.',
   )
+  const byLanguage = languageCounts(current)
+  if (byLanguage.length) {
+    lines.push(
+      '',
+      '## Website by language',
+      '| Language | Views | Google arrivals | Accepted | Dismissed | Switched | Connected | Previews | Uploaded | Failed uploads |',
+      '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    )
+    for (const row of byLanguage) lines.push('| ' + Object.values(row).join(' | ') + ' |')
+    lines.push(
+      '',
+      'Event counts by displayed language. Accepts and switches count the destination language. Older events without a language are excluded.',
+    )
+  }
   return lines.join('\n')
 }

@@ -1,3 +1,4 @@
+import { t, link } from '../../i18n/translate.ts'
 import { clientEntry, on, ref, type Handle } from 'remix/component'
 import { WorkspaceContent, SampleTimeline } from './workspace.tsx'
 import { RouteMap } from '../../ui/public/route-map.tsx'
@@ -34,6 +35,44 @@ export const ExampleFlow = clientEntry(
       animation: Animation | undefined,
       revision = 0
 
+    // Only the demo step and selection positions survive a language switch.
+    handle.queueTask(() => {
+      const key = 'stitch-example-language'
+      window.addEventListener(
+        'stitch-language-change',
+        () => {
+          try {
+            const choices = handle.props.example.activities.map((a) => selected.includes(a.id))
+            sessionStorage.setItem(
+              key,
+              JSON.stringify({ step, choices, expires: Date.now() + 30000 }),
+            )
+          } catch {
+            /* Optional tab storage. */
+          }
+        },
+        { signal: handle.signal },
+      )
+      try {
+        const raw = sessionStorage.getItem(key)
+        sessionStorage.removeItem(key)
+        if (!raw) return
+        const saved = JSON.parse(raw)
+        if (
+          !(saved.expires > Date.now()) ||
+          ![0, 1, 2].includes(saved.step) ||
+          !Array.isArray(saved.choices)
+        )
+          return
+        step = saved.step
+        selected = handle.props.example.activities
+          .filter((_, i) => saved.choices[i] === true)
+          .map((a) => a.id)
+        handle.update()
+      } catch {
+        /* The demo also works without storage. */
+      }
+    })
     async function choose(next: Step, animate: boolean, focusPanel = false) {
       if (next === step) return
       const direction = next > step ? 1 : -1,
@@ -66,14 +105,14 @@ export const ExampleFlow = clientEntry(
       return (
         <section
           class="example-flow"
-          aria-label="Try stitching example activities"
+          aria-label={t('Try stitching example activities')}
           mix={ref((node, signal) => {
             root = node
             signal.addEventListener('abort', () => animation?.cancel(), { once: true })
           })}
         >
           <div class="flow-header">
-            <div class="example-steps" role="tablist" aria-label="Example steps">
+            <div class="example-steps" role="tablist" aria-label={t('Example steps')}>
               {steps.map((label, index) => (
                 <button
                   key={label}
@@ -104,12 +143,12 @@ export const ExampleFlow = clientEntry(
                   <span class="step-number" aria-hidden="true">
                     {index + 1}
                   </span>
-                  <span>{label}</span>
+                  <span>{t(label)}</span>
                 </button>
               ))}
             </div>
           </div>
-          <p class="example-step-hint">These are sample activities. No account is needed.</p>
+          <p class="example-step-hint">{t('These are sample activities. No account is needed.')}</p>
           {/* Keep the panels mounted so selections, map positions and demo edits survive a step change. */}
           <div
             class="example-panel"
@@ -156,20 +195,20 @@ export const ExampleFlow = clientEntry(
                       {km(example.distance)}
                       <small> km</small>
                     </strong>
-                    <span>Combined distance</span>
+                    <span>{t('Combined distance')}</span>
                   </div>
                   <div>
                     <strong>{duration(example.moving)}</strong>
-                    <span>Moving time</span>
+                    <span>{t('Moving time')}</span>
                   </div>
                   <div>
                     <strong>{duration(example.elapsed)}</strong>
-                    <span>Elapsed time</span>
+                    <span>{t('Elapsed time')}</span>
                   </div>
                   {noGps ? (
                     <div>
                       <strong>FIT</strong>
-                      <span>File format</span>
+                      <span>{t('File format')}</span>
                     </div>
                   ) : (
                     <div>
@@ -177,28 +216,34 @@ export const ExampleFlow = clientEntry(
                         {Math.round(example.elevation)}
                         <small> m</small>
                       </strong>
-                      <span>Climbing</span>
+                      <span>{t('Climbing')}</span>
                     </div>
                   )}
                 </div>
-                <p class="fine-print">Strava may recalculate totals after import.</p>
+                <p class="fine-print">{t('Strava may recalculate totals after import.')}</p>
                 <details class="preservation">
-                  <summary>What comes along?</summary>
+                  <summary>{t('What comes along?')}</summary>
                   <p>
                     {noGps
-                      ? 'The FIT download keeps both recordings and the pause. No GPS points are added.'
-                      : 'The original timestamps, GPS route, elevation and available supported sensor data come along in the download. Missing movement is never invented.'}
+                      ? t(
+                          'The FIT download keeps both recordings and the pause. No GPS points are added.',
+                        )
+                      : t(
+                          'The original timestamps, GPS route, elevation and available supported sensor data come along in the download. Missing movement is never invented.',
+                        )}
                   </p>
                   <p>
-                    Files are reconstructed from Strava data. Photos, kudos, comments, original
-                    laps, pool lengths, workout sets, measured power and device metadata are not
-                    transferred. Check the sport and visibility when importing a file yourself.
+                    {t(
+                      'Files are reconstructed from Strava data. Photos, kudos, comments, original laps, pool lengths, workout sets, measured power and device metadata are not transferred. Check the sport and visibility when importing a file yourself.',
+                    )}
                   </p>
                 </details>
               </div>
               <section class="example-join" aria-labelledby="example-join-heading">
-                <h2 id="example-join-heading">Every part, in its place.</h2>
-                <p>Two activities. One timeline. The pause stays exactly where it belongs.</p>
+                <h2 id="example-join-heading">{t('Every part, in its place.')}</h2>
+                <p>
+                  {t('Two activities. One timeline. The pause stays exactly where it belongs.')}
+                </p>
                 <div class="timeline">
                   {example.activities.map((activity, index) => (
                     <div class="timeline-part" key={activity.id}>
@@ -209,8 +254,8 @@ export const ExampleFlow = clientEntry(
                         <div>
                           <h3>{activity.name}</h3>
                           <p>
-                            {time(activity.start)} · {km(activity.distance)} km ·{' '}
-                            {duration(activity.moving)} moving
+                            {time(activity.start)} · {km(activity.distance)} {t('km ·')}{' '}
+                            {duration(activity.moving)} {t('moving')}
                           </p>
                           <p class="source-description">{activity.description}</p>
                         </div>
@@ -219,11 +264,16 @@ export const ExampleFlow = clientEntry(
                         <div class="join-note">
                           <span aria-hidden="true">Ⅱ</span>
                           <div>
-                            <strong>{duration(example.gap.seconds)} between activities</strong>
+                            <strong>
+                              {duration(example.gap.seconds)} {t('between activities')}
+                            </strong>
                             <p>
                               {example.gap.metres !== null &&
-                                'Endpoints are ' + Math.round(example.gap.metres) + ' m apart. '}
-                              The gap counts towards elapsed time. No movement is added.
+                                t(
+                                  'Endpoints are {0} apart.',
+                                  Math.round(example.gap.metres) + ' m',
+                                ) + ' '}
+                              {t('The gap counts towards elapsed time. No movement is added.')}
                             </p>
                           </div>
                         </div>
@@ -238,7 +288,7 @@ export const ExampleFlow = clientEntry(
                   data-funnel-placement="example"
                   mix={on('click', (event) => choose(2, event.detail > 0, true))}
                 >
-                  Bring it together <span aria-hidden="true">→</span>
+                  {t('Bring it together')} <span aria-hidden="true">→</span>
                 </button>
               </section>
             </div>
@@ -257,18 +307,21 @@ export const ExampleFlow = clientEntry(
                 <span class="finish-icon" aria-hidden="true">
                   ↗
                 </span>
-                <h2>Ready when you are.</h2>
+                <h2>{t('Ready when you are.')}</h2>
                 <p>
-                  Download the sample {format} to see the combined recording. This example won’t
-                  upload anything to Strava.
+                  {t('Download the sample')} {format}{' '}
+                  {t(
+                    'to see the combined recording. This example won’t upload anything to Strava.',
+                  )}
                 </p>
                 <a class="button button-outline wide" href={download} download>
-                  Download sample {format} <span aria-hidden="true">↓</span>
+                  {t('Download sample')} {format} <span aria-hidden="true">↓</span>
                 </a>
-                <h3>Try it with your own activities</h3>
+                <h3>{t('Try it with your own activities')}</h3>
                 <p>
-                  Connect Strava to preview, edit and combine your own activities. Free to use,
-                  always.
+                  {t(
+                    'Connect Strava to preview, edit and combine your own activities. Free to use, always.',
+                  )}
                 </p>
                 <form data-rmx-document action={routes.auth.connect.href()} method="post">
                   <input type="hidden" name="_csrf" value={csrf} />
@@ -276,46 +329,53 @@ export const ExampleFlow = clientEntry(
                 </form>
                 {example.sample && (
                   <details class="preservation">
-                    <summary>How do I get one activity on Strava?</summary>
+                    <summary>{t('How do I get one activity on Strava?')}</summary>
                     <p>
-                      With your own activities, review the gaps and visibility before you choose{' '}
-                      <strong>Continue to upload</strong>. Nothing uploads at this step.
+                      {t(
+                        'With your own activities, review the gaps and visibility before you choose',
+                      )}{' '}
+                      <strong>{t('Continue to upload')}</strong>
+                      {t('. Nothing uploads at this step.')}
                     </p>
                     <img
                       src="/images/guide-upload-checks.webp"
                       width="728"
                       height="354"
                       loading="lazy"
-                      alt="Example showing the gap and visibility checks before Continue to upload."
+                      alt={t(
+                        'Example showing the gap and visibility checks before Continue to upload.',
+                      )}
                     />
                     <p>
-                      Save your files and photos before deleting the originals yourself in Strava.
-                      Their comments and kudos will be lost. Return to Stitch, tick{' '}
-                      <strong>I’ve deleted these originals in Strava</strong> and choose{' '}
-                      <strong>Verify and upload to Strava</strong>.
+                      {t(
+                        'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch, tick',
+                      )}{' '}
+                      <strong>{t('I’ve deleted these originals in Strava')}</strong>{' '}
+                      {t('and choose')} <strong>{t('Verify and upload to Strava')}</strong>.
                     </p>
-                    <p>To keep both originals, download the merged file instead.</p>
+                    <p>{t('To keep both originals, download the merged file instead.')}</p>
                   </details>
                 )}
                 <p class="fine-print">
-                  Privacy first: only you see your previews in Stitch. Uploads happen only when you
-                  confirm, using your Strava account’s default visibility.
+                  {t(
+                    'Privacy first: only you see your previews in Stitch. Uploads happen only when you confirm, using your Strava account’s default visibility.',
+                  )}
                 </p>
-                <a class="inline-link" href={routes.privacy.href()}>
-                  How we protect your data
+                <a class="inline-link" href={link(routes.privacy.href())}>
+                  {t('How we protect your data')}
                 </a>
               </aside>
             </div>
           </div>
           <noscript>
             <p>
-              Enable JavaScript to explore the steps. You can still{' '}
+              {t('Enable JavaScript to explore the steps. You can still')}{' '}
               <a href={download} download>
-                download the sample {format}
+                {t('download the sample')} {format}
               </a>{' '}
-              or{' '}
-              <a data-rmx-document href={routes.home.href() + '#connect'}>
-                connect Strava from the homepage
+              {t('or')}{' '}
+              <a data-rmx-document href={link(routes.home.href() + '#connect')}>
+                {t('connect Strava from the homepage')}
               </a>
               .
             </p>
