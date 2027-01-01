@@ -6,6 +6,16 @@ import { clientEvents, type ClientEvent } from '../../analytics.ts'
 
 // Browser-only navigation, homepage playback, legacy upload clicks and local ZIP handoff.
 const webOnly = new Set<ClientEvent>([
+  'language_shown',
+  'vital_lcp_good',
+  'vital_lcp_needs_improvement',
+  'vital_lcp_poor',
+  'vital_cls_good',
+  'vital_cls_needs_improvement',
+  'vital_cls_poor',
+  'vital_inp_good',
+  'vital_inp_needs_improvement',
+  'vital_inp_poor',
   'language_changed',
   'language_accepted',
   'language_dismissed',

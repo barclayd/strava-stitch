@@ -166,6 +166,7 @@ export function languageCounts(rows: AnalyticsRow[]) {
         language,
         views: total('page_view'),
         google: total('arrival', 'google'),
+        shown: total('language_shown'),
         accepted: total('language_accepted'),
         dismissed: total('language_dismissed'),
         switched: total('language_changed'),

@@ -290,14 +290,60 @@ export function healthReport(current: Rows, prior: Rows, label: string) {
     lines.push(
       '',
       '## Website by language',
-      '| Language | Views | Google arrivals | Accepted | Dismissed | Switched | Connected | Previews | Uploaded | Failed uploads |',
-      '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+      '| Language | Views | Google arrivals | Shown | Accepted | Dismissed | Switched | Connected | Previews | Uploaded | Failed uploads |',
+      '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     )
     for (const row of byLanguage) lines.push('| ' + Object.values(row).join(' | ') + ' |')
     lines.push(
       '',
-      'Event counts by displayed language. Accepts and switches count the destination language. Older events without a language are excluded.',
+      'Event counts by displayed language. Language choices count the suggested or chosen language. Older events without a language are excluded.',
     )
+  }
+  const vitals = current.filter((r) => r.event.startsWith('vital_'))
+  if (vitals.length) {
+    lines.push(
+      '',
+      '## Core Web Vitals',
+      '| Device · language | Metric | Good | Needs improvement | Poor |',
+      '| --- | --- | ---: | ---: | ---: |',
+    )
+    for (const key of new Set(
+      vitals.map((r) => [r.device, r.language, r.event.split('_')[1]].join('/')),
+    )) {
+      const [device, language, metric] = key.split('/')
+      const totals = ['good', 'needs_improvement', 'poor'].map((level) =>
+        count(
+          vitals.filter(
+            (r) =>
+              r.device === device &&
+              r.language === language &&
+              r.event === 'vital_' + metric + '_' + level,
+          ),
+        ),
+      )
+      lines.push(
+        '| ' +
+          device +
+          ' · ' +
+          language +
+          ' | ' +
+          metric.toUpperCase() +
+          ' | ' +
+          totals.join(' | ') +
+          ' |',
+      )
+    }
+  }
+  const referrals = current.filter((r) => r.event === 'arrival' && r.channel === 'ai')
+  if (referrals.length) {
+    lines.push('', '## AI referrals')
+    for (const label of new Set(referrals.map((r) => r.placement)))
+      lines.push(
+        '* ' +
+          (label === 'unknown' ? 'Unspecified' : label) +
+          ' · ' +
+          count(referrals.filter((r) => r.placement === label)),
+      )
   }
   return lines.join('\n')
 }

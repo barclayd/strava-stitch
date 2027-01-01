@@ -188,6 +188,7 @@ test('the language breakdown separates web outcomes and excludes historical and 
         language: 'nl',
         views: 2,
         google: 2,
+        shown: 0,
         accepted: 0,
         dismissed: 0,
         switched: 0,
