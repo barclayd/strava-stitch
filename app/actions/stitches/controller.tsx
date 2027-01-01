@@ -1,3 +1,4 @@
+import { originals } from './originals.ts'
 import {
   serveDownload,
   listPhotos,
@@ -97,6 +98,14 @@ export default createController(routes.stitches, {
         j = auth ? await job(params.id, auth.id) : undefined
       if (!j) return new Response('Not found', { status: 404 })
       return serveBackup(j)
+    },
+    async originals({ get, params, request }) {
+      const auth = await identity(get(Session))
+      const j =
+        auth && request.headers.get('X-Stitch-Page') === '1'
+          ? await job(params.id, auth.id)
+          : undefined
+      return j ? originals(j) : new Response(null, { status: 404 })
     },
     async confirmRemoval({ get, params }) {
       const session = get(Session),

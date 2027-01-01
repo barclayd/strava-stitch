@@ -10,7 +10,7 @@ import type { Job } from '../../data/store.ts'
 import { ExampleDetails, ReviewHeading, UploadPanel } from './public/upload-form.tsx'
 import { StravaConnect } from '../../ui/strava.tsx'
 import { fileFormat, mergedDescription } from './merge.ts'
-import { sportLabel } from '../../data/sports.ts'
+import { isCyclingSport, sportLabel } from '../../data/sports.ts'
 import { PhotoBackup, BackupChecklist } from './public/photo-backup.tsx'
 import { photoCount } from '../../data/photos.ts'
 
@@ -241,6 +241,7 @@ export function StitchPage(
                   title={j.title}
                   description={j.description ?? mergedDescription(j.merge)}
                   sport={sport}
+                  ride={isCyclingSport(m.records[0].activity.sport_type)}
                   format={format}
                   initial={{
                     state: j.state,
@@ -250,6 +251,7 @@ export function StitchPage(
                     error: error ?? j.error,
                   }}
                   expires={j.created + 86400000}
+                  noPhotos={m.records.every(({ activity }) => photoCount(activity) === 0)}
                   sources={m.records.map(({ activity }) => ({
                     id: activity.id,
                     name: activity.name,

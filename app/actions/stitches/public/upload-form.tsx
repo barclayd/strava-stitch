@@ -307,32 +307,315 @@ function UploadPreparation(
     title: string
     description: string
     bike?: string
+    ride: boolean
+    downloaded: boolean
+    onDownload: () => void
     state: Preparation
     submit: (form: HTMLFormElement) => void
     dismiss: () => void
     error?: string
+    noPhotos?: boolean
     sources: { id: number; name: string }[]
     expires: number
   }>,
 ) {
+  type Part = 'missing' | 'present' | 'unknown'
   let dialog: HTMLDialogElement | undefined,
     removed = false,
-    enhanced = false
-  const mounted = ref((node: HTMLDialogElement) => {
+    enhanced = false,
+    step = 0,
+    parts: Part[] = [],
+    failed = false,
+    expired = false,
+    retry = 0,
+    lastCheck = 0,
+    timer: ReturnType<typeof setTimeout> | undefined,
+    check: AbortController | undefined
+
+  const gone = () =>
+    parts.length === handle.props.sources.length && parts.every((p) => p === 'missing')
+  const ready = () => parts.length === handle.props.sources.length && !parts.includes('unknown')
+  const current = () =>
+    step === 1 && dialog?.open && !document.hidden && !expired && !handle.signal.aborted
+
+  function stop() {
+    clearTimeout(timer)
+    check?.abort()
+    check = undefined
+  }
+
+  function move(next: number) {
+    if (handle.signal.aborted) return
+    stop()
+    step = next
+    removed = false
+    handle.update()
+    handle.queueTask(() => {
+      if (!dialog?.open) return
+      dialog.scrollTop = 0
+      dialog.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+    })
+    if (next === 1 && !gone()) refresh()
+  }
+
+  // Returning from Strava may race its deletion. Retry briefly, then wait
+  // for another visit instead of polling every activity indefinitely.
+  function refresh() {
+    if (!current() || gone()) return
+    retry = 0
+    clearTimeout(timer)
+    timer = setTimeout(loadParts, Math.max(150, lastCheck + 3000 - Date.now()))
+  }
+
+  async function loadParts() {
+    if (!current() || gone() || check) return
+    const controller = new AbortController()
+    check = controller
+    lastCheck = Date.now()
+    const timeout = setTimeout(() => controller.abort(), 30000)
+    try {
+      const response = await fetch(routes.stitches.originals.href({ id: handle.props.id }), {
+        headers: { 'X-Stitch-Page': '1' },
+        signal: controller.signal,
+        redirect: 'error',
+        cache: 'no-store',
+      })
+      if (check !== controller) return
+      if ([401, 403, 404, 409].includes(response.status)) {
+        expired = true
+        return
+      }
+      if (!response.ok) throw new Error()
+      const data = (await response.json()) as { parts: Part[] }
+      if (check !== controller) return
+      if (
+        !Array.isArray(data.parts) ||
+        data.parts.length !== handle.props.sources.length ||
+        !data.parts.every((x) => x === 'present' || x === 'missing')
+      )
+        throw new Error()
+      parts = data.parts
+      failed = false
+    } catch {
+      if (check !== controller) return
+      parts = []
+      failed = true
+    } finally {
+      clearTimeout(timeout)
+      if (check === controller) {
+        check = undefined
+        handle.update()
+        if (current() && !gone() && retry < 2 && (failed || retry === 0)) {
+          clearTimeout(timer)
+          timer = setTimeout(loadParts, 5000 * ++retry)
+        }
+      }
+    }
+  }
+
+  const mounted = ref((node: HTMLDialogElement, signal) => {
     dialog = node
-    // Native forms rely on required validation until the client takes over.
     node.removeAttribute('open')
     node.showModal()
     enhanced = true
-    handle.update()
+    if (handle.props.state === 'removed') parts = handle.props.sources.map(() => 'missing')
+    if (handle.props.downloaded) move(1)
+    else {
+      handle.update()
+      handle.queueTask(() => node.querySelector('h2')?.focus({ preventScroll: true }))
+    }
     track('upload_dialog_open', 'preview')
+    document.addEventListener('visibilitychange', refresh, { signal })
+    window.addEventListener('pageshow', refresh, { signal })
+    window.addEventListener('focus', refresh, { signal })
+    window.addEventListener('online', refresh, { signal })
+    const expiry = setTimeout(
+      () => {
+        expired = true
+        stop()
+        handle.update()
+      },
+      Math.max(0, handle.props.expires - Date.now()),
+    )
+    signal.addEventListener(
+      'abort',
+      () => {
+        stop()
+        clearTimeout(expiry)
+      },
+      { once: true },
+    )
   })
+
+  function reassurance() {
+    return (
+      <div class="sheet-status">
+        <strong>
+          <span aria-hidden="true">✓ </span>
+          {handle.props.ride
+            ? t('Your merged ride is ready in Stitch.')
+            : t('Your merged activity is ready in Stitch.')}
+        </strong>
+        {!gone() && (
+          <small>
+            {t(
+              'Deleting the originals won’t affect this copy. Check that your backup opens first.',
+            )}
+          </small>
+        )}
+      </div>
+    )
+  }
+
+  function guidance() {
+    if (expired)
+      return (
+        <div class="sheet-content">
+          <h2 id="upload-preparation-title">{t('Preview unavailable')}</h2>
+          <p role="alert">
+            {t(
+              'Your session or preview may have expired. Check Strava before starting another upload.',
+            )}
+          </p>
+        </div>
+      )
+    const heading =
+      step === 0
+        ? t('Save a backup')
+        : step === 2
+          ? t('Upload to Strava')
+          : gone()
+            ? t('Your originals are no longer on Strava.')
+            : !ready()
+              ? t('Check your originals.')
+              : t('Delete the originals in Strava')
+    return (
+      <div key={step} class="sheet-content">
+        <h2 tabIndex={-1} id="upload-preparation-title">
+          {heading}
+        </h2>
+        {step === 0 ? (
+          <>
+            <p>{t('Save a copy before deleting the originals in Strava.')}</p>
+            <BackupChecklistBody
+              id={handle.props.id}
+              expires={handle.props.expires}
+              noPhotos={handle.props.noPhotos}
+              downloaded={() => {
+                handle.props.onDownload()
+                move(1)
+              }}
+            />
+          </>
+        ) : step === 2 ? (
+          <>
+            <div class="sheet-file">
+              <strong>{handle.props.title}</strong>
+            </div>
+            <p>{t('Uses your default Strava visibility. Previews expire after 24 hours.')}</p>
+          </>
+        ) : !ready() ? (
+          <div role="status">
+            <p>
+              {failed
+                ? t('Couldn’t check the originals. Check your connection and try again.')
+                : t('Checking originals…')}
+            </p>
+            {failed && retry >= 2 && (
+              <button
+                class="text-button"
+                type="button"
+                mix={on('click', () => {
+                  failed = false
+                  refresh()
+                  handle.update()
+                })}
+              >
+                {t('Try again')}
+              </button>
+            )}
+          </div>
+        ) : (
+          <div>
+            {reassurance()}
+            {!gone() && (
+              <>
+                {handle.props.error && handle.props.state === 'present' ? (
+                  <p role="alert">{translatedError(handle.props.error)}</p>
+                ) : (
+                  <p>
+                    {t(
+                      'We wish you could skip this step. Strava requires you to delete the originals before we can upload your merged activity.',
+                    )}
+                  </p>
+                )}
+                <p>
+                  <strong>{t('Open each activity and choose ••• → Delete.')}</strong>
+                </p>
+              </>
+            )}
+            <div aria-live="polite" class="sheet-parts">
+              {handle.props.sources.map((source, i) => {
+                const content = (
+                  <>
+                    <span>{i + 1}</span>
+                    <strong>{source.name}</strong>
+                  </>
+                )
+                return parts[i] === 'missing' ? (
+                  <div key={source.id}>
+                    {content}
+                    <small>✓ {t('Not found')}</small>
+                  </div>
+                ) : (
+                  <a
+                    class="strava-data-link"
+                    href={'https://www.strava.com/activities/' + source.id}
+                    key={source.id}
+                    target="_blank"
+                    rel="noreferrer"
+                    mix={on('click', refresh)}
+                  >
+                    {content}
+                    <small>{t('Open ↗')}</small>
+                  </a>
+                )
+              })}
+            </div>
+            {gone() ? (
+              <button
+                type="button"
+                class="button button-dark wide"
+                mix={on('click', () => move(2))}
+              >
+                {t('Review upload')} →
+              </button>
+            ) : (
+              <>
+                <p class="fine-print" role="status">
+                  {t('We’ll check when you return and upload as soon as you confirm.')}
+                </p>
+                <a
+                  class="inline-link"
+                  href="https://support.strava.com/en-us/articles/15401877-how-do-i-restore-a-deleted-activity"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t('How to restore ↗')}
+                </a>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
   return () => (
     <dialog
       open
-      class="upload-dialog"
+      class={enhanced ? 'upload-dialog guided' : 'upload-dialog'}
       aria-labelledby="upload-preparation-title"
-      aria-describedby="upload-preparation-intro"
+      aria-describedby={enhanced ? undefined : 'upload-preparation-intro'}
       mix={[
         mounted,
         on('close', () => {
@@ -341,134 +624,185 @@ function UploadPreparation(
         }),
       ]}
     >
-      <div class="upload-dialog-heading">
-        <button
-          type="button"
-          class="dialog-close"
-          aria-label={t('Close upload guidance')}
-          mix={on('click', () => dialog?.close())}
-        >
-          ×
-        </button>
-        <h2 id="upload-preparation-title" tabIndex={-1} autoFocus>
-          {handle.props.error ? t('Check your originals.') : t('Your stitch is ready.')}
-        </h2>
-        {handle.props.error ? (
-          <div class="alert" role="alert" id="upload-preparation-intro">
-            {translatedError(handle.props.error)}
-          </div>
-        ) : handle.props.state === 'removed' ? (
-          <div class="info-banner" id="upload-preparation-intro">
-            <strong>{t('Your originals are no longer on Strava.')}</strong>
-            <p>{t('Confirm below to upload your stitch.')}</p>
-          </div>
-        ) : (
-          <div class="info-banner" id="upload-preparation-intro">
-            <strong>{t('Strava still has your originals.')}</strong>
-            <p>
-              {t(
-                'Strava treats your stitch as a duplicate while an original is still there. Save anything you want to keep before deleting the originals yourself.',
-              )}
-            </p>
-          </div>
-        )}
-      </div>
-      <ol class="upload-steps">
-        <li>
-          <h3>{t('Keep a copy')}</h3>
-          <p>{t('Photos don’t carry over. Download any you want to add to your stitch later.')}</p>
-          <BackupChecklistBody id={handle.props.id} expires={handle.props.expires} compact />
-        </li>
-        <li>
-          <h3>
-            {handle.props.state === 'present'
-              ? t('Delete the originals in Strava')
-              : t('Check the originals in Strava')}
-          </h3>
-          <p>
-            {handle.props.state === 'present'
-              ? t(
-                  'Check that your stitch isn’t already on Strava. Open each part below and delete only the originals you want to replace.',
-                )
-              : t(
-                  'Check that these are the parts you deleted and your stitch isn’t already on Strava.',
-                )}
-          </p>
-          <div class="upload-source-links">
-            {handle.props.sources.map((source, i) => (
-              <a
-                key={source.id}
-                class="source-link strava-data-link"
-                href={'https://www.strava.com/activities/' + source.id}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t('Part')} {i + 1} · {source.name} {t('· View on Strava ↗')}
-              </a>
+      {enhanced ? (
+        <div class="sheet-head">
+          {step > 0 && !expired ? (
+            <button type="button" aria-label={t('Back')} mix={on('click', () => move(step - 1))}>
+              ←
+            </button>
+          ) : (
+            <span />
+          )}
+          <div
+            class="sheet-steps"
+            role="progressbar"
+            aria-label={t('Upload your stitch')}
+            aria-valuemin={1}
+            aria-valuemax={3}
+            aria-valuenow={step + 1}
+          >
+            {[0, 1, 2].map((i) => (
+              <i class={step === i ? 'now' : step > i ? 'past' : ''} />
             ))}
           </div>
-          <p class="upload-restore-note">
-            {t(
-              'Strava keeps deleted activities for 30 days, but kudos and comments don’t come back.',
-            )}{' '}
-            <a
-              href="https://support.strava.com/en-us/articles/15401877-how-do-i-restore-a-deleted-activity"
-              target="_blank"
-              rel="noreferrer"
+          <button
+            type="button"
+            aria-label={t('Close upload guidance')}
+            mix={on('click', () => dialog?.close())}
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
+      {enhanced ? (
+        guidance()
+      ) : (
+        <>
+          <div class="upload-dialog-heading">
+            <button
+              type="button"
+              class="dialog-close"
+              aria-label={t('Close upload guidance')}
+              mix={on('click', () => dialog?.close())}
             >
-              {t('How to restore ↗')}
-            </a>
-          </p>
-        </li>
-        <li>
-          <h3>{t('Upload your stitch')}</h3>
-          <p>{t('Uses your default Strava visibility. Previews expire after 24 hours.')}</p>
-        </li>
-      </ol>
-      <form
-        data-rmx-document
-        action={routes.stitches.upload.href({ id: handle.props.id })}
-        method="post"
-        class="upload-confirm-removal"
-        mix={on('submit', (event) => {
-          event.preventDefault()
-          handle.props.submit(event.currentTarget)
-        })}
-      >
-        <input type="hidden" name="_csrf" value={handle.props.csrf} />
-        <input type="hidden" name="title" value={handle.props.title} />
-        <input type="hidden" name="description" value={handle.props.description} />
-        {handle.props.bike && <input type="hidden" name="bike" value={handle.props.bike} />}
-        <input type="hidden" name="gaps" value="reviewed" />
-        <input type="hidden" name="confirm" value="upload" />
-        <label class="check-line">
-          <input
-            type="checkbox"
-            name="removal"
-            value="removed"
-            required
-            checked={removed}
-            mix={on('change', (event) => {
-              removed = event.currentTarget.checked
-              handle.update()
-            })}
-          />
-          <span>{t('I’ve deleted these originals in Strava.')}</span>
-        </label>
-        <button class="button button-dark wide" type="submit" disabled={enhanced && !removed}>
-          {t('Verify and upload to Strava ↗')}
-        </button>
-      </form>
-      <a
-        class="upload-dialog-back inline-link"
-        href={routes.stitches.show.href({ id: handle.props.id })}
-        mix={on('click', (event) => {
-          event.preventDefault()
-          dialog?.close()
-        })}
-      >
-        {t('Back to preview')}
-      </a>
+              ×
+            </button>
+            <h2 id="upload-preparation-title" tabIndex={-1} autoFocus>
+              {handle.props.error ? t('Check your originals.') : t('Your stitch is ready.')}
+            </h2>
+            {handle.props.error ? (
+              <div class="alert" role="alert" id="upload-preparation-intro">
+                {translatedError(handle.props.error)}
+              </div>
+            ) : handle.props.state === 'removed' ? (
+              <div class="info-banner" id="upload-preparation-intro">
+                <strong>{t('Your originals are no longer on Strava.')}</strong>
+                <p>{t('Confirm below to upload your stitch.')}</p>
+              </div>
+            ) : (
+              <div class="info-banner" id="upload-preparation-intro">
+                <strong>{t('Strava still has your originals.')}</strong>
+                <p>
+                  {t(
+                    'Strava treats your stitch as a duplicate while an original is still there. Save anything you want to keep before deleting the originals yourself.',
+                  )}
+                </p>
+              </div>
+            )}
+          </div>
+          <ol class="upload-steps">
+            <li>
+              <h3>{t('Keep a copy')}</h3>
+              <p>
+                {t('Photos don’t carry over. Download any you want to add to your stitch later.')}
+              </p>
+              <BackupChecklistBody id={handle.props.id} expires={handle.props.expires} compact />
+            </li>
+            <li>
+              {handle.props.state === 'present' && reassurance()}
+              <h3>
+                {handle.props.state === 'present'
+                  ? t('Delete the originals in Strava')
+                  : t('Check the originals in Strava')}
+              </h3>
+              {handle.props.state === 'present' && (
+                <p>
+                  {t(
+                    'We wish you could skip this step. Strava requires you to delete the originals before we can upload your merged activity.',
+                  )}
+                </p>
+              )}
+              <p>
+                {handle.props.state === 'present'
+                  ? t(
+                      'Check that your stitch isn’t already on Strava. Open each part below and delete only the originals you want to replace.',
+                    )
+                  : t(
+                      'Check that these are the parts you deleted and your stitch isn’t already on Strava.',
+                    )}
+              </p>
+              <div class="upload-source-links" aria-live="polite">
+                {handle.props.sources.map((source, i) => (
+                  <a
+                    key={source.id}
+                    class="source-link strava-data-link"
+                    href={'https://www.strava.com/activities/' + source.id}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t('Part')} {i + 1} · {source.name} {t('· View on Strava ↗')}
+                  </a>
+                ))}
+              </div>
+              <p class="upload-restore-note">
+                {t(
+                  'Strava keeps deleted activities for 30 days, but kudos and comments don’t come back.',
+                )}{' '}
+                <a
+                  href="https://support.strava.com/en-us/articles/15401877-how-do-i-restore-a-deleted-activity"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t('How to restore ↗')}
+                </a>
+              </p>
+            </li>
+            <li>
+              <h3>{t('Upload your stitch')}</h3>
+              <p>{t('Uses your default Strava visibility. Previews expire after 24 hours.')}</p>
+            </li>
+          </ol>
+        </>
+      )}
+      {(!enhanced || (!expired && step === 2)) && (
+        <form
+          data-rmx-document
+          action={routes.stitches.upload.href({ id: handle.props.id })}
+          method="post"
+          class="upload-confirm-removal"
+          mix={on('submit', (event) => {
+            event.preventDefault()
+            if (!enhanced || (!expired && removed && step === 2 && gone()))
+              handle.props.submit(event.currentTarget)
+          })}
+        >
+          <input type="hidden" name="_csrf" value={handle.props.csrf} />
+          <input type="hidden" name="title" value={handle.props.title} />
+          <input type="hidden" name="description" value={handle.props.description} />
+          {handle.props.bike && <input type="hidden" name="bike" value={handle.props.bike} />}
+          <input type="hidden" name="gaps" value="reviewed" />
+          <input type="hidden" name="confirm" value="upload" />
+          <label class="check-line">
+            <input
+              type="checkbox"
+              name="removal"
+              value="removed"
+              required
+              checked={removed}
+              mix={on('change', (event) => {
+                removed = event.currentTarget.checked
+                handle.update()
+              })}
+            />
+            <span>{t('I’ve deleted these originals in Strava.')}</span>
+          </label>
+          <button class="button button-dark wide" type="submit" disabled={enhanced && !removed}>
+            {t('Verify and upload to Strava ↗')}
+          </button>
+        </form>
+      )}
+      {!enhanced && (
+        <a
+          class="upload-dialog-back inline-link"
+          href={routes.stitches.show.href({ id: handle.props.id })}
+          mix={on('click', (event) => {
+            event.preventDefault()
+            dialog?.close()
+          })}
+        >
+          {t('Back to preview')}
+        </a>
+      )}
     </dialog>
   )
 }
@@ -480,8 +814,10 @@ type PanelProps = {
   title: string
   description: string
   sport: string
+  ride: boolean
   format: string
   expires: number
+  noPhotos?: boolean
   sources: { id: number; name: string }[]
   initial: UploadResult
 }
@@ -500,6 +836,7 @@ export const UploadPanel = clientEntry(
   '/client/upload-form.js#UploadPanel',
   function UploadPanel(handle: Handle<PanelProps>) {
     let result = handle.props.initial,
+      downloaded = false,
       bike = handle.props.bikes?.access === 'available' ? handle.props.bikes.selected : undefined,
       title = handle.props.title,
       description = handle.props.description,
@@ -515,6 +852,13 @@ export const UploadPanel = clientEntry(
     const mounted = ref((node: HTMLDivElement, signal) => {
       panel = node
       schedule()
+      document.addEventListener(
+        'visibilitychange',
+        () => {
+          if (!document.hidden && active()) void check()
+        },
+        { signal },
+      )
       window.addEventListener(
         'online',
         () => {
@@ -756,10 +1100,16 @@ export const UploadPanel = clientEntry(
                   id={id}
                   csrf={csrf}
                   state={preparation}
+                  ride={handle.props.ride}
+                  downloaded={downloaded}
+                  onDownload={() => {
+                    downloaded = true
+                  }}
                   error={error}
                   title={title}
                   description={description}
                   expires={expires}
+                  noPhotos={handle.props.noPhotos}
                   sources={sources}
                   submit={submit}
                   dismiss={() => {

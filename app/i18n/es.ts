@@ -1,6 +1,26 @@
 import type { Translations } from './en.ts'
 export default {
   ui: {
+    'Save a backup': 'Guarda una copia',
+    Back: 'Atrás',
+    'Download backup': 'Descargar copia',
+    'Review upload': 'Revisar subida',
+    'Open ↗': 'Abrir ↗',
+    'Save a copy before deleting the originals in Strava.':
+      'Guarda una copia antes de borrar los originales en Strava.',
+    'Reconstructed originals and merged activity': 'Originales reconstruidos y actividad combinada',
+    'Save photos separately. Kudos and comments won’t transfer.':
+      'Guarda las fotos aparte. Los kudos y comentarios no se transfieren.',
+    'Your merged activity is ready in Stitch.': 'Tu actividad combinada está lista en Stitch.',
+    'Your merged ride is ready in Stitch.': 'Tu ruta combinada está lista en Stitch.',
+    'Deleting the originals won’t affect this copy. Check that your backup opens first.':
+      'Al borrar los originales, esta copia se conserva. Primero comprueba que puedes abrir la copia de seguridad.',
+    'We wish you could skip this step. Strava requires you to delete the originals before we can upload your merged activity.':
+      'Ojalá pudieras saltarte este paso. Strava exige que borres los originales antes de que podamos subir la actividad combinada.',
+    'Open each activity and choose ••• → Delete.': 'Abre cada actividad y elige ••• → Eliminar.',
+    'We’ll check when you return and upload as soon as you confirm.':
+      'Lo comprobaremos al volver y subiremos la actividad en cuanto lo confirmes.',
+    'Try again': 'Volver a intentar',
     '. Nothing uploads at this step.': '. En este paso no se sube nada.',
     '1 activity selected': '1 actividad seleccionada',
     '123 m between points. The missing stretch stays unrecorded.':

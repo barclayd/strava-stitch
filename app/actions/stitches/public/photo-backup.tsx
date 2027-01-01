@@ -6,6 +6,7 @@ import type { PhotoZipFailure } from '../../../analytics.ts'
 import { routes } from '../../../routes.ts'
 import {
   allPhotosSaved,
+  hasBackupDirectory,
   backupChanged,
   backupClearing,
   BlobStorageError,
@@ -31,7 +32,8 @@ function saveFile(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 
-function backupView(handle: Handle<Props>) {
+type LocalProps = Props & { downloaded?: () => void }
+function backupView(handle: Handle<LocalProps>) {
   let value: LocalBackup | undefined,
     error = '',
     busy = '',
@@ -162,8 +164,20 @@ function backupView(handle: Handle<Props>) {
       const blob = await response.blob()
       if (!blob.size) throw new Error(t('The activity backup was empty. Please try again.'))
       check()
+      if (!(await hasBackupDirectory(blob)))
+        throw new Error(t('The activity backup could not be downloaded. Please try again.'))
+      check()
       saveFile(blob, 'stitch-backup.zip')
       filePrepared = true
+      // Starting the download is enough to continue. Browser storage is
+      // optional and must not delay the sheet or imply the file was saved.
+      if (handle.props.downloaded) {
+        void localBackup(handle.props.id, handle.props.expires, (v) => {
+          v.activitiesDownloaded = true
+        }).catch(storageFailure)
+        handle.props.downloaded()
+        return
+      }
       await change((v) => {
         v.activitiesDownloaded = true
       })
@@ -528,12 +542,66 @@ export const PhotoBackup = clientEntry(
   },
 )
 
-export function BackupChecklistBody(handle: Handle<Props>) {
+export function BackupChecklistBody(handle: Handle<LocalProps>) {
   const view = backupView(handle)
   return () => {
     const value = view.value,
       ready = downloadsReady(value)
-    const noPhotos = value?.manifest?.expected === 0 && allPhotosSaved(value)
+    const noPhotos =
+      handle.props.noPhotos || (value?.manifest?.expected === 0 && allPhotosSaved(value))
+    if (handle.props.downloaded)
+      return (
+        <div class="sheet-backup" mix={view.mounted}>
+          <div class="sheet-file">
+            <svg
+              viewBox="0 0 24 24"
+              width="24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 3h9l5 5v13H5zM14 3v6h5M9 3v2m0 3v2m0 3v2m0 2v1" />
+            </svg>
+            <div>
+              <strong>stitch-backup.zip</strong>
+              <small>{t('Reconstructed originals and merged activity')}</small>
+            </div>
+          </div>
+          <p>{t('Save photos separately. Kudos and comments won’t transfer.')}</p>
+          {!noPhotos && (
+            <button
+              type="button"
+              class="text-button"
+              disabled={!!view.busy}
+              mix={on('click', () => {
+                if (value?.photos.length) return view.photos()
+                document.querySelector<HTMLDialogElement>('.upload-dialog[open]')?.close()
+                document.getElementById('photo-backup')?.focus()
+              })}
+            >
+              {value?.photos.length
+                ? allPhotosSaved(value)
+                  ? t('Download photos ↓')
+                  : t('Download {0} saved photos ↓', value.photos.length)
+                : t('View photos')}
+            </button>
+          )}
+          {value?.manifest && !allPhotosSaved(value) && (
+            <p class="backup-error">{t('Save and check in the gallery')}</p>
+          )}
+          {view.error && <p role="alert">{t(view.error)}</p>}
+          <button
+            type="button"
+            class="button button-dark wide"
+            disabled={!!view.busy}
+            mix={on('click', view.activities)}
+          >
+            {view.busy || t('Download backup')} ↓
+          </button>
+        </div>
+      )
     return (
       <div class="backup-checklist" mix={view.mounted}>
         <span class="backup-badge" data-ready={ready ? 'true' : 'false'} role="status">
@@ -613,5 +681,5 @@ export function BackupChecklistBody(handle: Handle<Props>) {
 
 export const BackupChecklist = clientEntry(
   '/client/photo-backup.js#BackupChecklist',
-  BackupChecklistBody,
+  (handle: Handle<Props>) => BackupChecklistBody(handle),
 )

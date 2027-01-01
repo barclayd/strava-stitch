@@ -321,6 +321,47 @@ test('translated workspaces preserve athlete text, form targets and upload confi
   }
 })
 
+test('guidance checks only the signed-in preview and never confirms removal or uploads', async () => {
+  const c = new Client()
+  await c.login()
+  const { id } = await newJob(1, makeMerge())
+  const path = routes.stitches.originals.href({ id })
+  const headers = { 'X-Stitch-Page': '1' }
+  const check = () => c.request(path, { headers })
+  const before = uploads
+  assert.equal((await new Client().request(path, { headers })).status, 404)
+  assert.equal((await c.request(path)).status, 404)
+  try {
+    const first = await check()
+    assert.match(first.headers.get('Cache-Control') ?? '', /no-store/)
+    assert.deepEqual(await first.json(), { parts: ['present', 'present'] })
+    removedActivityIds.add(101)
+    assert.deepEqual(await (await check()).json(), { parts: ['missing', 'present'] })
+    activityStatus = 429
+    assert.deepEqual(await (await check()).json(), { parts: ['unknown', 'unknown'] })
+    activityStatus = 200
+    foreign = true
+    assert.deepEqual(await (await check()).json(), { parts: ['missing', 'unknown'] })
+    foreign = false
+    removedActivityIds.add(102)
+    assert.deepEqual(await (await check()).json(), { parts: ['missing', 'missing'] })
+    assert.ok(!(await job(id, 1))?.removalConfirmed)
+    // The copy and backup still exist even after both Strava records disappear.
+    const backup = await c.request(routes.stitches.backup.href({ id }))
+    const files = unzipSync(new Uint8Array(await backup.arrayBuffer()))
+    assert.ok(files['stitched-activity.gpx']?.length)
+    assert.ok(files['original-101.gpx']?.length && files['original-102.gpx']?.length)
+    assert.equal(uploads, before)
+    const other = new Client()
+    await other.login(2)
+    assert.equal((await other.request(path, { headers })).status, 404)
+  } finally {
+    removedActivityIds.clear()
+    activityStatus = 200
+    foreign = false
+  }
+})
+
 test('the final confirmation verifies all three originals and uploads once without another submission', async () => {
   const c = new Client()
   await c.login(12)
@@ -346,6 +387,9 @@ test('the final confirmation verifies all three originals and uploads once witho
   assert.match(prepared.text, /Your stitch is ready/)
   assert.match(prepared.text, /class="info-banner"/)
   assert.match(prepared.text, /Strava still has your originals/)
+  assert.match(prepared.text, /Your merged ride is ready in Stitch/)
+  assert.match(prepared.text, /Check that your backup opens first/)
+  assert.match(prepared.text, /Strava requires you to delete the originals/)
   assert.match(prepared.text, /Strava treats your stitch as a duplicate/)
   assert.doesNotMatch(prepared.text, /never deletes activities/)
   assert.match(prepared.text, /Strava keeps deleted activities for 30 days/)
