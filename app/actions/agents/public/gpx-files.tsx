@@ -3,11 +3,12 @@ import { t, localeTag } from '../../../i18n/translate.ts'
 import { clientEntry, on, type Handle } from 'remix/component'
 import { combineFiles, activityTypes, type ActivityType } from '../gpx.ts'
 import { sportLabel } from '../../../data/sports.ts'
-import { km } from '../../public/format.ts'
+import { watchUnits, distanceValue, distanceUnit } from '../../public/format.ts'
 
 export const FileMerger = clientEntry(
   '/client/gpx-files.js#FileMerger',
   function FileMerger(handle: Handle) {
+    watchUnits(handle)
     let files: File[] = [],
       sport: ActivityType = 'Ride',
       error = '',
@@ -78,7 +79,8 @@ export const FileMerger = clientEntry(
           {result && (
             <div class="file-result">
               <h3>
-                {km(result.distanceMetres)} {t('km ·')} {result.segments} {t('segments')}
+                {distanceValue(result.distanceMetres)} {distanceUnit() + ' ·'} {result.segments}{' '}
+                {t('segments')}
               </h3>
               <p>
                 {result.points.toLocaleString(localeTag())}{' '}

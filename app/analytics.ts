@@ -120,7 +120,17 @@ export type Attribution = {
 export type PreviewMetrics = Attribution & { format: 'fit' | 'gpx' }
 export type Metrics = Partial<PreviewMetrics> & { timing?: (typeof timings)[number] }
 export const isGuide = (key: AnalyticsPage) => key === 'guide' || key.endsWith('Guide')
+export const assistantSources = [
+  'chatgpt',
+  'gemini',
+  'claude',
+  'perplexity',
+  'copilot',
+  'codex',
+  'grok',
+] as const
 export const analyticsPlacements = [
+  ...assistantSources,
   'header',
   'reconnect',
   'home',
@@ -137,6 +147,16 @@ export const analyticsPlacements = [
 ] as const
 export type AnalyticsPlacement = (typeof analyticsPlacements)[number]
 export const clientEvents = [
+  'language_shown',
+  'vital_lcp_good',
+  'vital_lcp_needs_improvement',
+  'vital_lcp_poor',
+  'vital_cls_good',
+  'vital_cls_needs_improvement',
+  'vital_cls_poor',
+  'vital_inp_good',
+  'vital_inp_needs_improvement',
+  'vital_inp_poor',
   'language_changed',
   'language_accepted',
   'language_dismissed',

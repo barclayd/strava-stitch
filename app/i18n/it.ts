@@ -21,6 +21,19 @@ export default {
     'We’ll check when you return and upload as soon as you confirm.':
       'Verificheremo al tuo ritorno e caricheremo l’attività appena confermi.',
     'Try again': 'Riprova',
+    'Distance units': 'Unità di distanza',
+    'Jump to date': 'Vai alla data',
+    'Clear date': 'Cancella data',
+    'Suggested pair': 'Coppia suggerita',
+    'Could not load your activities.': 'Impossibile caricare le tue attività.',
+    'Activity routes on a street map. Each colour is a separate recording; gaps are not connected.':
+      'Percorsi sulla mappa. Ogni colore indica una registrazione. I tratti mancanti restano separati.',
+    '{0} apart at one join. Stitch leaves this gap unconnected. Check that these activities belong together.':
+      '{0} di distanza. Stitch lascia il tratto vuoto. Verifica che le attività vadano unite.',
+    '{0} between points. The missing stretch stays unrecorded.':
+      '{0} tra i punti. Il tratto mancante resta vuoto.',
+    'We count page performance by device type and language. Your unit preference is saved on this device.':
+      'Misuriamo le prestazioni per tipo di dispositivo e lingua. Le unità scelte sono salvate su questo dispositivo.',
     '. Nothing uploads at this step.': '. In questo passaggio non viene caricato nulla.',
     '1 activity selected': '1 attività selezionata',
     '123 m between points. The missing stretch stays unrecorded.':

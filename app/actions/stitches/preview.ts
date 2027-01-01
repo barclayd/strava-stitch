@@ -7,6 +7,7 @@ import {
   merge,
   mergedBikeId,
   recording,
+  maxInputSamples,
   maxPoints,
   sampleLimitMessage,
   validateRecordingActivity,
@@ -56,7 +57,8 @@ export async function createPreview(
   let stage: PreviewStage = 'activity_load'
   try {
     const records = []
-    let points = 0
+    let points = 0,
+      raw = 0
     for (const id of ids) {
       stage = 'activity_load'
       const detail = await strava.activity(owner, id)
@@ -66,9 +68,29 @@ export async function createPreview(
       stage = 'streams_load'
       const streams = await strava.streams(owner, id)
       stage = 'recording_validation'
-      points += streams.time?.data?.length ?? 0
-      if (points > maxPoints) throw new RecordingValidationError('sample_limit', sampleLimitMessage)
-      records.push(recording(detail, streams))
+      raw += streams.time?.data?.length ?? 0
+      if (raw > maxInputSamples)
+        throw new RecordingValidationError('sample_limit', sampleLimitMessage)
+      try {
+        const record = recording(detail, streams, maxPoints - points)
+        points += record.points.length
+        records.push(record)
+      } catch (error) {
+        if (
+          error instanceof RecordingValidationError &&
+          [
+            'timestamp_conflict',
+            'timestamp_backwards',
+            'invalid_timestamp',
+            'timestamp_precision',
+          ].includes(error.reason)
+        )
+          throw new RecordingValidationError(
+            error.reason,
+            'Part ' + (records.length + 1) + ' · ' + error.message,
+          )
+        throw error
+      }
     }
     stage = 'merge_validation'
     const merged = merge(records)

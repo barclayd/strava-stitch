@@ -321,6 +321,33 @@ test('translated workspaces preserve athlete text, form targets and upload confi
   }
 })
 
+test('date pages follow local activity dates and the connected browser session', async () => {
+  const c = new Client()
+  await c.login()
+  const url = '/activity-page?page=1&date='
+  const headers = { 'X-Stitch-Page': c.csrf }
+  const date = '2026-09-06'
+  assert.equal((await c.request(url + date)).status, 403)
+  assert.equal((await new Client().request(url + date, { headers })).status, 403)
+  assert.equal((await c.request(url + '2026-02-30', { headers })).status, 400)
+  assert.equal((await c.request('/activity-page?page=0', { headers })).status, 400)
+  activityOverrides[102] = { start_date_local: '2026-09-07T01:00:00Z' }
+  try {
+    const r = await c.request(url + date, { headers })
+    assert.equal(r.status, 200)
+    assert.match(r.headers.get('cache-control') ?? '', /no-store/)
+    const body = (await r.json()) as { activities: { id: number }[] }
+    assert.deepEqual(
+      body.activities.map((r) => r.id),
+      [101],
+    )
+    await c.login(2)
+    assert.equal((await c.request(url + date, { headers })).status, 403)
+  } finally {
+    delete activityOverrides[102]
+  }
+})
+
 test('guidance checks only the signed-in preview and never confirms removal or uploads', async () => {
   const c = new Client()
   await c.login()

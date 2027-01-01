@@ -1,9 +1,22 @@
+import { pairHint } from './pairs.ts'
 import { restoreSelection } from './language-selection.ts'
-import { t, link } from '../../i18n/translate.ts'
+import { t } from '../../i18n/translate.ts'
 import { clientEntry, on, type Handle, type RemixNode } from 'remix/component'
 import { routes } from '../../routes.ts'
 import { RouteMap } from '../../ui/public/route-map.tsx'
-import { colours, labelColours, duration, km, day, time, type ActivitySummary } from './format.ts'
+import {
+  watchUnits,
+  colours,
+  labelColours,
+  duration,
+  distanceValue,
+  distanceUnit,
+  height,
+  heightUnit,
+  day,
+  time,
+  type ActivitySummary,
+} from './format.ts'
 import { track } from './interactions.ts'
 import type { ClientEvent } from '../../analytics.ts'
 import { sportLabel } from '../../data/sports.ts'
@@ -118,6 +131,7 @@ export function WorkspaceContent(
     }
   >,
 ) {
+  watchUnits(handle)
   let selected = new Set<number>(),
     query = '',
     pending = false,
@@ -131,7 +145,7 @@ export function WorkspaceContent(
       handle.signal,
       () => selected,
       (value) => {
-        if (!selected.size && !pending) {
+        if (!selected.size && !pending && !loading && !date && page === handle.props.page) {
           selected = value
           handle.update()
         }
@@ -160,14 +174,51 @@ export function WorkspaceContent(
     handle.props.example?.onSelection([...value])
     handle.update()
   }
+  let { activities, page, hasMore } = handle.props
+  let date = '',
+    loading = false,
+    extra: ActivitySummary[] = []
+  const rows = () => (handle.props.example ? handle.props.activities : [...extra, ...activities])
+  async function load(next: number, day = '') {
+    if (loading || pending) return
+    loading = true
+    selectionError = ''
+    handle.update()
+    try {
+      const params = new URLSearchParams({ page: String(next) })
+      if (day) params.set('date', day)
+      const response = await fetch(routes.activityPage.href() + '?' + params, {
+        headers: { 'X-Stitch-Page': handle.props.csrf },
+        signal: handle.signal,
+        redirect: 'error',
+      })
+      if (!response.ok) throw new Error()
+      const result: { activities: ActivitySummary[]; hasMore: boolean } = await response.json()
+      extra = selectedActivities(selected).filter(
+        (a) => !result.activities.some((b) => a.id === b.id),
+      )
+      activities = result.activities
+      page = next
+      hasMore = result.hasMore
+      date = day
+      query = ''
+      document.querySelector('.ride-list')?.scrollTo(0, 0)
+    } catch {
+      selectionError = 'Could not load your activities.'
+    } finally {
+      loading = false
+      if (!handle.signal.aborted) handle.update()
+    }
+  }
   function selectedActivities(ids: Set<number>) {
-    return handle.props.activities
+    return rows()
       .filter((r) => ids.has(r.id))
       .sort((a, b) => Date.parse(a.startUtc) - Date.parse(b.startUtc))
   }
   function toggle(id: number) {
+    if (loading || pending) return
     const selected = currentSelection()
-    const activity = handle.props.activities.find((r) => r.id === id),
+    const activity = rows().find((r) => r.id === id),
       chosen = selectedActivities(selected),
       first = chosen[0],
       conflict = activity && overlapReason(activity, chosen)
@@ -186,14 +237,15 @@ export function WorkspaceContent(
     updateSelection(selected)
   }
   return () => {
-    const { activities, csrf, connected, page, hasMore } = handle.props
+    const { csrf, connected } = handle.props
     const selected = currentSelection()
     const chosen = selectedActivities(selected)
-    const noGpsSample = !connected && activities.every((a) => !a.coordinates.length)
+    const noGpsSample = !connected && rows().every((a) => !a.coordinates.length)
     const selectedSport = chosen[0]?.sport
     const showSportHint =
       selectedSport && activities.some((r) => !r.unavailable && r.sport !== selectedSport)
-    const visible = activities.filter(matches)
+    const visible = rows().filter((r) => (!extra.includes(r) || selected.has(r.id)) && matches(r))
+    const hint = connected ? pairHint(visible, chosen) : []
     const metres = chosen.reduce((n, r) => n + r.distance, 0),
       moving = chosen.reduce((n, r) => n + r.moving, 0)
     return (
@@ -226,7 +278,7 @@ export function WorkspaceContent(
             )}
           </p>
           {connected ? (
-            <label class="search">
+            <div class="search">
               <span aria-hidden="true">⌕</span>
               <input
                 type="search"
@@ -238,13 +290,48 @@ export function WorkspaceContent(
                   clearTimeout(searchTimer)
                   if (query.trim())
                     searchTimer = setTimeout(() => {
-                      if (!handle.signal.aborted && !handle.props.activities.some(matches))
+                      if (!handle.signal.aborted && !rows().some(matches))
                         once('selection_empty_search')
                     }, 500)
                   handle.update()
                 })}
               />
-            </label>
+              {loading ? (
+                <span class="spinner" />
+              ) : date ? (
+                <button
+                  class="day-clear"
+                  type="button"
+                  aria-label={t('Clear date')}
+                  mix={on('click', () => load(1))}
+                >
+                  {day(date)} ×
+                </button>
+              ) : (
+                <label class="day-search">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="19"
+                    height="19"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="5" width="18" height="16" rx="3" />
+                    <path d="M7 3v4m10-4v4M3 10h18" />
+                  </svg>
+                  <input
+                    type="date"
+                    aria-label={t('Jump to date')}
+                    mix={on('change', (e) => {
+                      if (e.currentTarget.value) void load(1, e.currentTarget.value)
+                    })}
+                  />
+                </label>
+              )}
+            </div>
           ) : (
             <div class="demo-note">
               {t('EXAMPLE ACTIVITIES')}{' '}
@@ -260,7 +347,7 @@ export function WorkspaceContent(
               handle.update()
             }}
           >
-            <div class="ride-list">
+            <div class="ride-list" aria-busy={loading} inert={loading}>
               {visible.map((r) => {
                 const index = chosen.findIndex((c) => c.id === r.id),
                   active = index >= 0,
@@ -309,6 +396,27 @@ export function WorkspaceContent(
                           class="ride-order"
                           style={active ? { color: labelColours[index] } : undefined}
                         >
+                          {!active && !unavailable && hint.includes(r.id) && (
+                            <span
+                              class="pair-hint"
+                              title={t('Suggested pair')}
+                              aria-label={t('Suggested pair')}
+                              role="img"
+                            >
+                              <svg
+                                width="15"
+                                height="15"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                aria-hidden="true"
+                              >
+                                <path d="M10 14l4-4M8 11l-2 2a4 4 0 0 0 5.66 5.66L14 16M16 13l2-2a4 4 0 0 0-5.66-5.66L10 8" />
+                              </svg>{' '}
+                            </span>
+                          )}
                           {active ? t('PART') + ' ' + (index + 1) : localSport(r.sport)}
                         </span>
                       </div>
@@ -316,12 +424,12 @@ export function WorkspaceContent(
                       {active && <span class="activity-sport">{localSport(r.sport)}</span>}
                       <p>
                         <span>
-                          {km(r.distance)} <small>km</small>
+                          {distanceValue(r.distance)} <small>{distanceUnit()}</small>
                         </span>
                         <span>{duration(r.moving)}</span>
                         {!noGpsSample && (
                           <span>
-                            {Math.round(r.elevation)} <small>m ↗</small>
+                            {height(r.elevation)} <small>{heightUnit()} ↗</small>
                           </span>
                         )}
                       </p>
@@ -350,7 +458,13 @@ export function WorkspaceContent(
             {connected && (page > 1 || hasMore) && (
               <div class="pagination">
                 {page > 1 ? (
-                  <a href={link(routes.home.href() + '?page=' + (page - 1))}>{t('← Newer')}</a>
+                  <button
+                    type="button"
+                    disabled={loading || pending}
+                    mix={on('click', () => load(page - 1, date))}
+                  >
+                    {t('← Newer')}
+                  </button>
                 ) : (
                   <span />
                 )}
@@ -358,7 +472,13 @@ export function WorkspaceContent(
                   {t('Page')} {page}
                 </span>
                 {hasMore ? (
-                  <a href={link(routes.home.href() + '?page=' + (page + 1))}>{t('Older →')}</a>
+                  <button
+                    type="button"
+                    disabled={loading || pending}
+                    mix={on('click', () => load(page + 1, date))}
+                  >
+                    {t('Older →')}
+                  </button>
                 ) : (
                   <span />
                 )}
@@ -419,7 +539,7 @@ export function WorkspaceContent(
               data-funnel="preview_click"
               data-funnel-placement="home"
               type="submit"
-              disabled={selected.size < 2 || pending}
+              disabled={selected.size < 2 || pending || loading}
             >
               {pending ? (
                 <>
@@ -444,8 +564,8 @@ export function WorkspaceContent(
           <div class="route-summary">
             <div class="summary-number">
               <strong>
-                {km(metres)}
-                <small> km</small>
+                {distanceValue(metres)}
+                <small> {distanceUnit()}</small>
               </strong>
               <span>{t('Combined distance')}</span>
             </div>
@@ -476,6 +596,11 @@ export function WorkspaceContent(
 export const Workspace = clientEntry(
   '/client/workspace.js#Workspace',
   function Workspace(handle: Handle<WorkspaceProps>) {
-    return () => <WorkspaceContent {...handle.props} />
+    return () => (
+      <WorkspaceContent
+        key={handle.props.csrf + ':' + handle.props.page + ':' + handle.props.connected}
+        {...handle.props}
+      />
+    )
   },
 )

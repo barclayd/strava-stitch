@@ -40,6 +40,17 @@ export function LanguagePicker() {
               {code === page.language && <span aria-hidden="true">✓</span>}
             </a>
           ))}
+          <div class="unit-choice" role="group" aria-label={t('Distance units')}>
+            {(['km', 'mi'] as const).map((unit) => (
+              <button
+                type="button"
+                data-unit={unit}
+                aria-pressed={(unit === 'mi') === !!page.imperial}
+              >
+                {unit} · {unit === 'mi' ? 'ft' : 'm'}
+              </button>
+            ))}
+          </div>
         </div>
       </details>
     )

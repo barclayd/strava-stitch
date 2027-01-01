@@ -4,6 +4,8 @@ import { maxPoints, sampleLimitMessage } from '../actions/stitches/merge.ts'
 
 // Server and storage errors keep their original values. Translate only known UI messages.
 export function translatedError(message: string) {
+  const source = /^Part ([1-8]) · (.+)$/.exec(message)
+  if (source) return t('Part') + ' ' + source[1] + ' · ' + t(source[2])
   if (message === sampleLimitMessage)
     return t(
       'Choose activities with up to {0} recorded samples in total. No samples have been removed.',

@@ -1,3 +1,4 @@
+import { t } from '../../i18n/translate.ts'
 import { Map, addProtocol, setWorkerUrl, setWorkerCount, type GeoJSONSource } from 'maplibre-gl'
 import { Protocol } from 'pmtiles'
 import type { Track } from '../../actions/public/format.ts'
@@ -91,7 +92,9 @@ export function createBasemap(
     .getCanvas()
     .setAttribute(
       'aria-label',
-      'Activity routes on a street map. Each colour is a separate recording; gaps are not connected.',
+      t(
+        'Activity routes on a street map. Each colour is a separate recording; gaps are not connected.',
+      ),
     )
   // Frame navigation may remove a preserved subtree without a component ref callback.
   const removal = new MutationObserver(() => {

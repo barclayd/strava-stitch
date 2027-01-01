@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { jsx } from 'remix/component/jsx-runtime'
 import { renderToString } from 'remix/component/server'
 import { examplePreview } from '../example.ts'
+import { pairHint } from './pairs.ts'
 import { WorkspaceContent } from './workspace.tsx'
 import type { ActivitySummary } from './format.ts'
 
@@ -115,4 +116,26 @@ test('switching to a virtual ride locks rides until the selection is cleared', a
   assert.doesNotMatch(cleared.html, /switch sports/)
   for (const row of cleared.rows.slice(0, 3)) assert.doesNotMatch(row, /disabled|selection-lock/)
   assert.match(cleared.rows[3], /selection-lock/)
+})
+
+test('suggest a nearby split without selecting incompatible, overlapping or distant activities', () => {
+  const first = {
+    ...out,
+    startUtc: '2026-09-06T10:00:00Z',
+    elapsed: 60,
+    coordinates: [[51, 0]] as [number, number][],
+  }
+  const second = { ...first, id: 101, startUtc: '2026-09-06T10:01:03Z' }
+  assert.deepEqual(pairHint([second, first], []), [first.id, second.id])
+  assert.deepEqual(pairHint([first, second], [first]), [first.id, second.id])
+  assert.deepEqual(pairHint([first, second], [first, second]), [])
+  for (const other of [
+    { sport: 'VirtualRide' },
+    { unavailable: 'manual' },
+    { startUtc: '2026-09-06T10:01:00Z' },
+    { startUtc: '2026-09-06T10:20:00Z' },
+    { coordinates: [[49, 0]] as [number, number][] },
+  ]) {
+    assert.deepEqual(pairHint([first, { ...second, ...other }], []), [])
+  }
 })

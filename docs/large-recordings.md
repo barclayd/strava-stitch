@@ -3,7 +3,10 @@
 Stitch accepts up to **200,000 samples across two to eight activities**. At one
 sample per second that is 55 hours, 33 minutes and 20 seconds of samples.
 Pauses and recording frequencies vary. A timestamp and all its sensors count as
-one sample. No points are dropped to fit the limit.
+one sample. Stitch reads at most 250,000 raw samples. Within an activity,
+identical or complementary readings at the same timestamp count once towards
+the 200,000 sample limit. Conflicting readings stop the merge. No points are
+dropped to fit the limit.
 
 ## Resource limits
 

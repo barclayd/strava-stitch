@@ -5,7 +5,17 @@ import { RouteMap } from '../../ui/public/route-map.tsx'
 import { ExampleDetails } from '../stitches/public/upload-form.tsx'
 import { StravaConnect } from '../../ui/strava.tsx'
 import { routes } from '../../routes.ts'
-import { duration, km, time, labelColours, type ActivitySummary } from './format.ts'
+import {
+  watchUnits,
+  duration,
+  distanceValue,
+  distanceUnit,
+  height,
+  heightUnit,
+  time,
+  labelColours,
+  type ActivitySummary,
+} from './format.ts'
 
 // A display-only model of the synthetic example, never an authenticated stitch job.
 export type ExamplePreview = {
@@ -29,6 +39,7 @@ export const ExampleFlow = clientEntry(
   function ExampleFlow(
     handle: Handle<{ example: ExamplePreview; csrf: string; initialStep: Step }>,
   ) {
+    watchUnits(handle)
     let step = handle.props.initialStep,
       selected = handle.props.example.activities.map((activity) => activity.id),
       root: HTMLElement,
@@ -192,8 +203,8 @@ export const ExampleFlow = clientEntry(
                 <div class="review-stats">
                   <div>
                     <strong>
-                      {km(example.distance)}
-                      <small> km</small>
+                      {distanceValue(example.distance)}
+                      <small> {distanceUnit()}</small>
                     </strong>
                     <span>{t('Combined distance')}</span>
                   </div>
@@ -213,8 +224,8 @@ export const ExampleFlow = clientEntry(
                   ) : (
                     <div>
                       <strong>
-                        {Math.round(example.elevation)}
-                        <small> m</small>
+                        {height(example.elevation)}
+                        <small> {heightUnit()}</small>
                       </strong>
                       <span>{t('Climbing')}</span>
                     </div>
@@ -254,8 +265,8 @@ export const ExampleFlow = clientEntry(
                         <div>
                           <h3>{activity.name}</h3>
                           <p>
-                            {time(activity.start)} · {km(activity.distance)} {t('km ·')}{' '}
-                            {duration(activity.moving)} {t('moving')}
+                            {time(activity.start)} · {distanceValue(activity.distance)}{' '}
+                            {distanceUnit() + ' ·'} {duration(activity.moving)} {t('moving')}
                           </p>
                           <p class="source-description">{activity.description}</p>
                         </div>
@@ -271,7 +282,7 @@ export const ExampleFlow = clientEntry(
                               {example.gap.metres !== null &&
                                 t(
                                   'Endpoints are {0} apart.',
-                                  Math.round(example.gap.metres) + ' m',
+                                  height(example.gap.metres) + ' ' + heightUnit(),
                                 ) + ' '}
                               {t('The gap counts towards elapsed time. No movement is added.')}
                             </p>

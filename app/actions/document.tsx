@@ -1,3 +1,4 @@
+import { imperial } from '../i18n/translate.ts'
 import { localeTag, link } from '../i18n/translate.ts'
 import { current } from '../i18n/source.ts'
 import { languages, locales } from '../i18n/languages.ts'
@@ -34,7 +35,7 @@ export function Document(handle: Handle<DocumentProps>) {
     const lang = current()
     const isVideo = seo?.type === 'video.other'
     return (
-      <html lang={localeTag()}>
+      <html lang={localeTag()} data-units={imperial() ? 'mi' : undefined}>
         <head>
           <meta charSet="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />

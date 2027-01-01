@@ -1,3 +1,4 @@
+import { current } from '../i18n/source.ts'
 import { t, link, localeTag } from '../i18n/translate.ts'
 import type { Handle } from 'remix/component'
 import { maxPoints } from './stitches/merge.ts'
@@ -5,6 +6,7 @@ import { routes } from '../routes.ts'
 import { guideHeading, guideUpdated, type PageSeo } from '../seo.ts'
 import { GuideArticle } from '../ui/guide-article.tsx'
 
+const image = (name: string) => '/images/' + (current() === 'en' ? '' : current() + '/') + name
 const sections = [
   { id: 'phone', title: 'Phone walkthrough' },
   { id: 'can-you-merge', title: 'Can you merge on Strava?' },
@@ -61,12 +63,12 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
             </p>
             <div class="walkthrough-screen">
               <img
-                src="/images/guide-select-activities.webp"
+                src={image('guide-select-activities.webp')}
                 alt={t(
                   'Out into the hills and The way home selected as parts 1 and 2, with Preview stitched activity enabled.',
                 )}
                 width="728"
-                height="786"
+                height="818"
                 decoding="async"
               />
             </div>
@@ -80,12 +82,12 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
             </p>
             <div class="walkthrough-screen">
               <img
-                src="/images/guide-review-join.webp"
+                src={image('guide-review-join.webp')}
                 alt={t(
                   'The timeline shows a gap of 3 minutes 8 seconds between the two 35-minute rides.',
                 )}
                 width="728"
-                height="526"
+                height={current() === 'en' ? 746 : 792}
                 decoding="async"
                 loading="lazy"
               />
@@ -101,20 +103,20 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
             </p>
             <div class="walkthrough-screen">
               <img
-                src="/images/guide-download-gpx.webp"
+                src={image('guide-download-gpx.webp')}
                 alt={t(
                   'Download GPX appears below the combined distance of 26.51 km and moving time of 1 hour 10 minutes.',
                 )}
                 width="728"
-                height="360"
+                height="438"
                 decoding="async"
                 loading="lazy"
               />
               <img
-                src="/images/guide-upload-checks.webp"
+                src={image('guide-upload-checks.webp')}
                 alt={t('The gap and default visibility confirmations enable Continue to upload.')}
                 width="728"
-                height="354"
+                height={{ en: 444, fr: 496, de: 546, nl: 496, es: 496, it: 444 }[current()]}
                 decoding="async"
                 loading="lazy"
               />
@@ -412,9 +414,9 @@ export function GuidePage(handle: Handle<{ csrf: string; seo: PageSeo; firstname
         <h2>{t('What happens to pauses and missing sections?')}</h2>
         <figure class="guide-figure">
           <picture>
-            <source srcSet="/images/merge-guide.svg" type="image/svg+xml" />
+            <source srcSet={image('merge-guide.svg')} type="image/svg+xml" />
             <img
-              src="/images/merge-guide.png"
+              src={image('merge-guide.png')}
               alt={t(
                 'Two activity tracks are placed in time order. The pause between them stays a gap.',
               )}

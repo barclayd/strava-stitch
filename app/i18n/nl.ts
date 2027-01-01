@@ -24,6 +24,19 @@ export default {
     'We’ll check when you return and upload as soon as you confirm.':
       'We controleren het als je terugkomt en uploaden de activiteit zodra je bevestigt.',
     'Try again': 'Opnieuw proberen',
+    'Distance units': 'Afstandseenheden',
+    'Jump to date': 'Ga naar datum',
+    'Clear date': 'Datum wissen',
+    'Suggested pair': 'Voorgesteld paar',
+    'Could not load your activities.': 'Je activiteiten konden niet worden geladen.',
+    'Activity routes on a street map. Each colour is a separate recording; gaps are not connected.':
+      'Routes op de kaart. Elke kleur is een opname. Onderbrekingen blijven open.',
+    '{0} apart at one join. Stitch leaves this gap unconnected. Check that these activities belong together.':
+      '{0} uit elkaar. Stitch laat die ruimte open. Controleer of de activiteiten bij elkaar horen.',
+    '{0} between points. The missing stretch stays unrecorded.':
+      '{0} tussen de punten. Het ontbrekende stuk blijft leeg.',
+    'We count page performance by device type and language. Your unit preference is saved on this device.':
+      'We meten de prestaties per apparaattype en taal. Je eenheden worden op dit apparaat opgeslagen.',
     '. Nothing uploads at this step.': '. Bij deze stap wordt niets geüpload.',
     '1 activity selected': '1 activiteit geselecteerd',
     '123 m between points. The missing stretch stays unrecorded.':

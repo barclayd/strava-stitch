@@ -4,7 +4,16 @@ import { routeCoordinates } from './summary.ts'
 import type { Handle } from 'remix/component'
 import { Shell } from '../../ui/shell.tsx'
 import { RouteMap } from '../../ui/public/route-map.tsx'
-import { labelColours, duration, km, day, time } from '../public/format.ts'
+import {
+  labelColours,
+  duration,
+  distanceValue,
+  distanceUnit,
+  height,
+  heightUnit,
+  day,
+  time,
+} from '../public/format.ts'
 import { routes } from '../../routes.ts'
 import type { Job } from '../../data/store.ts'
 import { ExampleDetails, ReviewHeading, UploadPanel } from './public/upload-form.tsx'
@@ -14,12 +23,23 @@ import { isCyclingSport, sportLabel } from '../../data/sports.ts'
 import { PhotoBackup, BackupChecklist } from './public/photo-backup.tsx'
 import { photoCount } from '../../data/photos.ts'
 
-function joinLocation(metres: number | null) {
+// These numbers are server-rendered. Switch only the measurements in place.
+function units(value: (miles: boolean) => string) {
+  return (
+    <>
+      <span class="metric-value">{value(false)}</span>
+      <span class="imperial-value">{value(true)}</span>
+    </>
+  )
+}
+function joinLocation(metres: number | null, miles: boolean) {
   if (metres === null)
     return t('No GPS at this join, so the distance between endpoints is unavailable.')
   return t(
     'Endpoints are {0} apart.',
-    metres >= 1000 ? `${km(metres)} km` : `${Math.round(metres)} m`,
+    metres >= 1000
+      ? `${distanceValue(metres, miles)} ${distanceUnit(miles)}`
+      : `${height(metres, miles)} ${heightUnit(miles)}`,
   )
 }
 
@@ -75,9 +95,12 @@ export function StitchPage(
           {m.joins.some((g) => (g.metres ?? 0) > 1000) && (
             <div class="alert">
               {t('The activities end and restart')}{' '}
-              {km(Math.max(...m.joins.map((g) => g.metres ?? 0)))}{' '}
-              {t(
-                'km apart at one join. Stitch leaves this gap unconnected. Check that these activities belong together.',
+              {units((mi) => distanceValue(Math.max(...m.joins.map((g) => g.metres ?? 0)), mi))}{' '}
+              {units((mi) =>
+                t(
+                  '{0} apart at one join. Stitch leaves this gap unconnected. Check that these activities belong together.',
+                  distanceUnit(mi),
+                ),
               )}
             </div>
           )}
@@ -87,8 +110,8 @@ export function StitchPage(
               <div class="review-stats">
                 <div>
                   <strong>
-                    {km(m.distance)}
-                    <small> km</small>
+                    {units((mi) => distanceValue(m.distance, mi))}
+                    <small> {units(distanceUnit)}</small>
                   </strong>
                   <span>{t('Combined distance')}</span>
                 </div>
@@ -102,8 +125,8 @@ export function StitchPage(
                 </div>
                 <div>
                   <strong>
-                    {Math.round(m.elevation)}
-                    <small> m</small>
+                    {units((mi) => String(height(m.elevation, mi)))}
+                    <small> {units(heightUnit)}</small>
                   </strong>
                   <span>{t('Climbing')}</span>
                 </div>
@@ -138,8 +161,11 @@ export function StitchPage(
                           <h3>{r.activity.name}</h3>
                           <p>
                             {time(r.activity.start_date_local ?? r.activity.start_date)} ·{' '}
-                            {km(r.activity.distance)} {t('km ·')} {duration(r.activity.moving_time)}{' '}
-                            {t('moving')}
+                            {units(
+                              (mi) =>
+                                distanceValue(r.activity.distance, mi) + ' ' + distanceUnit(mi),
+                            )}{' '}
+                            · {duration(r.activity.moving_time)} {t('moving')}
                           </p>
                           {demo && r.activity.description && (
                             <p class="source-description">{r.activity.description}</p>
@@ -165,7 +191,7 @@ export function StitchPage(
                               {duration(m.joins[i].seconds)} {t('between activities')}
                             </strong>
                             <p>
-                              {joinLocation(m.joins[i].metres)}{' '}
+                              {units((mi) => joinLocation(m.joins[i].metres, mi))}{' '}
                               {t('The gap stays in elapsed time; no connecting points are added.')}
                             </p>
                           </div>

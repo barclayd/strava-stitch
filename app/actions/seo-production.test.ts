@@ -1060,6 +1060,18 @@ test('each translated public page is server-rendered, self-canonical, and recipr
         const article = graph.find((node: { headline?: string }) => node.headline)
         assert.equal(article.inLanguage.split('-')[0], language)
         assert.equal(article.url, publicOrigin + local)
+        const images = publicOrigin + '/images/' + (language === 'en' ? '' : language + '/')
+        assert.equal(article.image.url, images + 'merge-guide.png')
+        assert.ok(
+          html.includes(images + 'merge-guide-social.png') ||
+            html.includes(images + 'stitch-social.png'),
+        )
+        if (key === 'guide')
+          assert.ok(
+            html.includes(
+              'src="' + images.slice(publicOrigin.length) + 'guide-select-activities.webp"',
+            ),
+          )
       }
     }
   }
@@ -1079,4 +1091,23 @@ test('language hints do not force navigation, alter OAuth targets or expose brow
   assert.match(body, /13,53/)
   assert.ok(page.headers.getSetCookie().some((c) => c.startsWith('stitch_language=es;')))
   assert.doesNotMatch(body, /stitch_language=es|Continuar en español/)
+})
+
+test('a unit preference overrides browser defaults without changing the language', async () => {
+  for (const [locale, cookie, unit] of [
+    ['en-US', '', 'mi'],
+    ['fr-FR', 'stitch_units=mi', 'mi'],
+    ['en-US', 'stitch_units=km', 'km'],
+    ['en-GB', '', 'km'],
+  ]) {
+    const response = await worker.fetch(publicOrigin + '/fr/', {
+      headers: { 'Accept-Language': locale, cookie },
+    })
+    const html = await response.text()
+    assert.equal(response.headers.get('Content-Language'), 'fr')
+    assert.equal(html.includes('data-units="mi"'), unit === 'mi')
+    assert.ok(
+      html.includes('<small>' + unit + '</small>') || html.includes('<small> ' + unit + '</small>'),
+    )
+  }
 })

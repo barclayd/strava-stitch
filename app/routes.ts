@@ -3,6 +3,7 @@ import { publicPages } from './seo.ts'
 
 export const routes = route({
   home: publicPages.home.path,
+  activityPage: get('/activity-page'),
   terms: get(publicPages.terms.path),
   privacy: get(publicPages.privacy.path),
   appPrivacy: get(publicPages.appPrivacy.path),
@@ -63,6 +64,7 @@ export const routes = route({
     bikes: post('/mobile/v1/previews/:id/bikes'),
     upload: post('/mobile/v1/previews/:id/upload'),
     status: get('/mobile/v1/previews/:id/status'),
+    originals: get('/mobile/v1/previews/:id/originals'),
     download: get('/mobile/v1/previews/:id/download'),
     backup: get('/mobile/v1/previews/:id/backup'),
     photos: get('/mobile/v1/previews/:id/photos'),

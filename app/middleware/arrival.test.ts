@@ -4,7 +4,7 @@ import { createSession } from 'remix/session'
 import { createAnalytics } from '../data/analytics.ts'
 import { withRuntime, type Runtime } from '../data/runtime.ts'
 import { publicOrigin, publicPages } from '../seo.ts'
-import { channelFor, recordArrival } from './arrival.ts'
+import { assistantSource, channelFor, recordArrival } from './arrival.ts'
 
 test('external hosts and fixed campaign names collapse to broad sources', () => {
   for (const [host, channel] of [
@@ -68,4 +68,16 @@ test('attribution follows OAuth rotation, uses only known guides and expires or 
   assert.equal(record('/', { 'Sec-GPC': '1' }), undefined)
   assert.equal(record('/', { Cookie: 'stitch_analytics_opt_out=1' }), undefined)
   assert.equal(points.length, 2)
+})
+
+test('only known AI referral labels are retained', () => {
+  const source = (host: string) =>
+    assistantSource(
+      new Request(publicOrigin, { headers: { Referer: 'https://' + host + '/private' } }),
+    )
+  assert.equal(source('chatgpt.com'), 'chatgpt')
+  assert.equal(source('gemini.google.com'), 'gemini')
+  assert.equal(source('claude.ai.example.com'), undefined)
+  assert.equal(assistantSource(new Request(publicOrigin + '/?utm_source=codex')), 'codex')
+  assert.equal(assistantSource(new Request(publicOrigin + '/?utm_source=private')), undefined)
 })

@@ -22,6 +22,19 @@ export default {
     'We’ll check when you return and upload as soon as you confirm.':
       'Nous vérifierons à votre retour et enverrons l’activité dès votre confirmation.',
     'Try again': 'Réessayer',
+    'Distance units': 'Unités de distance',
+    'Jump to date': 'Aller à la date',
+    'Clear date': 'Effacer la date',
+    'Suggested pair': 'Paire suggérée',
+    'Could not load your activities.': 'Impossible de charger vos activités.',
+    'Activity routes on a street map. Each colour is a separate recording; gaps are not connected.':
+      'Parcours sur une carte. Chaque couleur représente un enregistrement. Les interruptions restent visibles.',
+    '{0} apart at one join. Stitch leaves this gap unconnected. Check that these activities belong together.':
+      '{0} de distance. Stitch laisse cet espace vide. Vérifiez que les activités vont ensemble.',
+    '{0} between points. The missing stretch stays unrecorded.':
+      '{0} entre les points. Le tronçon manquant reste vide.',
+    'We count page performance by device type and language. Your unit preference is saved on this device.':
+      'Nous mesurons les performances par type d’appareil et par langue. Vos unités sont enregistrées sur cet appareil.',
     '. Nothing uploads at this step.': '. Rien n’est envoyé à cette étape.',
     '1 activity selected': '1 activité sélectionnée',
     '123 m between points. The missing stretch stays unrecorded.':
@@ -521,7 +534,7 @@ export default {
       'Votre session ou prévisualisation peut avoir expiré. Vérifiez Strava avant de commencer un autre téléchargement.',
     'Your stitch is ready.': 'Votre activité est prête.',
     'Your title and story, together.': 'Titre et description',
-    'Zoom in': 'Zoom dans',
+    'Zoom in': 'Zoom avant',
     'Zoom out': 'Zoom arrière',
     'activities can be added. Clear your selection to switch sports.':
       'peuvent être ajoutées. Effacez la sélection pour changer de sport.',
@@ -1409,7 +1422,7 @@ export default {
       'Stitch crée une nouvelle activité Strava. Il ne fusionne, ne modifie pas ou ne supprime pas les entrées dans Garmin Connect. Supprimer les originaux de Strava est une étape séparée que vous prenez vous-même. Votre aperçu est privé à votre compte Stitch connecté et expire après 24 heures.',
     'Stitch has no advertising and no built-in AI. Strava may collect and use API usage information for its business purposes, including improving its services, support, and checking compliance. See the':
       "Stitch n'a pas de publicité ni d'IA intégrée. Strava peut recueillir et utiliser des informations sur l'utilisation de l'API à des fins commerciales, notamment en améliorant ses services, son soutien et sa conformité. Voir",
-    'Stitch home': 'Stitch maison',
+    'Stitch home': 'Accueil Stitch',
     'Stitch is a free tool from Barksoft Ltd. for combining recordings of the same activity. You choose which parts to merge and whether to upload the result. Stitch never deletes your original activities.':
       'Stitch est un outil gratuit de Barksoft Ltd. qui regroupe les enregistrements d’une même activité. Vous choisissez les parties à fusionner et décidez d’envoyer ou non le résultat. Stitch ne supprime jamais vos activités d’origine.',
     'Stitch is independent of Strava. The': 'Stitch est indépendant de Strava. Les',

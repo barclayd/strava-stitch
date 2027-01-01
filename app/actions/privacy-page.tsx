@@ -100,6 +100,11 @@ export function PrivacyPage(
             'We use your browser language to suggest a translation. A session cookie keeps the site in the same language while you connect to Strava. If you choose a language or dismiss the suggestion, we remember your choice in a cookie for one year. Analytics include the displayed language and language choices, never your browser’s language list.',
           )}
         </p>
+        <p>
+          {t(
+            'We count page performance by device type and language. Your unit preference is saved on this device.',
+          )}
+        </p>
         <h2 id="analytics">{t('Understanding how Stitch is used')}</h2>
         <p>
           {t(
