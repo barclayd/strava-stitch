@@ -107,19 +107,25 @@ export function Document(handle: Handle<DocumentProps>) {
             type="font/woff2"
             crossOrigin="anonymous"
           />
-          <link data-rmx-key="site-icon" rel="icon" type="image/svg+xml" href="/favicon.svg" />
           <link
             data-rmx-key="site-icon-png"
             rel="icon"
             type="image/png"
             sizes="96x96"
-            href="/favicon-96.png"
+            href="/favicon-96.png?v=2"
+          />
+          <link
+            data-rmx-key="site-icon"
+            rel="icon"
+            type="image/svg+xml"
+            sizes="any"
+            href="/favicon.svg?v=2"
           />
           <link
             data-rmx-key="site-touch-icon"
             rel="apple-touch-icon"
             sizes="180x180"
-            href="/apple-touch-icon.png"
+            href="/apple-touch-icon.png?v=2"
           />
           <title data-rmx-key="page-title">{seo?.title ?? title}</title>
           {head}

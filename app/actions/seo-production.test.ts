@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
+import sharp from 'sharp'
 import { createTestHarness } from 'wrangler'
 import { createCookie } from 'remix/cookie'
 import { session as sessionMiddleware } from 'remix/middleware/session'
@@ -540,6 +541,33 @@ test('share cards and icons are real publicly crawlable PNGs at their declared d
     assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
     assert.equal(data.readUInt32BE(16), width)
     assert.equal(data.readUInt32BE(20), height)
+  }
+})
+
+test('the advertised browser and touch icons have transparent backgrounds', async () => {
+  const html = await (await get('/')).text()
+  const icons = [...html.matchAll(/<link [^>]*rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)]
+  assert.deepEqual(icons.map(([, href]) => new URL(href, publicOrigin).pathname).sort(), [
+    '/apple-touch-icon.png',
+    '/favicon-96.png',
+    '/favicon.svg',
+  ])
+  for (const [, href] of icons) {
+    const response = await get(href)
+    assert.equal(response.status, 200, href)
+    const { data, info } = await sharp(Buffer.from(await response.arrayBuffer()))
+      .extractChannel('alpha')
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    const { width, height } = info
+    assert.ok(data.includes(255), href)
+    assert.ok(data.filter((a) => a === 0).length > data.length / 2, href)
+    for (let i = 0; i < width; i++) {
+      assert.equal(data[i], 0, href)
+      assert.equal(data[(height - 1) * width + i], 0, href)
+      assert.equal(data[i * width], 0, href)
+      assert.equal(data[i * width + width - 1], 0, href)
+    }
   }
 })
 
