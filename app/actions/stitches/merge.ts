@@ -58,6 +58,8 @@ export type Merge = {
 // Keep headroom for the Worker's 128 MB memory and encrypted preview storage.
 // See scripts/benchmark-stitches.ts and docs/large-recordings.md before raising this.
 export const maxPoints = 200_000
+// A bounded amount of redundant input is safe only when it collapses losslessly.
+export const maxInputSamples = 250_000
 export const sampleLimit = maxPoints.toLocaleString('en-GB')
 export const sampleLimitMessage = `Choose activities with up to ${sampleLimit} recorded samples in total. No samples have been removed.`
 type ActivityList = { records: { activity: Activity }[] }
@@ -129,7 +131,7 @@ export function validateRecordingActivity(activity: Activity) {
     )
 }
 
-export function recording(activity: Activity, streams: Streams): Recording {
+export function recording(activity: Activity, streams: Streams, remaining = maxPoints): Recording {
   validateRecordingActivity(activity)
   const times = streams.time?.data,
     gps = streams.latlng?.data
@@ -138,7 +140,10 @@ export function recording(activity: Activity, streams: Streams): Recording {
       'missing_timeline',
       'This activity has no recorded timeline to stitch. At least two timestamped samples are needed.',
     )
-  if (times.length > maxPoints)
+  if (
+    times.length > maxInputSamples ||
+    (times.length > remaining && !times.some((t, i) => i > 0 && t === times[i - 1]))
+  )
     throw new RecordingValidationError('sample_limit', sampleLimitMessage)
   for (const stream of Object.values(streams)) {
     if (
@@ -239,7 +244,11 @@ export function recording(activity: Activity, streams: Streams): Recording {
           )
       }
       Object.assign(previous, p)
-    } else points.push(p)
+    } else {
+      if (points.length >= remaining)
+        throw new RecordingValidationError('sample_limit', sampleLimitMessage)
+      points.push(p)
+    }
     lastTime = time
   }
   if (points.length < 2)
@@ -264,7 +273,10 @@ export function merge(input: Recording[]): Merge {
     throw new Error(
       'Choose activities with the same sport type. For example, Run and Trail Run are separate sports.',
     )
-  if (input.reduce((n, r) => n + r.points.length + (r.combinedSamples ?? 0), 0) > maxPoints)
+  if (
+    input.reduce((n, r) => n + r.points.length, 0) > maxPoints ||
+    input.reduce((n, r) => n + r.points.length + (r.combinedSamples ?? 0), 0) > maxInputSamples
+  )
     throw new RecordingValidationError('sample_limit', sampleLimitMessage)
   const records = [...input].sort((a, b) => a.points[0].time - b.points[0].time)
   const joins: Join[] = []

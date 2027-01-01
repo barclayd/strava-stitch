@@ -222,3 +222,22 @@ test('rejects repeated activities, overlapping times, inconsistent sports, inval
   const other = { ...records[1], activity: { ...records[1].activity, sport_type: 'EBikeRide' } }
   assert.throws(() => merge([records[0], other]), /same sport/)
 })
+
+test('large selections budget distinct points and keep complementary simultaneous readings', () => {
+  const record = recording(
+    detail(1, '2026-09-06T08:15:00Z'),
+    {
+      time: { data: [0, 0, 1] },
+      heartrate: { data: [120, null, 121] },
+      cadence: { data: [null, 91, 92] },
+    },
+    2,
+  )
+  assert.equal(record.points[0].heartrate, 120)
+  assert.equal(record.points[0].cadence, 91)
+  assert.equal(record.combinedSamples, 1)
+  assert.throws(
+    () => recording(record.activity, { time: { data: [0, 1, 2] } }, 2),
+    /recorded samples/,
+  )
+})
