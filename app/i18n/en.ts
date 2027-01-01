@@ -1,6 +1,21 @@
 // English source messages. Only ui is sent with interactive pages.
 export const english = {
   ui: [
+    'Save a backup',
+    'Back',
+    'Download backup',
+    'Review upload',
+    'Open ↗',
+    'Save a copy before deleting the originals in Strava.',
+    'Reconstructed originals and merged activity',
+    'Save photos separately. Kudos and comments won’t transfer.',
+    'Your merged activity is ready in Stitch.',
+    'Your merged ride is ready in Stitch.',
+    'Deleting the originals won’t affect this copy. Check that your backup opens first.',
+    'We wish you could skip this step. Strava requires you to delete the originals before we can upload your merged activity.',
+    'Open each activity and choose ••• → Delete.',
+    'We’ll check when you return and upload as soon as you confirm.',
+    'Try again',
     '. Nothing uploads at this step.',
     '1 activity selected',
     '123 m between points. The missing stretch stays unrecorded.',

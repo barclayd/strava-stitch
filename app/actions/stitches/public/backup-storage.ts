@@ -1,3 +1,17 @@
+// Stitch creates single-volume ZIP files without comments. Check both ends
+// and the central directory before handing a possibly truncated file to the browser.
+export async function hasBackupDirectory(blob: Blob) {
+  if (blob.size < 22) return false
+  const start = new DataView(await blob.slice(0, 4).arrayBuffer())
+  const end = new DataView(await blob.slice(-22).arrayBuffer())
+  return (
+    start.getUint32(0, true) === 0x04034b50 &&
+    end.getUint32(0, true) === 0x06054b50 &&
+    end.getUint16(10, true) >= 5 &&
+    end.getUint32(12, true) + end.getUint32(16, true) === blob.size - 22
+  )
+}
+
 export type PhotoList = {
   expected: number | null
   complete: boolean

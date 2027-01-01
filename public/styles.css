@@ -4146,3 +4146,160 @@ body:has(.photo-viewer[open]) {
     min-width: 44px;
   }
 }
+.upload-dialog.guided {
+  width: min(460px, calc(100% - 32px));
+  background: white;
+  border: none;
+  border-radius: 24px;
+  padding: 16px 24px 24px;
+}
+.guided::backdrop {
+  background: #14271956;
+  backdrop-filter: blur(3px);
+}
+.sheet-head,
+.sheet-steps,
+.sheet-head button,
+.sheet-file,
+.sheet-parts > :is(a, div) {
+  display: flex;
+  align-items: center;
+}
+.sheet-head {
+  justify-content: space-between;
+  margin: 0 -6px 16px;
+}
+.sheet-head button,
+.sheet-head > span {
+  width: 42px;
+  height: 42px;
+  justify-content: center;
+  border: none;
+}
+.sheet-head button {
+  border-radius: 50%;
+  background: #f3f5f2;
+  font-size: 22px;
+  cursor: pointer;
+  color: #465247;
+}
+.sheet-steps {
+  gap: 5px;
+}
+.sheet-steps i {
+  width: 26px;
+  height: 4px;
+  border-radius: 5px;
+  background: #dfe6dc;
+}
+.sheet-steps .now {
+  background: #fc5200;
+}
+.sheet-steps .past {
+  background: var(--green);
+}
+.sheet-content h2 {
+  font-size: clamp(1.45rem, 6vw, 1.7rem);
+  margin: 0 0 12px;
+}
+.sheet-content p {
+  font-size: var(--text-copy);
+  margin: 10px 0;
+  line-height: 1.5;
+}
+.sheet-content .button,
+.sheet-content .text-button {
+  margin-top: 14px;
+}
+.sheet-status,
+.sheet-file {
+  border-radius: 14px;
+  padding: 14px;
+  margin: 16px 0;
+  color: var(--green);
+  background: #edf4eb;
+  font-size: var(--text-copy);
+}
+.sheet-file {
+  gap: 12px;
+  background: transparent;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.sheet-file svg {
+  flex: none;
+}
+.sheet-file small,
+.sheet-status small {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--text-label);
+  color: #4b5e51;
+}
+.sheet-parts > :is(a, div) {
+  padding: 16px 0;
+  gap: 12px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+.sheet-parts > :is(a, div) strong {
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-parts > :is(a, div) small {
+  font-size: var(--text-label);
+  font-weight: 650;
+}
+.sheet-parts > :is(a, div) span {
+  border-radius: 50%;
+  background: #edf4eb;
+  color: var(--green);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sheet-content .fine-print,
+.sheet-content .inline-link {
+  font-size: var(--text-label);
+}
+body:has(.guided[open]) {
+  overflow: hidden;
+}
+@media (max-width: 600px) {
+  .upload-dialog.guided {
+    margin: 0 auto;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 95dvh;
+    border-radius: 24px 24px 0 0;
+    padding: 12px 22px calc(24px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-content {
+    animation: sheet-in 0.26s var(--ease);
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+  }
+  @media (max-width: 600px) {
+    .upload-dialog.guided {
+      animation: slide-up 0.38s var(--ease);
+    }
+    @keyframes slide-up {
+      from {
+        transform: translateY(100%);
+      }
+    }
+  }
+}

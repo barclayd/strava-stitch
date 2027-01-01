@@ -1,6 +1,29 @@
 import type { Translations } from './en.ts'
 export default {
   ui: {
+    'Save a backup': 'Back-up opslaan',
+    Back: 'Terug',
+    'Download backup': 'Back-up downloaden',
+    'Review upload': 'Upload controleren',
+    'Open ↗': 'Openen ↗',
+    'Save a copy before deleting the originals in Strava.':
+      'Bewaar een kopie voordat je de originelen in Strava verwijdert.',
+    'Reconstructed originals and merged activity':
+      'Gereconstrueerde originelen en samengevoegde activiteit',
+    'Save photos separately. Kudos and comments won’t transfer.':
+      'Bewaar foto’s apart. Kudos en reacties gaan niet mee.',
+    'Your merged activity is ready in Stitch.':
+      'Je samengevoegde activiteit staat klaar in Stitch.',
+    'Your merged ride is ready in Stitch.': 'Je samengevoegde rit staat klaar in Stitch.',
+    'Deleting the originals won’t affect this copy. Check that your backup opens first.':
+      'Deze kopie blijft behouden als je de originelen verwijdert. Controleer eerst of je de back-up kunt openen.',
+    'We wish you could skip this step. Strava requires you to delete the originals before we can upload your merged activity.':
+      'We zouden je deze stap graag besparen. Van Strava moet je eerst de originelen verwijderen voordat we je samengevoegde activiteit kunnen uploaden.',
+    'Open each activity and choose ••• → Delete.':
+      'Open elke activiteit en kies ••• → Verwijderen.',
+    'We’ll check when you return and upload as soon as you confirm.':
+      'We controleren het als je terugkomt en uploaden de activiteit zodra je bevestigt.',
+    'Try again': 'Opnieuw proberen',
     '. Nothing uploads at this step.': '. Bij deze stap wordt niets geüpload.',
     '1 activity selected': '1 activiteit geselecteerd',
     '123 m between points. The missing stretch stays unrecorded.':

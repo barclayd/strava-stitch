@@ -86,6 +86,7 @@ export const routes = route({
     confirmRemoval: post('/stitches/:id/removal'),
     upload: post('/stitches/:id/upload'),
     status: get('/stitches/:id/status'),
+    originals: get('/stitches/:id/originals'),
   },
   webhooks: { verify: get('/webhooks/strava'), receive: post('/webhooks/strava') },
   oauth: { authorize: get('/oauth/authorize'), decide: post('/oauth/authorize') },

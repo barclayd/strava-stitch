@@ -1,6 +1,24 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { allPhotosSaved, downloadsReady, type LocalBackup } from './backup-storage.ts'
+import { zipSync } from 'fflate'
+import {
+  allPhotosSaved,
+  hasBackupDirectory,
+  downloadsReady,
+  type LocalBackup,
+} from './backup-storage.ts'
+
+test('truncated or empty activity archives cannot advance to deletion', async () => {
+  const data = new Uint8Array([1, 2, 3])
+  const archive = new Blob([
+    new Uint8Array(zipSync({ a: data, b: data, c: data, d: data, e: data })),
+  ])
+  assert.equal(await hasBackupDirectory(archive), true)
+  assert.equal(await hasBackupDirectory(archive.slice(0, -1)), false)
+  assert.equal(await hasBackupDirectory(archive.slice(3)), false)
+  assert.equal(await hasBackupDirectory(new Blob([new Uint8Array(zipSync({}))])), false)
+  assert.equal(await hasBackupDirectory(new Blob()), false)
+})
 
 test('backup readiness requires real files, complete counts, both downloads and an unexpired preview', () => {
   const value: LocalBackup = {
