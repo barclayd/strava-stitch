@@ -1,3 +1,4 @@
+import type { AnalyticsPlacement } from '../../analytics.ts'
 import { redirect } from 'remix/response/redirect'
 import { getConfig } from '../../data/config.ts'
 import { bikeScope, exchange, SCOPES } from '../../data/strava.ts'
@@ -6,12 +7,19 @@ import type { ConnectionStage } from './connection-failure.ts'
 
 export type BikeAccess = { athleteId: number; connectionId: string }
 
-export function requestAccess(state: string, callback: string, bikes?: BikeAccess) {
+export function requestAccess(
+  state: string,
+  callback: string,
+  source: AnalyticsPlacement,
+  bikes?: BikeAccess,
+) {
+  // People returning from a read-only preview need a chance to allow uploads.
+  const requestPermissions = !!bikes || source === 'preview'
   const params = new URLSearchParams({
     client_id: getConfig().clientId,
     redirect_uri: getConfig().origin + callback,
     response_type: 'code',
-    approval_prompt: 'force',
+    approval_prompt: requestPermissions ? 'force' : 'auto',
     scope: (bikes ? [...SCOPES, bikeScope] : SCOPES).join(','),
     state,
   })
@@ -39,7 +47,7 @@ export async function connectAccount(
       'Allow access to your activities, including Only You activities, to use Stitch.',
     )
   stage('save_failed')
-  await saveAccount(
+  const connectionId = await saveAccount(
     {
       id: data.athlete.id,
       firstname: String(data.athlete.firstname ?? 'Athlete'),
@@ -51,5 +59,5 @@ export async function connectAccount(
     bikes?.connectionId,
   )
   stage('session_failed')
-  return { athleteId: data.athlete.id, scope }
+  return { athleteId: data.athlete.id, connectionId, scope }
 }

@@ -54,6 +54,7 @@ test('private Ride On bridge filters cycling, exposes no credentials or GPS, and
       credentials: async () => account,
       saveAccount: async (value: Account) => {
         account = { ...value, connectionId: grant }
+        return grant
       },
       invalidateAccount: async () => {
         account = undefined

@@ -76,6 +76,7 @@ export function createRuntime(env: Env, request?: Request, ctx?: ExecutionContex
     sessions: persistentSessions({
       read: (id) => env.SESSIONS.getByName(id).read(),
       save: (id, data) => env.SESSIONS.getByName(id).save(data),
+      renew: (id) => env.SESSIONS.getByName(id).renew(),
       revoke: (id) => env.SESSIONS.getByName(id).revoke(),
     }),
   }

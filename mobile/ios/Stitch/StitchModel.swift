@@ -81,6 +81,12 @@ final class StitchModel: ObservableObject {
     var api: StitchAPI {
         var api = StitchAPI(session: session, excluded: excluded || testing)
         if let transport { api.transport = transport }
+        api.onRenewal = { [weak self] next in
+            guard let self, let active = self.session, active.token == next.token,
+                active.valid, next.expires > active.expires else { return }
+            if !self.testing { try? SessionKeychain.store(next) }
+            self.session = next
+        }
         return api
     }
     var page: StitchAPI.Page {

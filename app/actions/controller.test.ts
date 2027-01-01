@@ -247,6 +247,7 @@ class Client {
     const response = await this.post(routes.auth.connect.href(), {})
     assert.equal(response.status, 303)
     const target = new URL(response.headers.get('location')!)
+    assert.equal(target.searchParams.get('approval_prompt'), 'auto')
     assert.match(target.searchParams.get('scope')!, /activity:write/)
     assert.doesNotMatch(target.searchParams.get('scope')!, /profile/)
     const callback = await this.request(
@@ -259,6 +260,10 @@ class Client {
         }),
     )
     assert.equal(callback.status, 303)
+    assert.match(
+      callback.headers.getSetCookie().find((s) => s.startsWith('stitch_session='))!,
+      /Max-Age=7776000/i,
+    )
     const home = await this.page()
     assert.ok(
       home.text.includes('Tester'),
@@ -540,6 +545,37 @@ test('new sports complete preview, download, backup and confirmed uploads with t
   }
 })
 
+test('sign-ins renew without analytics and disconnect cannot revive another browser after reconnect', async () => {
+  const a = new Client(),
+    b = new Client()
+  const page = await a.page()
+  const cookie = (r: Awaited<ReturnType<Client['request']>>) =>
+    r.headers.getSetCookie().find((s) => s.startsWith('stitch_session='))
+  assert.match(cookie(page.response)!, /Max-Age=604800/i)
+  await a.login(701)
+  await b.login(701)
+  const visit = await a.request('/', { headers: { DNT: '1' } })
+  assert.match(cookie(visit)!, /Max-Age=7776000/i)
+  assert.match(cookie(visit)!, /HttpOnly/i)
+  assert.match(cookie(visit)!, /SameSite=Lax/i)
+  assert.equal(cookie(await a.request('/', { method: 'HEAD', headers: { DNT: '1' } })), undefined)
+  assert.equal(
+    cookie(await a.request('/', { headers: { DNT: '1', 'sec-purpose': 'prefetch' } })),
+    undefined,
+  )
+  const before = b.cookies.get('stitch_session')!
+  const disconnected = await a.post(routes.auth.disconnect.href(), {})
+  assert.match(cookie(disconnected)!, /Max-Age=604800/i)
+  await a.login(701)
+  assert.doesNotMatch((await b.page()).text, /Tester/)
+  b.cookies.set('stitch_session', before)
+  assert.doesNotMatch((await b.page()).text, /Tester/)
+  const old = a.cookies.get('stitch_session')!
+  assert.match(cookie(await a.post(routes.auth.logout.href(), {}))!, /Max-Age=0/i)
+  a.cookies.set('stitch_session', old)
+  assert.doesNotMatch((await a.page()).text, /Tester/)
+})
+
 test('OAuth is bound to a browser session and uploads require CSRF and granted scope', async () => {
   const c = new Client()
   const home = await c.page()
@@ -548,6 +584,10 @@ test('OAuth is bound to a browser session and uploads require CSRF and granted s
   assert.equal((await c.post('/auth/strava', {}, false)).status, 403)
   assert.equal((await c.request('/auth/strava/callback?state=wrong&code=fake')).status, 400)
   await c.login(1, false)
+  const upgrade = await c.post(routes.auth.connect.href(), { source: 'preview' })
+  const permissions = new URL(upgrade.headers.get('location')!).searchParams
+  assert.equal(permissions.get('approval_prompt'), 'force')
+  assert.doesNotMatch(permissions.get('scope')!, /profile/)
   const j = await newJob(1, makeMerge())
   const before = uploads
   await c.post(routes.stitches.upload.href({ id: j.id }), { ...confirmation, removal: 'removed' })

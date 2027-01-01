@@ -26,7 +26,7 @@ Both apps use the [same private API](api.md), server-side recordings, FIT and GP
 
 ### Intentional platform differences
 
-App sign-in uses a separate seven-day session and the system browser. The apps hold up to 64 MiB of temporary photos for a preview in memory and mark incomplete captures. Verify and save the separate photo archive before switching apps or removing originals. A terminated process can lose those copies. The website uses browser storage. MapLibre on Android currently requires a Vulkan 1.0 capable device. Confirm the supported device catalogue before widening distribution.
+App sign-in uses the system browser. Each app session expires after 90 days of inactivity or 12 months from sign-in, whichever comes first. The device stores only the Stitch credential and its current expiry. The apps hold up to 64 MiB of temporary photos for a preview in memory and mark incomplete captures. Verify and save the separate photo archive before switching apps or removing originals. A terminated process can lose those copies. The website uses browser storage. MapLibre on Android currently requires a Vulkan 1.0 capable device. Confirm the supported device catalogue before widening distribution.
 
 ### Design and analytics checks
 

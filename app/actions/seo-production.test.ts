@@ -283,8 +283,10 @@ test('guides open with a sample and end with a protected connection or return ac
   const env = await worker.getEnv()
   const session = createSession()
   session.set('athleteId', 7654321)
+  session.set('connectionId', 'guide')
   await env.ATHLETES.getByName('7654321').saveAccount({
     id: 7654321,
+    connectionId: 'guide',
     firstname: 'Guide tester',
     scope: ['read', 'activity:read_all'],
     access_token: 'test-access',
@@ -571,11 +573,68 @@ test('the advertised browser and touch icons have transparent backgrounds', asyn
   }
 })
 
-test('an athlete session makes every public page unindexable', async () => {
+test('signed cookies honour a shorter deadline, reject expired signatures and cannot rebind to a new connection', async () => {
+  const env = await worker.getEnv()
+  const session = createSession()
+  session.set('athleteId', 782)
+  session.set('connectionId', 'active')
+  const deadline = Date.now() + 60_000
+  session.set('absoluteExpires', deadline)
+  const store = env.SESSIONS.getByName(createHash('sha256').update(session.id).digest('hex'))
+  await store.save(session.data)
+  await env.ATHLETES.getByName('782').saveAccount({
+    id: 782,
+    connectionId: 'active',
+    firstname: 'Expiry tester',
+    scope: ['read'],
+    access_token: 'test',
+    refresh_token: 'test',
+    expires_at: Date.now() / 1000 + 3600,
+  })
+  const cookie = createCookie('stitch_session', { secrets: [sessionSecret] })
+  const visit = (Cookie: string) =>
+    worker.fetch(publicOrigin + '/privacy', { headers: { Cookie, DNT: '1' } })
+  const expired = await cookie.serialize(
+    JSON.stringify({ value: session.id, expires: Date.now() - 1 }),
+  )
+  assert.doesNotMatch(await (await visit(expired.split(';')[0])).text(), /Expiry tester/)
+  const active = await visit(await sessionCookie(session))
+  assert.match(await active.text(), /Expiry tester/)
+  const renewed = active.headers.getSetCookie().find((c) => c.startsWith('stitch_session='))!
+  assert.match(renewed, /Secure/i)
+  const age = Number(renewed.match(/Max-Age=(\d+)/i)?.[1])
+  assert.ok(age > 0 && age <= 60)
+  const signed = JSON.parse((await cookie.parse(renewed.split(';')[0]))!)
+  assert.deepEqual(signed, { value: session.id, expires: deadline })
+  const legacy = createSession()
+  legacy.set('athleteId', 782)
+  await env.SESSIONS.getByName(createHash('sha256').update(legacy.id).digest('hex')).save(
+    legacy.data,
+  )
+  assert.doesNotMatch(await (await visit(await sessionCookie(legacy))).text(), /Expiry tester/)
+})
+
+test('an athlete session makes every public page unindexable', async (t) => {
+  const original = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).startsWith('https://www.strava.com/api/v3/athlete/activities?')
+      ? Response.json([])
+      : original(input, init),
+  )
   const session = createSession()
   session.set('athleteId', 987654321)
+  session.set('connectionId', 'seo')
   const id = session.id
   const env = await worker.getEnv()
+  await env.ATHLETES.getByName('987654321').saveAccount({
+    id: 987654321,
+    connectionId: 'seo',
+    firstname: 'Tester',
+    scope: ['read'],
+    access_token: 'test-access',
+    refresh_token: 'test-refresh',
+    expires_at: Date.now() / 1000 + 3600,
+  })
   await env.SESSIONS.getByName(createHash('sha256').update(id).digest('hex')).save(session.data)
   const cookie = await sessionCookie(session)
   for (const { path } of Object.values(publicPages)) {
@@ -826,12 +885,14 @@ test('a download records only the preview outcome flag and excluded previews sta
   const repo = env.ATHLETES.getByName(String(owner))
   const session = createSession()
   session.set('athleteId', owner)
+  session.set('connectionId', 'download')
   await env.SESSIONS.getByName(createHash('sha256').update(session.id).digest('hex')).save(
     session.data,
   )
   const Cookie = await sessionCookie(session)
   await repo.saveAccount({
     id: owner,
+    connectionId: 'download',
     firstname: 'Tester',
     scope: ['activity:read_all'],
     access_token: 'test-access',

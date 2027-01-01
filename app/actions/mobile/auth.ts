@@ -60,7 +60,12 @@ export default createController(routes.appAuth, {
       appAnalytics(pending)
       get(Session).set('mobileOAuth', pending)
       if (!pending.bikes) track('strava_connect_started', 'home', pending.source)
-      return requestAccess(pending.csrf, routes.appAuth.callback.href(), pending.bikes)
+      return requestAccess(
+        pending.csrf,
+        routes.appAuth.callback.href(),
+        pending.source,
+        pending.bikes,
+      )
     },
     async callback({ request, url, get }) {
       if (request.method !== 'GET') return new Response(null, { status: 405 })
@@ -93,7 +98,7 @@ export default createController(routes.appAuth, {
       }
       let stage: ConnectionStage = 'token_exchange_failed'
       try {
-        const { athleteId, scope } = await connectAccount(
+        const { athleteId, connectionId, scope } = await connectAccount(
           code,
           url,
           (step) => {
@@ -101,7 +106,7 @@ export default createController(routes.appAuth, {
           },
           pending.bikes,
         )
-        const handoff = await issueCode(athleteId, pending, pending.bikes?.preview)
+        const handoff = await issueCode(athleteId, connectionId, pending, pending.bikes?.preview)
         if (pending.bikes) return finish(pending.state, { code: handoff })
         track('strava_connected', 'workspace', pending.source)
         if (!scope.includes('activity:write'))

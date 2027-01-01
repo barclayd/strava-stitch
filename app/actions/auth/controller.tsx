@@ -13,6 +13,7 @@ import { connectAccount, requestAccess, type BikeAccess } from './connect.ts'
 import { account, forgetAccount, job } from '../../data/store.ts'
 import { placement, type AnalyticsPlacement } from '../../analytics.ts'
 import { track } from '../../data/analytics.ts'
+import { signInLimit } from '../../data/session-lifetime.ts'
 import { runtime } from '../../data/runtime.ts'
 import { connectionFailureReason, type ConnectionStage } from './connection-failure.ts'
 import { revokeAssistantGrants } from '../../data/oauth.ts'
@@ -37,7 +38,7 @@ export default createController(routes.auth, {
         const bikes = await prepareBikeAccess(j, auth, form.get('title'), form.get('description'))
         if (!bikes) return redirect(returnTo + '#activity-bike', 303)
         session.set('oauth', { state, expires: Date.now() + 600000, bikes, returnTo })
-        return requestAccess(state, routes.auth.callback.href(), bikes)
+        return requestAccess(state, routes.auth.callback.href(), source, bikes)
       }
       session.set('oauth', {
         state,
@@ -49,7 +50,7 @@ export default createController(routes.auth, {
         returnTo: takeReturn(session),
       })
       track('strava_connect_started', 'home', source)
-      return requestAccess(state, routes.auth.callback.href())
+      return requestAccess(state, routes.auth.callback.href(), source)
     },
     async callback(context) {
       const { get, url, request } = context
@@ -166,11 +167,13 @@ export default createController(routes.auth, {
       }
       let stage: ConnectionStage = 'token_exchange_failed'
       try {
-        const { athleteId, scope } = await connectAccount(code, url, (step) => {
+        const { athleteId, connectionId, scope } = await connectAccount(code, url, (step) => {
           stage = step
         })
         session.regenerateId(true)
         session.set('athleteId', athleteId)
+        session.set('connectionId', connectionId)
+        session.set('absoluteExpires', signInLimit())
         track('strava_connected', 'workspace', pending.source)
         if (pending.videoPlayed) track('strava_connected_after_video', 'workspace', pending.source)
         if (!scope.includes('activity:write'))
@@ -202,6 +205,8 @@ export default createController(routes.auth, {
         await revokeAssistantGrants(id)
       }
       session.unset('athleteId')
+      session.unset('absoluteExpires')
+      session.unset('connectionId')
       session.unset('oauth')
       session.regenerateId(true)
       session.flash(

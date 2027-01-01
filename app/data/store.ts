@@ -5,6 +5,7 @@ import type { PhotoManifest } from './photos.ts'
 
 export type Account = {
   connectionId?: string
+  requiresConnectionId?: boolean
   id: number
   firstname: string
   scope: string[]
@@ -52,7 +53,7 @@ export type JobPatch = Partial<
 export type JobSummary = Pick<Job, 'id' | 'title' | 'state'>
 export interface Store {
   account(id: number): Promise<Account | undefined>
-  saveAccount(value: Account, expectedConnection?: string): Promise<void>
+  saveAccount(value: Account, expectedConnection?: string): Promise<string>
   forgetAccount(id: number): Promise<void>
   invalidateAccount(id: number, accessToken: string): Promise<void>
   verifyDeauthorization(id: number): Promise<void>

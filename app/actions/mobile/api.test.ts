@@ -163,6 +163,7 @@ async function start(platform = 'ios', analytics = '0') {
   const location = new URL(res.headers.get('Location')!)
   assert.doesNotMatch(location.searchParams.get('scope')!, /profile/)
   assert.equal(location.origin, 'https://www.strava.com')
+  assert.equal(location.searchParams.get('approval_prompt'), 'auto')
   assert.equal(location.searchParams.get('redirect_uri'), base + '/callback')
   const csrf = location.searchParams.get('state')!
   assert.notEqual(csrf, state)
@@ -189,11 +190,45 @@ async function login(platform = 'ios', analytics = '0') {
   const res = await request('/token', undefined, payload, platform)
   assert.equal(res.status, 200)
   const body = (await res.json()) as { token: string; expires: number }
-  assert.ok(body.expires > Date.now())
+  assert.ok(Math.abs(body.expires - Date.now() - 90 * 86400000) < 60_000)
+  assert.equal(res.headers.has('X-Stitch-Session-Expires'), false)
   assert.equal(body.token.length, 43)
   return body.token
 }
-test('mobile auth requires the original browser, explicit Strava consent, matching platform and single-use PKCE proof', async () => {
+test('only successful authenticated calls on the correct platform extend a mobile session', async () => {
+  for (const platform of ['ios', 'android']) {
+    const token = await login(platform)
+    const name = 'mobile:session:' + createHash('sha256').update(token).digest('base64url')
+    const sql = await harness.getWorker().getDurableObjectStorage('SESSIONS', { name })
+    const encryptedGrant = async () => (await sql.exec('SELECT payload FROM session'))[0].payload
+    const before = await encryptedGrant()
+    const near = Date.now() + 60_000
+    await sql.exec('UPDATE session SET expires=' + near)
+    const header = 'X-Stitch-Session-Expires'
+    const wrong = await request(
+      '/workspace',
+      token,
+      undefined,
+      platform === 'ios' ? 'android' : 'ios',
+    )
+    assert.equal(wrong.status, 401)
+    assert.ok(!wrong.headers.has(header))
+    const bad = await request('/workspace?page=0', token, undefined, platform)
+    assert.equal(bad.status, 400)
+    assert.ok(!bad.headers.has(header))
+    assert.equal((await sql.exec('SELECT expires FROM session'))[0].expires, near)
+    const response = await request('/workspace', token, undefined, platform, { DNT: '1' })
+    assert.equal(response.status, 200)
+    const expires = Number(response.headers.get(header))
+    assert.ok(Math.abs(expires - Date.now() - 90 * 86400000) < 60_000)
+    assert.equal((await sql.exec('SELECT expires FROM session'))[0].expires, expires)
+    assert.equal(await encryptedGrant(), before)
+    await sql.exec('UPDATE session SET expires=0')
+    assert.equal((await request('/workspace', token, undefined, platform)).status, 401)
+  }
+})
+
+test('mobile auth requires the original browser, Strava authorisation, matching platform and single-use PKCE proof', async () => {
   const bad = await worker.fetch(base + '/authorize?platform=ios&state=bad', { redirect: 'manual' })
   assert.equal(bad.status, 400)
   const { csrf, Cookie, state } = await start()
@@ -238,7 +273,9 @@ test('mobile auth requires the original browser, explicit Strava consent, matchi
     (await request('/workspace', token, undefined, 'android', { Origin: origin })).status,
     403,
   )
-  assert.equal((await request('/logout', token, {}, 'android')).status, 200)
+  const logout = await request('/logout', token, {}, 'android')
+  assert.equal(logout.status, 200)
+  assert.ok(!logout.headers.has('X-Stitch-Session-Expires'))
   assert.equal((await request('/workspace', token, undefined, 'android')).status, 401)
 })
 test('both apps use the existing preview, backup, explicit removal checks and a single upload claim', async () => {
@@ -331,6 +368,7 @@ test('both apps use the existing preview, backup, explicit removal checks and a 
   const pending = await request(path, token)
   assert.equal(((await pending.json()) as { state: string }).state, 'processing')
   const completed = await request(path + '/status', token)
+  assert.ok(!completed.headers.has('X-Stitch-Session-Expires'))
   assert.deepEqual(await completed.json(), {
     state: 'complete',
     activityId: 234,
@@ -490,6 +528,7 @@ test('mobile bike consent is optional, single-use and restricted to the connecte
       new URLSearchParams({ platform, challenge, state, bikes: ticket, source: 'preview' })
     const response = await worker.fetch(url, { redirect: 'manual' })
     const location = new URL(response.headers.get('location')!)
+    assert.equal(location.searchParams.get('approval_prompt'), 'force')
     assert.match(location.searchParams.get('scope')!, /profile:read_all/)
     const replay = await worker.fetch(url, { redirect: 'manual' })
     assert.match(replay.headers.get('location')!, /error=expired/)

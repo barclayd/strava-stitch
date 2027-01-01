@@ -165,7 +165,11 @@ data class Status(
 @Serializable
 data class PhotoList(val expected: Int? = null, val complete: Boolean, val items: List<PhotoRef>)
 
-@Serializable data class Credentials(val token: String, val expires: Long)
+@Serializable
+data class Credentials(val token: String, val expires: Long) {
+    fun extendsSession(current: Credentials?) =
+        current != null && token == current.token && expires > current.expires
+}
 
 @Serializable data class Notice(val minutesAgo: Int)
 
