@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { stitchIcon, stitchPaths } from './brand.ts'
+import { stitchFavicon, stitchPaths } from './brand.ts'
 
 // Original code-drawn diagrams only: no athlete data or third-party marks in public artwork.
 function artwork(kind: 'home' | 'guide' | 'illustration'): string {
@@ -63,10 +63,10 @@ export async function buildImages(directory: string): Promise<void> {
       .png()
       .toFile(join(images, filename))
   }
-  await sharp(Buffer.from(stitchIcon(96, true)))
+  await sharp(Buffer.from(stitchFavicon(96)))
     .png()
     .toFile(join(directory, 'favicon-96.png'))
-  await sharp(Buffer.from(stitchIcon(180, false)))
+  await sharp(Buffer.from(stitchFavicon(180)))
     .png()
     .toFile(join(directory, 'apple-touch-icon.png'))
 }

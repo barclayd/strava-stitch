@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import sharp from 'sharp'
 import { stitchMark } from '../../app/brand.ts'
-import { stitchIcon, stitchSvg } from '../../scripts/brand.ts'
+import { stitchAppIcon, stitchFavicon, stitchSvg } from '../../scripts/brand.ts'
 import { publicOrigin } from '../../app/seo.ts'
 import { mapStyle } from '../../app/ui/public/map-style.ts'
 import { palette, sizes } from './tokens.ts'
@@ -70,7 +70,7 @@ export async function generate(check: boolean) {
 
   const info = { author: 'xcode', version: 1 }
   emit(assets + '/Contents.json', json({ info }))
-  emit('public/favicon.svg', stitchIcon(40, true))
+  emit('public/favicon.svg', stitchFavicon(96))
   const route = read('app/ui/public/recent-stitch.tsx').match(
     /class="toast-patch"[^]*?<svg [^>]+>([^]*?)<\/svg>/,
   )?.[1]
@@ -105,7 +105,7 @@ export async function generate(check: boolean) {
   }
 
   // Leave the mask to the operating system.
-  const png = await sharp(Buffer.from(stitchIcon(1024, false)))
+  const png = await sharp(Buffer.from(stitchAppIcon(1024)))
     .removeAlpha()
     .png()
     .toBuffer()
