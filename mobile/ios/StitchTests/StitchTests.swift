@@ -15,6 +15,33 @@ private func activity(_ id: Int64, _ date: String, sport: String = "Ride", point
 }
 
 final class StitchTests: XCTestCase {
+    @MainActor
+    func testRenewalOnlyExtendsTheCurrentPrivateSession() async throws {
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        let initial = Session(token: session.token, expires: Double(now + 60_000))
+        let next = now + 90 * 86_400_000
+        let model = StitchModel(session: initial, transport: { request in
+            let path = request.url!.lastPathComponent
+            let payload = path == "recent-stitch" ? "null" : #"{"state":"processing","ok":true}"#
+            let date = path == "status" ? next : next + 100
+            return (Data(payload.utf8), HTTPURLResponse(
+                url: request.url!, statusCode: 200, httpVersion: nil,
+                headerFields: ["X-Stitch-Session-Expires": String(date)])!)
+        })
+        let api = model.api
+        _ = try await api.recent()
+        XCTAssertEqual(model.nextExpiry, initial.expires)
+        _ = try await api.status("demo")
+        XCTAssertEqual(model.nextExpiry, Double(next))
+        XCTAssertEqual(model.session?.token, initial.token)
+        api.onRenewal?(initial)
+        api.onRenewal?(Session(token: String(repeating: "x", count: 43), expires: Double(next + 1)))
+        XCTAssertEqual(model.nextExpiry, Double(next))
+        await model.signOut(disconnect: false)
+        _ = try await api.status("demo")
+        XCTAssertNil(model.session)
+    }
+
     func testWebsiteFixturesAndChronologicalOrdering() async throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "workspace", withExtension: "json"))
         let workspace = try JSONDecoder().decode(Workspace.self, from: Data(contentsOf: url))

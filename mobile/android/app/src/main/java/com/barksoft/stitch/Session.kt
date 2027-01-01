@@ -149,8 +149,18 @@ class Session(context: Context) {
     fun credentials() =
         read<Credentials>("session")?.takeIf { it.expires > System.currentTimeMillis() }
 
+    // Sign-out and a new sign-in must win over any late response.
+    @Synchronized
+    fun renew(value: Credentials): Boolean {
+        if (!value.extendsSession(credentials())) return false
+        remember(value)
+        return true
+    }
+
+    @Synchronized
     fun remember(value: Credentials) = save("session", wire.encodeToString(value))
 
+    @Synchronized
     fun clear() {
         preferences.edit {
             remove("session")

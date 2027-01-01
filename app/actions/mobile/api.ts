@@ -75,7 +75,20 @@ const router = createRouter({
           return failure('Invalid JSON.')
         context.set(body, json as Record<string, unknown>)
       }
-      return next()
+      const response = await next()
+      const active = context.get(identity)
+      if (
+        active &&
+        response.ok &&
+        !url.pathname.endsWith('/status') &&
+        url.pathname !== api.logout.href() &&
+        url.pathname !== api.disconnect.href()
+      ) {
+        // A failed extension must never turn a completed upload into a failed request.
+        const expires = await active.renew().catch(() => undefined)
+        if (expires) response.headers.set('X-Stitch-Session-Expires', String(expires))
+      }
+      return response
     },
   ],
 })

@@ -1,6 +1,6 @@
 import type { LanguageContext } from '../i18n/request.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { SessionStorage } from 'remix/session'
+import type { BrowserSessions } from './sessions.ts'
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider'
 import type { AppConfig } from './config.ts'
 import type { Store } from './store.ts'
@@ -13,7 +13,7 @@ export type Runtime = {
   config: AppConfig
   store: Store
   mobile?: MobileStorage
-  sessions: SessionStorage
+  sessions: BrowserSessions
   analytics: Analytics
   onUploadComplete?: () => void
   publishRideOnEvent?: (event: RideOnEvent) => Promise<void>

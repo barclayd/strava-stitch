@@ -25,11 +25,17 @@ enum SessionKeychain {
     }
 
     static func store(_ session: Session) throws {
-        var item = query
-        item[kSecValueData as String] = try JSONEncoder().encode(session)
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        clear()
-        guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else {
+        let changes: [String: Any] = [
+            kSecValueData as String: try JSONEncoder().encode(session),
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+        ]
+        // Never remove the previous session if a renewal fails while the device is locked.
+        var status = SecItemUpdate(query as CFDictionary, changes as CFDictionary)
+        if status == errSecItemNotFound {
+            let item = query.merging(changes) { _, new in new }
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else {
             throw StitchError("Couldn’t securely store your sign-in. Please try again.")
         }
     }
@@ -129,7 +135,6 @@ final class SystemSignIn: NSObject, ASWebAuthenticationPresentationContextProvid
                 }
             }
             auth.presentationContextProvider = self
-            auth.prefersEphemeralWebBrowserSession = true
             browser = auth
             if !auth.start() {
                 continuation.resume(throwing: StitchError("Couldn’t open the connection window."))

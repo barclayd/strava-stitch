@@ -1,6 +1,7 @@
 import { createAnalytics } from '../data/analytics.ts'
 import type { PreviewMetrics } from '../analytics.ts'
 import { DurableObject } from 'cloudflare:workers'
+import { visitorLifetime, handoffLifetime, sessionExpiry } from '../data/session-lifetime.ts'
 import type { SessionData } from '../data/sessions.ts'
 import { AthleteRepository, type SqlDatabase, type SqlValue } from '../data/athlete-repository.ts'
 import { readConfig } from '../data/config.ts'
@@ -30,7 +31,7 @@ export class AthleteData extends DurableObject<Env> {
     return this.repository.account()
   }
   saveAccount(value: Account, expectedConnection?: string) {
-    this.repository.saveAccount(value, expectedConnection)
+    return this.repository.saveAccount(value, expectedConnection)
   }
   forgetAccount() {
     this.repository.forget()
@@ -169,7 +170,15 @@ export class BrowserSession extends DurableObject<Env> {
       .exec<{ revoked: number; expires: number }>('SELECT revoked, expires FROM session WHERE id=1')
       .toArray()[0]
     if (existing && (existing.revoked || existing.expires <= Date.now())) return false
-    const expires = Date.now() + (lifetime === 'handoff' ? 90000 : 604800000)
+    const { absoluteExpires } = data[0]
+    const now = Date.now()
+    const expires =
+      lifetime === 'handoff'
+        ? now + handoffLifetime
+        : typeof absoluteExpires === 'number'
+          ? sessionExpiry(absoluteExpires, now)
+          : now + visitorLifetime
+    if (!(expires > now)) return false
     this.ctx.storage.sql.exec(
       'INSERT INTO session VALUES (1, ?, ?, 0) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload, expires=excluded.expires',
       seal(data, this.key),
@@ -178,8 +187,21 @@ export class BrowserSession extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(expires)
     return true
   }
+  // Renew only the existing row. A concurrent sign-out must win, and a read-only
+  // visit must never write an older copy of the CSRF, flash or OAuth data.
+  async renew(): Promise<number | undefined> {
+    const data = this.read()
+    const limit = data?.[0].absoluteExpires
+    if (typeof limit !== 'number') return
+    const now = Date.now()
+    const expires = sessionExpiry(limit, now)
+    if (expires <= now) return
+    this.ctx.storage.sql.exec('UPDATE session SET expires=? WHERE id=1', expires)
+    await this.ctx.storage.setAlarm(expires)
+    return expires
+  }
   async revoke() {
-    const expires = Date.now() + 604800000
+    const expires = Date.now() + visitorLifetime
     this.ctx.storage.sql.exec(
       'INSERT INTO session VALUES (1, NULL, ?, 1) ON CONFLICT(id) DO UPDATE SET payload=NULL, expires=excluded.expires, revoked=1',
       expires,
@@ -187,6 +209,13 @@ export class BrowserSession extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(expires)
   }
   async alarm() {
+    const row = this.ctx.storage.sql
+      .exec<{ expires: number }>('SELECT expires FROM session WHERE id=1')
+      .toArray()[0]
+    if (row && row.expires > Date.now()) {
+      await this.ctx.storage.setAlarm(row.expires)
+      return
+    }
     await this.ctx.storage.deleteAll()
   }
 }

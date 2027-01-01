@@ -51,7 +51,7 @@ export function PrivacyPage(
         </p>
         <p>
           {t(
-            'When you connect from the iOS or Android app, you approve access in your browser. Stitch keeps your Strava tokens on the server. Your device uses the iOS Keychain or Android Keystore to protect a separate Stitch session that lasts up to seven days. Signing out ends that session. Removing the connection also invalidates other mobile sessions for that account.',
+            'When you connect from the iOS or Android app, you approve access in your browser. Stitch keeps your Strava tokens on the server. The iOS Keychain or Android Keystore protects a separate Stitch session on your device. This session ends after 90 days of inactivity or 12 months from sign-in, whichever comes first. Signing out ends the session on that device. Removing the connection signs you out on all devices.',
           )}
         </p>
         <p>
@@ -73,7 +73,7 @@ export function PrivacyPage(
         <h2>{t('What we keep')}</h2>
         <p>
           {t(
-            'Cloudflare hosts Stitch and its encrypted storage. We keep your athlete ID, first name, permissions, and encrypted access and refresh tokens to maintain your connection until you remove it. Your browser stores an essential session cookie; sessions expire after seven days without use. Stitch previews and their activity data become unavailable after 24 hours and are purged by hourly maintenance. You can download your stitched GPX or FIT and a backup bundle containing reconstructed originals.',
+            'Cloudflare hosts Stitch and its encrypted storage. We keep your athlete ID, first name, permissions, and encrypted access and refresh tokens to maintain your connection until you remove it. Your browser stores an essential session cookie. Signed-in sessions end after 90 days of inactivity or 12 months from sign-in, whichever comes first. Anonymous sessions last up to 7 days. Stitch previews and their activity data become unavailable after 24 hours and are purged by hourly maintenance. You can download your stitched GPX or FIT and a backup bundle containing reconstructed originals.',
           )}
         </p>
         <p>

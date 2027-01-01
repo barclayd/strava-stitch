@@ -29,6 +29,7 @@ function fixture(headers: Record<string, string> = {}) {
   const store = {
     async saveAccount(account: Account) {
       saved.push(account)
+      return 'test-connection'
     },
   }
   const router = createRouter<RouterTypes['context']>({

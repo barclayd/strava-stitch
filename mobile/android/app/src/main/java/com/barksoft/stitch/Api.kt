@@ -30,7 +30,11 @@ private class SingleUseBody(private val value: RequestBody) : RequestBody() {
     override fun writeTo(sink: BufferedSink) = value.writeTo(sink)
 }
 
-class Api(private val analytics: () -> Boolean, client: OkHttpClient = OkHttpClient()) {
+class Api(
+    private val analytics: () -> Boolean,
+    client: OkHttpClient = OkHttpClient(),
+    private val onRenewal: (Credentials) -> Unit = {},
+) {
     private val http =
         client
             .newBuilder()
@@ -74,6 +78,11 @@ class Api(private val analytics: () -> Boolean, client: OkHttpClient = OkHttpCli
                         response.code,
                         error?.take(500) ?: "Stitch couldn’t complete the request.",
                     )
+                }
+                val expires = response.header("X-Stitch-Session-Expires")?.toLongOrNull()
+                val now = System.currentTimeMillis()
+                if (token != null && expires != null && expires in (now + 1)..(now + 91L * 86_400_000)) {
+                    onRenewal(Credentials(token, expires))
                 }
                 consume(response.body)
             }

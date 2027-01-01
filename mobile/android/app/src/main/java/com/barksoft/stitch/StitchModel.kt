@@ -34,7 +34,14 @@ enum class Save(val filename: String, val type: String) {
 
 class StitchModel(app: Application) : AndroidViewModel(app) {
     private val session = Session(app)
-    private val api = Api(session::analytics)
+    private val api = Api(session::analytics) { renewed ->
+        // API callbacks run on the IO dispatcher. A storage error must not replay an upload.
+        if (runCatching { session.renew(renewed) }.getOrDefault(false)) {
+            viewModelScope.launch {
+                if (renewed.extendsSession(account)) setAccount(renewed)
+            }
+        }
+    }
     private val resolver = app.contentResolver
     private var account: Credentials? = null
     val example =
@@ -287,6 +294,12 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
         workspace = null
         search = ""
         selection = emptyList()
+        setAccount(value)
+        if (local) openFiles(false)
+        load(1)
+    }
+
+    private fun setAccount(value: Credentials) {
         account = value
         tokenExpiry?.cancel()
         tokenExpiry = viewModelScope.launch {
@@ -295,8 +308,6 @@ class StitchModel(app: Application) : AndroidViewModel(app) {
             clear()
             error = "Your Stitch session has expired. Connect Strava again."
         }
-        if (local) openFiles(false)
-        load(1)
     }
 
     private fun clear() {

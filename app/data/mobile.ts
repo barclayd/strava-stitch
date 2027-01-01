@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { NativePlatform } from '../analytics.ts'
+import { signInLimit, sessionExpiry, handoffLifetime } from './session-lifetime.ts'
 import type { SessionData } from './sessions.ts'
 import { runtime } from './runtime.ts'
 import { account, type Account } from './store.ts'
 
 type Connection = { athleteId: number; connectionId: string; platform: NativePlatform }
-type Grant = Connection & { expires: number; bikePreview?: string }
+type Grant = Connection & { expires?: number; absoluteExpires?: number; bikePreview?: string }
 export type AppRequest = {
   platform: NativePlatform
   state: string
@@ -16,6 +17,7 @@ export type MobileStorage = (key: string) => {
   read(): Promise<SessionData | undefined>
   save(data: SessionData, lifetime?: 'session' | 'handoff'): Promise<boolean>
   consume(): Promise<SessionData | undefined>
+  renew(): Promise<number | undefined>
   revoke(): Promise<void>
 }
 
@@ -55,16 +57,18 @@ export async function takeBikeTicket(ticket: string, request: Omit<AppRequest, '
     return saved
 }
 
-export async function issueCode(athleteId: number, request: AppRequest, bikePreview?: string) {
-  const current = await account(athleteId)
-  if (!current?.connectionId || current.id !== athleteId)
-    throw new Error('Connect Strava to continue.')
+export async function issueCode(
+  athleteId: number,
+  connectionId: string,
+  request: AppRequest,
+  bikePreview?: string,
+) {
   const code = nonce()
   const grant: Grant = {
     athleteId,
-    connectionId: current.connectionId,
+    connectionId,
     platform: request.platform,
-    expires: Date.now() + 90000,
+    expires: Date.now() + handoffLifetime,
     bikePreview,
   }
   if (
@@ -83,7 +87,7 @@ async function authorised(data: SessionData | undefined, platform: NativePlatfor
     !Number.isSafeInteger(grant.athleteId) ||
     !grant.connectionId ||
     grant.platform !== platform ||
-    !(grant.expires > Date.now())
+    !((grant.absoluteExpires ?? grant.expires ?? 0) > Date.now())
   )
     return
   const auth = await account(grant.athleteId)
@@ -116,8 +120,14 @@ export async function redeemCode(platform: NativePlatform, code: unknown, verifi
   const auth = await redeemGrant(platform, code, verifier)
   if (!auth?.connectionId) return
   const token = nonce(),
-    expires = Date.now() + 604800000
-  const grant: Grant = { athleteId: auth.id, connectionId: auth.connectionId, platform, expires }
+    absoluteExpires = signInLimit()
+  const grant: Grant = {
+    athleteId: auth.id,
+    connectionId: auth.connectionId,
+    platform,
+    absoluteExpires,
+  }
+  const expires = sessionExpiry(absoluteExpires)
   if (await storage(tokenKey(token)).save([grant, {}])) return { token, expires }
 }
 export async function appAccount(request: Request, platform: NativePlatform) {
@@ -125,5 +135,5 @@ export async function appAccount(request: Request, platform: NativePlatform) {
   if (!token) return
   const session = storage(tokenKey(token))
   const auth = await authorised(await session.read(), platform)
-  if (auth) return { auth, logout: () => session.revoke() }
+  if (auth) return { auth, renew: () => session.renew(), logout: () => session.revoke() }
 }

@@ -56,14 +56,14 @@ export class AthleteRepository {
     if (expectedConnection && existing?.connectionId !== expectedConnection)
       throw new Error('Your Strava connection changed.')
     if (existing && existing.id !== value.id) throw new Error('Account ownership mismatch.')
+    const connectionId = existing?.connectionId ?? value.connectionId ?? randomUUID()
+    const requiresConnectionId = existing ? existing.requiresConnectionId : true
     this.db.query(
       'INSERT INTO account VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',
       value.id,
-      seal(
-        { ...value, connectionId: existing?.connectionId ?? value.connectionId ?? randomUUID() },
-        this.key,
-      ),
+      seal({ ...value, connectionId, requiresConnectionId }, this.key),
     )
+    return connectionId
   }
   forget() {
     this.db.transaction(() => {

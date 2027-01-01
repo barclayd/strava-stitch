@@ -26,6 +26,7 @@ struct StitchAPI {
     let session: Session?
     let excluded: Bool
     var transport: Transport = { try await connection.data(for: $0) }
+    var onRenewal: (@MainActor @Sendable (Session) -> Void)?
     private struct Problem: Decodable { let error: String }
 
     func request(
@@ -70,6 +71,13 @@ struct StitchAPI {
             let error = try? JSONDecoder().decode(Problem.self, from: data)
             throw StitchError(
                 error?.error ?? "Stitch couldn’t complete this request.", status: http.statusCode)
+        }
+        if let session, req.value(forHTTPHeaderField: "Authorization") != nil,
+            let header = http.value(forHTTPHeaderField: "X-Stitch-Session-Expires"),
+            let expiry = Int64(header), Double(expiry) > session.expires,
+            Double(expiry) <= Date().timeIntervalSince1970 * 1000 + 91 * 86_400_000
+        {
+            await onRenewal?(Session(token: session.token, expires: Double(expiry)))
         }
         return (data, http)
     }

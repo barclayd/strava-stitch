@@ -197,6 +197,31 @@ class StitchTest {
     }
 
     @Test
+    fun onlyCurrentPrivateSessionCanRenew() {
+        val now = System.currentTimeMillis()
+        val next = now + 90L * 86_400_000
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("ok")
+                .header("X-Stitch-Session-Expires", next.toString())
+                .body("""{"state":"processing"}""".toResponseBody())
+                .build()
+        }.build()
+        val renewed = mutableListOf<Credentials>()
+        val api = Api({ true }, client) { renewed.add(it) }
+        runBlocking {
+            api.track(Event("selection_sport", "workspace", "unknown"))
+            api.status("session", "job")
+        }
+        val value = renewed.single()
+        assertEquals(next, value.expires)
+        assertTrue(value.extendsSession(Credentials("session", now + 60_000)))
+        assertFalse(value.extendsSession(null))
+        assertFalse(value.extendsSession(Credentials("other", now + 60_000)))
+        assertFalse(value.extendsSession(Credentials("session", next + 1)))
+    }
+
+    @Test
     fun aLostPostIsOneShotAndRecoveryUsesAuthenticatedGet() {
         var attempts = 0
         val client =

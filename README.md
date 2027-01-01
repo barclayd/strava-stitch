@@ -116,8 +116,12 @@ separate Strava application if it needs its own subscription.
 Athlete connections and previews use separate SQLite-backed Durable Objects per
 athlete. Sessions use separate objects per browser session. Private payloads are
 encrypted; previews become inaccessible after 24 hours and are purged by hourly
-alarms. Session storage expires after seven days. Upload claims and token refreshes
-are coordinated per athlete. Disconnecting removes stored athlete data. Webhook deauthorization is checked
+alarms. Anonymous sessions expire after seven days. Signed-in browsers and mobile
+apps renew on use for 90 days, up to 12 months from sign-in. Sign-out revokes the
+current session. Disconnecting invalidates every session for that connection,
+even if the same athlete connects again. Strava controls the lifetime of access
+tokens. Stitch refreshes them on demand and stores rotated tokens encrypted.
+Upload claims and token refreshes are coordinated per athlete. Disconnecting removes stored athlete data. Webhook deauthorization is checked
 against Strava before removing data. Keep production secrets backed up privately; losing the encryption key makes
 existing connections unreadable. Local prototype data is not migrated on deployment.
 
