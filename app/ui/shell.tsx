@@ -123,7 +123,10 @@ export function Shell(
           <a data-rmx-document href={routes.agents.href()}>
             AI assistants
           </a>
-          <a href={routes.support.href()}>Support</a>
+          <span class="footer-support">
+            <a href={routes.support.href()}>Support</a>
+            <small>© {new Date().getUTCFullYear()} Barksoft Ltd</small>
+          </span>
         </nav>
       </footer>
       <aside class="free-forever-ribbon" aria-label="Free activity merging">
