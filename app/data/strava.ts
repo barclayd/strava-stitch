@@ -144,8 +144,23 @@ export async function athleteBikes(owner: number) {
   }
   return bikes
 }
-export const listActivities = (id: number, page: number) =>
-  get<Activity[]>(id, `/athlete/activities?per_page=30&page=${page}`)
+export const listActivities = (id: number, page: number, date?: string | null) => {
+  const midnight = date ? Date.parse(date + 'T00:00:00Z') : NaN
+  if (
+    date &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Number.isFinite(midnight) ||
+      midnight < 86400000 ||
+      midnight > Date.now() + 86400000 ||
+      new Date(midnight).toISOString().slice(0, 10) !== date)
+  )
+    throw new RangeError('Invalid date.')
+  // Strava filters by UTC. Include every possible local offset and filter by the recording's local date.
+  const range = date
+    ? '&after=' + (midnight / 1000 - 50401) + '&before=' + (midnight / 1000 + 129600)
+    : ''
+  return get<Activity[]>(id, `/athlete/activities?per_page=30&page=${page}` + range)
+}
 export const activity = (id: number, activityId: number) =>
   get<Activity>(id, `/activities/${activityId}`)
 export async function streams(id: number, activityId: number): Promise<Streams> {

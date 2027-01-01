@@ -71,6 +71,32 @@ function localExample(preview: ExamplePreview): ExamplePreview {
 }
 export default createController(routes, {
   actions: {
+    async activityPage(context) {
+      const { get, url, request } = context
+      const id = get(Session).get('athleteId'),
+        page = Number(url.searchParams.get('page')),
+        date = url.searchParams.get('date')
+      if (
+        typeof id !== 'number' ||
+        !(await account(id)) ||
+        request.headers.get('X-Stitch-Page') !== getCsrfToken(context)
+      )
+        return new Response(null, { status: 403 })
+      if (!Number.isInteger(page) || page < 1 || page > 9999)
+        return new Response(null, { status: 400 })
+      try {
+        const items = await listActivities(id, page, date)
+        return Response.json(
+          {
+            activities: items.map(activitySummary).filter((a) => !date || a.start.startsWith(date)),
+            hasMore: items.length === 30 && page < 9999,
+          },
+          { headers: { 'Cache-Control': 'private, no-store' } },
+        )
+      } catch (error) {
+        return new Response(null, { status: error instanceof RangeError ? 400 : 502 })
+      }
+    },
     async home(context) {
       const session = context.get(Session),
         id = session.get('athleteId'),
@@ -84,7 +110,7 @@ export default createController(routes, {
       if (auth) {
         try {
           const results = await listActivities(auth.id, page)
-          hasMore = results.length === 30
+          hasMore = results.length === 30 && page < 9999
           activities = results.map(activitySummary)
         } catch (e) {
           track('activity_list_failed', 'workspace')

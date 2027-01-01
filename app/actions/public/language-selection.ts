@@ -25,7 +25,7 @@ export async function restoreSelection(
         try {
           const selected = read()
           const positions = activities.flatMap((a, i) => (selected.has(a.id) ? [i] : []))
-          if (positions.length)
+          if (positions.length && positions.length === selected.size)
             sessionStorage.setItem(
               key,
               JSON.stringify({ signature, positions, expires: Date.now() + 30000 }),

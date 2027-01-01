@@ -1,3 +1,4 @@
+import { originals } from '../stitches/originals.ts'
 import { createRouter, createContextKey } from 'remix/router'
 import { routes } from '../../routes.ts'
 import { clientPoint, nativePlatform } from '../../analytics.ts'
@@ -81,6 +82,7 @@ const router = createRouter({
         active &&
         response.ok &&
         !url.pathname.endsWith('/status') &&
+        !url.pathname.endsWith('/originals') &&
         url.pathname !== api.logout.href() &&
         url.pathname !== api.disconnect.href()
       ) {
@@ -145,7 +147,8 @@ router.get(api.workspace, async ({ get, url }) => {
   const page = Number(url.searchParams.get('page') ?? 1)
   if (!Number.isInteger(page) || page < 1 || page > 9999) return failure('Invalid page.')
   try {
-    const activities = await listActivities(auth.id, page)
+    const date = url.searchParams.get('date')
+    const activities = await listActivities(auth.id, page, date)
     return Response.json({
       firstname: auth.firstname,
       canUpload: canUpload(auth),
@@ -153,10 +156,12 @@ router.get(api.workspace, async ({ get, url }) => {
       hasMore: activities.length === 30,
       activities: activities
         .filter((r) => Number.isSafeInteger(r?.id) && r.id > 0)
-        .map(mobileSummary),
+        .map(mobileSummary)
+        .filter((a) => !date || a.start.startsWith(date)),
       recent: await jobs(auth.id),
     })
   } catch (error) {
+    if (error instanceof RangeError) return failure('Invalid date.')
     track('activity_list_failed', 'workspace')
     throw error
   }
@@ -266,6 +271,7 @@ router.get(api.photos, ({ get, params }) => ownPreview(get(identity)!, params.id
 router.get(api.photo, ({ get, params }) =>
   ownPreview(get(identity)!, params.id, (j) => servePhoto(j, params.photo)),
 )
+router.get(api.originals, ({ get, params }) => ownPreview(get(identity)!, params.id, originals))
 router.get(api.status, ({ get, params }) => ownPreview(get(identity)!, params.id, uploadStatus))
 router.post(api.upload, ({ get, params }) =>
   ownPreview(get(identity)!, params.id, (j, auth) => {

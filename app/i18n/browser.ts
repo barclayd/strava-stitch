@@ -11,3 +11,6 @@ export function dictionary() {
     ui: JSON.parse(document.getElementById('stitch-copy')?.textContent || '{}'),
   })
 }
+
+export const imperial = () =>
+  typeof document !== 'undefined' && document.documentElement.dataset.units === 'mi'

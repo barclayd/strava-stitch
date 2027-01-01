@@ -1,4 +1,4 @@
-import { localeTag } from '../../i18n/translate.ts'
+import { imperial, localeTag } from '../../i18n/translate.ts'
 export type Track = { id: number; name: string; coordinates: [number, number][] }
 export type ActivitySummary = {
   id: number
@@ -38,11 +38,16 @@ export function duration(seconds: number) {
   const n = Math.round(seconds)
   return `${Math.floor(n / 3600)}:${String(Math.floor(n / 60) % 60).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`
 }
-export const km = (metres: number) =>
-  (metres / 1000).toLocaleString(localeTag(), {
+export const distanceUnit = (miles = imperial()) => (miles ? 'mi' : 'km')
+export const heightUnit = (miles = imperial()) => (miles ? 'ft' : 'm')
+export const height = (m: number, miles = imperial()) => Math.round(miles ? m / 0.3048 : m)
+export const distanceValue = (metres: number, miles = imperial()) =>
+  (metres / (miles ? 1609.344 : 1000)).toLocaleString(localeTag(), {
     minimumFractionDigits: 1,
     maximumFractionDigits: 2,
   })
+// Offline GPX scripts label the output in kilometres.
+export const km = (metres: number) => distanceValue(metres, false)
 export const day = (iso: string) =>
   new Intl.DateTimeFormat(localeTag(), {
     weekday: 'short',
@@ -81,4 +86,17 @@ export function decodePolyline(encoded: string): [number, number][] {
     points.push([lat / 1e5, lon / 1e5])
   }
   return points
+}
+
+// Change units without resetting the picker, GPX inputs or preview edits.
+export function watchUnits(handle: {
+  signal: AbortSignal
+  queueTask: (callback: () => void) => void
+  update: () => unknown
+}) {
+  handle.queueTask(() =>
+    window.addEventListener('stitch-units-change', () => handle.update(), {
+      signal: handle.signal,
+    }),
+  )
 }

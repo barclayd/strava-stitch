@@ -4303,3 +4303,72 @@ body:has(.guided[open]) {
     }
   }
 }
+.day-search {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 42px;
+  margin: -8px -8px -8px 0;
+  color: var(--green);
+}
+.search .day-search input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  cursor: pointer;
+}
+.day-search input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.day-search:focus-within {
+  outline: 2px solid var(--green);
+  border-radius: 6px;
+}
+.day-clear,
+.pagination button,
+.unit-choice button {
+  color: var(--green);
+  background: none;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 0;
+  font: inherit;
+}
+.day-clear {
+  font-size: var(--text-caption);
+}
+.pair-hint svg {
+  display: inline-block;
+  color: var(--green);
+  vertical-align: -0.22em;
+}
+.unit-choice {
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+  margin: 5px 4px 0;
+  display: flex;
+}
+.unit-choice button {
+  flex: 1;
+  min-height: 40px;
+  font-size: var(--text-ui);
+  border-radius: 8px;
+}
+.unit-choice button[aria-pressed='true'] {
+  font-weight: 700;
+  color: white;
+  background: var(--green);
+}
+
+html:not([data-units='mi']) .imperial-value,
+html[data-units='mi'] .metric-value {
+  display: none;
+}

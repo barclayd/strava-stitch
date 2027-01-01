@@ -3,6 +3,7 @@ import { resolvePage, pageLink } from './routes.ts'
 
 export type LanguageContext = {
   language: Language
+  imperial?: boolean
   suggestion?: Language
   path: string
   query: string
@@ -14,6 +15,13 @@ function cookie(request: Request, name: string) {
     .map((x) => x.trim())
     .find((x) => x.startsWith(name + '='))
   return language(item?.slice(name.length + 1))
+}
+export function imperialUnits(request: Request) {
+  const preference = request.headers
+    .get('cookie')
+    ?.match(/(?:^|;\s*)stitch_units=(mi|km)(?:;|$)/)?.[1]
+  if (preference) return preference === 'mi'
+  return /^[a-z]{2,3}-(US|LR|MM)\b/i.test(request.headers.get('Accept-Language') ?? '')
 }
 export function webLanguage(request: Request) {
   const url = new URL(request.url)
@@ -34,6 +42,7 @@ export function webLanguage(request: Request) {
   if (path === '/' && number && /^\d{1,4}$/.test(number)) query.set('page', number)
   const context: LanguageContext = {
     language: lang,
+    imperial: imperialUnits(request),
     path,
     query: query.size ? '?' + query : '',
     suggestion: suggestion !== 'en' ? suggestion : undefined,

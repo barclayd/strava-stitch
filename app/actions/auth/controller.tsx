@@ -171,6 +171,8 @@ export default createController(routes.auth, {
           stage = step
         })
         session.regenerateId(true)
+        // An already-open picker must never fetch a different athlete’s next page.
+        if (session.get('athleteId') !== athleteId) session.unset('_csrf')
         session.set('athleteId', athleteId)
         session.set('connectionId', connectionId)
         session.set('absoluteExpires', signInLimit())

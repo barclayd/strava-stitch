@@ -1,3 +1,4 @@
+import { watchUnits, distanceUnit, heightUnit, height, distanceValue } from '../../public/format.ts'
 import { t, link, localeTag } from '../../../i18n/translate.ts'
 import { on, type Handle } from 'remix/component'
 import { exampleMerge } from '../../example.ts'
@@ -11,11 +12,6 @@ const duration = (seconds: number) =>
   [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map((v, i) => (i === 0 ? v : String(v).padStart(2, '0')))
     .join(':')
-const km = (metres: number) =>
-  (metres / 1000).toLocaleString(localeTag(), {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
 const parts = exampleMerge.records
 const heights = parts.flatMap((r) => r.points.map((p) => p.altitude!))
 const low = Math.min(...heights),
@@ -37,6 +33,7 @@ function profile(part: number, x: number, width: number) {
     .join('')
 }
 export function Ride(handle: Handle<{ openExample?: () => Promise<boolean> }>) {
+  watchUnits(handle)
   let selected = 0,
     linkError = false
   return () => {
@@ -52,14 +49,16 @@ export function Ride(handle: Handle<{ openExample?: () => Promise<boolean> }>) {
           <span>{t('Synthetic data')}</span>
         </div>
         <h2 id="ride-title">
-          {overlap ? t('These rides overlap') : km(exampleMerge.distance) + ' km'}
+          {overlap
+            ? t('These rides overlap')
+            : distanceValue(exampleMerge.distance) + ' ' + distanceUnit()}
         </h2>
         <div class="ride-label">
           <span>
-            {t('Out ·')} {km(parts[0].activity.distance)} km
+            {t('Out ·')} {distanceValue(parts[0].activity.distance)} {distanceUnit()}
           </span>
           <span>
-            {t('Home ·')} {km(parts[1].activity.distance)} km
+            {t('Home ·')} {distanceValue(parts[1].activity.distance)} {distanceUnit()}
           </span>
         </div>
         <svg
@@ -134,7 +133,10 @@ export function Ride(handle: Handle<{ openExample?: () => Promise<boolean> }>) {
             {overlap
               ? t('Keep both originals. Stitch needs consecutive recordings.')
               : selected === 0
-                ? t('123 m between points. The missing stretch stays unrecorded.')
+                ? t(
+                    '{0} between points. The missing stretch stays unrecorded.',
+                    height(123) + ' ' + heightUnit(),
+                  )
                 : t('The extra pause changes elapsed time. Distance stays the same.')}
           </p>
         </div>
