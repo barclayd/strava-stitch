@@ -4,7 +4,8 @@ export default {
     'Save a backup': 'Back-up opslaan',
     Back: 'Terug',
     'Download backup': 'Back-up downloaden',
-    'Review upload': 'Upload controleren',
+    'Confirm originals removed': 'Verwijdering bevestigen',
+    'Confirm removal and upload to Strava': 'Verwijdering bevestigen en uploaden naar Strava',
     'Open ↗': 'Openen ↗',
     'Save a copy before deleting the originals in Strava.':
       'Bewaar een kopie voordat je de originelen in Strava verwijdert.',
@@ -226,10 +227,6 @@ export default {
     'Inline skate': 'Inline-rog',
     'Invalid image': 'Ongeldige afbeelding',
     'Invalid photo list': 'Ongeldige fotolijst',
-    'I’ve deleted these originals in Strava':
-      'Ik heb deze oorspronkelijke activiteiten uit Strava verwijderd',
-    'I’ve deleted these originals in Strava.':
-      'Ik heb deze oorspronkelijke activiteiten uit Strava verwijderd.',
     'I’ve reviewed the gaps. Keep the original times and leave unrecorded sections blank.':
       'Ik heb de onderbrekingen gecontroleerd. Behoud de oorspronkelijke tijden en laat de ontbrekende stukken leeg.',
     'Just a moment… We’ll update this page automatically.':
@@ -335,8 +332,8 @@ export default {
     'Sample ride': 'Voorbeeldrit',
     'Save and check in the gallery': 'Opslaan en controleren in de galerij',
     'Save photos in this browser': "Foto's opslaan in deze browser",
-    'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch, tick':
-      'Bewaar je bestanden en foto’s voordat je zelf de originelen van Strava verwijdert. Reacties en kudos gaan verloren. Ga terug naar Stitch, vink aan',
+    'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch and choose':
+      'Bewaar je bestanden en foto’s voordat je zelf de originelen van Strava verwijdert. Reacties en kudos gaan verloren. Ga terug naar Stitch en kies',
     'Saved in browser · download next': 'Opgeslagen in browser · volgende download',
     'Saved photo viewer': 'Opgeslagen fotoviewer',
     'Saved photo {0}': 'Opgeslagen foto {0}',

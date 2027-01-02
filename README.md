@@ -261,11 +261,11 @@ generated from Wrangler configuration; do not edit them by hand.
 - OAuth requests `read`, `activity:read`, `activity:read_all`, and `activity:write`.
   Uploads always require explicit confirmation and use the athlete's privacy defaults.
 - Strava has no activity deletion API. “Continue to upload” checks the originals and opens
-  a preparation dialog; no upload is started at this point. It preserves edited
-  titles and descriptions for the backup. A downloaded backup, manual removal in
-  Strava, and explicit confirmation are required. The final “Verify and upload to Strava”
-  submission checks that the originals are unavailable, then starts the upload without
-  another confirmation screen. Stitch never deletes Strava activities.
+  a preparation dialog. It preserves edited titles and descriptions for the backup.
+  After saving the backup and deleting the originals in Strava, the athlete chooses
+  “Confirm originals removed” to review the upload. “Verify and upload to Strava”
+  checks the originals again before sending the file. Without JavaScript, one
+  button confirms removal and requests the upload. Stitch never deletes activities.
 - Check [Strava athlete capacity and review requirements](https://developers.strava.com/docs/rate-limits/)
   before opening access to other athletes.
 

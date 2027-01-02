@@ -969,9 +969,12 @@ test('guide samples use the matching synthetic recordings and offer no real uplo
     assert.ok(html.includes('Download sample ' + format))
     assert.match(
       html,
-      /Continue to upload.*Save your files and photos.*I’ve deleted these originals in Strava.*Verify and upload to Strava/s,
+      /Continue to upload.*Save your files and photos.*Confirm originals removed.*Verify and upload to Strava/s,
     )
-    assert.doesNotMatch(html, /action="\/stitches|do-not-forward|action="\/example/)
+    assert.doesNotMatch(
+      html,
+      /I’ve deleted these originals|action="\/stitches|do-not-forward|action="\/example/,
+    )
     const download = '/example/download?sport=' + sport
     assert.ok(html.includes('href="' + download + '" download'))
     const file = await get(download)

@@ -4,7 +4,8 @@ export default {
     'Save a backup': 'Salva una copia',
     Back: 'Indietro',
     'Download backup': 'Scarica la copia',
-    'Review upload': 'Verifica caricamento',
+    'Confirm originals removed': 'Conferma la rimozione',
+    'Confirm removal and upload to Strava': 'Conferma la rimozione e carica su Strava',
     'Open ↗': 'Apri ↗',
     'Save a copy before deleting the originals in Strava.':
       'Salva una copia prima di eliminare gli originali su Strava.',
@@ -220,8 +221,6 @@ export default {
     'Inline skate': 'Pattino in linea',
     'Invalid image': 'Immagine non valida',
     'Invalid photo list': 'Elenco foto non valido',
-    'I’ve deleted these originals in Strava': 'Ho eliminato queste attività originali da Strava',
-    'I’ve deleted these originals in Strava.': 'Ho eliminato queste attività originali da Strava.',
     'I’ve reviewed the gaps. Keep the original times and leave unrecorded sections blank.':
       'Ho controllato le interruzioni. Mantieni gli orari originali e lascia vuoti i tratti non registrati.',
     'Just a moment… We’ll update this page automatically.':
@@ -327,8 +326,8 @@ export default {
     'Sample ride': 'Uscita di esempio',
     'Save and check in the gallery': 'Salva e controlla la galleria',
     'Save photos in this browser': 'Salva le foto in questo browser',
-    'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch, tick':
-      'Salva file e foto prima di eliminare personalmente gli originali da Strava. I commenti e i kudos andranno persi. Torna su Stitch, seleziona',
+    'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch and choose':
+      'Salva i file e le foto prima di eliminare gli originali da Strava. I commenti e i kudos andranno persi. Torna su Stitch e scegli',
     'Saved in browser · download next': 'Salvato nel browser · scaricare il prossimo',
     'Saved photo viewer': 'Visualizzatore di foto salvato',
     'Saved photo {0}': 'Foto salvata {0}',

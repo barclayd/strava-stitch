@@ -136,7 +136,7 @@ function UploadForm(
     removalConfirmed?: boolean
     prepared?: boolean
     pending: boolean
-    submit: (form: HTMLFormElement) => void
+    submit: (data: FormData) => void
   }>,
 ) {
   let confirmed = Boolean(handle.props.prepared),
@@ -160,7 +160,7 @@ function UploadForm(
       mix={on('submit', (event) => {
         if (event.submitter?.getAttribute('name') === 'bikePreview') return
         event.preventDefault()
-        handle.props.submit(event.currentTarget)
+        handle.props.submit(new FormData(event.currentTarget))
       })}
     >
       <input type="hidden" name="_csrf" value={handle.props.csrf} />
@@ -311,7 +311,7 @@ function UploadPreparation(
     downloaded: boolean
     onDownload: () => void
     state: Preparation
-    submit: (form: HTMLFormElement) => void
+    submit: (data: FormData) => void
     dismiss: () => void
     error?: string
     noPhotos?: boolean
@@ -321,7 +321,6 @@ function UploadPreparation(
 ) {
   type Part = 'missing' | 'present' | 'unknown'
   let dialog: HTMLDialogElement | undefined,
-    removed = false,
     enhanced = false,
     step = 0,
     parts: Part[] = [],
@@ -348,7 +347,6 @@ function UploadPreparation(
     if (handle.signal.aborted) return
     stop()
     step = next
-    removed = false
     handle.update()
     handle.queueTask(() => {
       if (!dialog?.open) return
@@ -588,7 +586,7 @@ function UploadPreparation(
                 class="button button-dark wide"
                 mix={on('click', () => move(2))}
               >
-                {t('Review upload')} →
+                {t('Confirm originals removed')} →
               </button>
             ) : (
               <>
@@ -754,7 +752,7 @@ function UploadPreparation(
           </ol>
         </>
       )}
-      {(!enhanced || (!expired && step === 2)) && (
+      {(!enhanced || (!expired && step === 2 && gone())) && (
         <form
           data-rmx-document
           action={routes.stitches.upload.href({ id: handle.props.id })}
@@ -762,8 +760,9 @@ function UploadPreparation(
           class="upload-confirm-removal"
           mix={on('submit', (event) => {
             event.preventDefault()
-            if (!enhanced || (!expired && removed && step === 2 && gone()))
-              handle.props.submit(event.currentTarget)
+            if (enhanced && (expired || step !== 2 || !gone())) return
+            if (event.submitter?.getAttribute('name') !== 'removal') return
+            handle.props.submit(new FormData(event.currentTarget, event.submitter))
           })}
         >
           <input type="hidden" name="_csrf" value={handle.props.csrf} />
@@ -772,22 +771,10 @@ function UploadPreparation(
           {handle.props.bike && <input type="hidden" name="bike" value={handle.props.bike} />}
           <input type="hidden" name="gaps" value="reviewed" />
           <input type="hidden" name="confirm" value="upload" />
-          <label class="check-line">
-            <input
-              type="checkbox"
-              name="removal"
-              value="removed"
-              required
-              checked={removed}
-              mix={on('change', (event) => {
-                removed = event.currentTarget.checked
-                handle.update()
-              })}
-            />
-            <span>{t('I’ve deleted these originals in Strava.')}</span>
-          </label>
-          <button class="button button-dark wide" type="submit" disabled={enhanced && !removed}>
-            {t('Verify and upload to Strava ↗')}
+          <button class="button button-dark wide" type="submit" name="removal" value="removed">
+            {enhanced
+              ? t('Verify and upload to Strava ↗')
+              : t('Confirm removal and upload to Strava')}
           </button>
         </form>
       )}
@@ -929,10 +916,9 @@ export const UploadPanel = clientEntry(
       }
     }
 
-    async function submit(form: HTMLFormElement) {
+    async function submit(data: FormData) {
       if (pending || checking || active() || unavailable) return
       const started = performance.now()
-      const data = new FormData(form)
       const sending = result.removalConfirmed || data.get('removal') === 'removed'
       pending = true
       // Count accepted form submissions, including keyboard submissions, once.

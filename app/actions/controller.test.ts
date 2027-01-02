@@ -421,7 +421,7 @@ test('the final confirmation verifies all three originals and uploads once witho
   assert.doesNotMatch(prepared.text, /never deletes activities/)
   assert.match(prepared.text, /Strava keeps deleted activities for 30 days/)
   assert.match(prepared.text, /value="One whole ride"/)
-  assert.match(prepared.text, /Verify and upload to Strava/)
+  assert.match(prepared.text, /Confirm removal and upload to Strava/)
   assert.doesNotMatch(prepared.text, /Check originals and continue|confirm the upload separately/)
   const finalForm = prepared.text.match(
     /<form[^>]*class="upload-confirm-removal"[^>]*>(.*?)<\/form>/s,
@@ -432,7 +432,8 @@ test('the final confirmation verifies all three originals and uploads once witho
   assert.match(finalForm, /name="gaps" value="reviewed"/)
   assert.match(finalForm, /name="title" value="One whole ride"/)
   assert.match(finalForm, /name="description" value="A story worth keeping ☀️"/)
-  assert.match(finalForm, /name="removal" value="removed" required/)
+  assert.match(finalForm, /<button[^>]*type="submit" name="removal" value="removed"/)
+  assert.doesNotMatch(finalForm, /type="checkbox"|<input[^>]*name="removal"/)
   assert.doesNotMatch(finalForm, /disabled|data-funnel="upload_confirm_click"/)
   assert.equal((await job(j.id, 12))?.description, draft.description)
   assert.equal((await job(j.id, 12))?.state, 'ready')

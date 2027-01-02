@@ -4,7 +4,8 @@ export default {
     'Save a backup': 'Guarda una copia',
     Back: 'Atrás',
     'Download backup': 'Descargar copia',
-    'Review upload': 'Revisar subida',
+    'Confirm originals removed': 'Confirmar eliminación',
+    'Confirm removal and upload to Strava': 'Confirmar eliminación y subir a Strava',
     'Open ↗': 'Abrir ↗',
     'Save a copy before deleting the originals in Strava.':
       'Guarda una copia antes de borrar los originales en Strava.',
@@ -222,9 +223,6 @@ export default {
     'Inline skate': 'Patín en línea',
     'Invalid image': 'Imagen no válida',
     'Invalid photo list': 'Lista de fotos no válida',
-    'I’ve deleted these originals in Strava': 'He eliminado estas actividades originales en Strava',
-    'I’ve deleted these originals in Strava.':
-      'He eliminado estas actividades originales en Strava.',
     'I’ve reviewed the gaps. Keep the original times and leave unrecorded sections blank.':
       'He revisado las pausas. Quiero conservar los tiempos originales y dejar en blanco los tramos sin registrar.',
     'Just a moment… We’ll update this page automatically.':
@@ -330,8 +328,8 @@ export default {
     'Sample ride': 'Salida de ejemplo',
     'Save and check in the gallery': 'Guardar y comprobar en la galería',
     'Save photos in this browser': 'Guardar fotos en este navegador',
-    'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch, tick':
-      'Guarda tus archivos y fotos antes de eliminar tú mismo los originales en Strava. Perderás sus comentarios y kudos. Vuelve a Stitch, marca',
+    'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch and choose':
+      'Guarda tus archivos y fotos antes de eliminar los originales en Strava. Perderás sus comentarios y kudos. Vuelve a Stitch y elige',
     'Saved in browser · download next': 'Guardado en el navegador · descargar siguiente',
     'Saved photo viewer': 'Visor de fotos guardado',
     'Saved photo {0}': 'Foto guardada {0}',
