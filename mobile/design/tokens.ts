@@ -16,6 +16,7 @@ function matchesPhone(query: string) {
     case '(forced-colors: active)':
     case '(prefers-reduced-motion: reduce)':
     case '(hover: hover) and (pointer: fine)':
+    case '(width: 382px) and (orientation: portrait) and (pointer: coarse) and (display-mode: browser)':
     case 'print':
       return false
     default:

@@ -1266,6 +1266,39 @@ main,
     --ribbon-size: 112px;
   }
 }
+/* Safari clips fixed layers above the address bar on the iPhone Duo cover screen.
+   Track the page scroll up to the footer so the ribbon can meet the bar without
+   extending the document. The gap shrinks as the toolbar collapses. */
+@media (width: 382px) and (orientation: portrait) and (pointer: coarse) and (display-mode: browser) {
+  @supports (-webkit-touch-callout: none) and (animation-timeline: scroll(root)) and
+    (animation-range: 0px 100%) {
+    .free-forever-ribbon {
+      --toolbar-gap: clamp(12px, 16px + 25svh - 25dvh, 16px);
+      position: absolute;
+      animation: follow-toolbar auto linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px calc(100% - var(--toolbar-gap));
+    }
+    @keyframes follow-toolbar {
+      from {
+        bottom: calc(100% - 100dvh - var(--toolbar-gap));
+      }
+      to {
+        bottom: 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .free-forever-ribbon {
+        animation-duration: auto !important;
+      }
+    }
+    .preview-action .button {
+      z-index: auto;
+      padding-inline: 16px 44px;
+      gap: 8px;
+    }
+  }
+}
 @media (max-width: 1000px) {
   .site-footer {
     padding-block: 12px;
