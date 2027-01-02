@@ -359,10 +359,10 @@ export const ExampleFlow = clientEntry(
                     />
                     <p>
                       {t(
-                        'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch, tick',
+                        'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch and choose',
                       )}{' '}
-                      <strong>{t('I’ve deleted these originals in Strava')}</strong>{' '}
-                      {t('and choose')} <strong>{t('Verify and upload to Strava')}</strong>.
+                      <strong>{t('Confirm originals removed')}</strong> →{' '}
+                      <strong>{t('Verify and upload to Strava')}</strong>.
                     </p>
                     <p>{t('To keep both originals, download the merged file instead.')}</p>
                   </details>

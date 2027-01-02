@@ -1613,8 +1613,6 @@ main,
   border-left: 2px solid #c9b78e;
 }
 .upload-confirm-removal {
-  display: grid;
-  gap: 18px;
   padding-top: 22px;
   border-top: 1px solid var(--line);
 }

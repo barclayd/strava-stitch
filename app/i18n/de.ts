@@ -4,7 +4,8 @@ export default {
     'Save a backup': 'Sicherung speichern',
     Back: 'Zurück',
     'Download backup': 'Sicherung herunterladen',
-    'Review upload': 'Upload prüfen',
+    'Confirm originals removed': 'Löschung bestätigen',
+    'Confirm removal and upload to Strava': 'Löschung bestätigen und auf Strava hochladen',
     'Open ↗': 'Öffnen ↗',
     'Save a copy before deleting the originals in Strava.':
       'Speichere eine Kopie, bevor du die Originale in Strava löschst.',
@@ -228,10 +229,6 @@ export default {
     'Inline skate': 'Inline-Skate',
     'Invalid image': 'Ungültiges Bild',
     'Invalid photo list': 'Ungültige Fotoliste',
-    'I’ve deleted these originals in Strava':
-      'Ich habe diese Originalaktivitäten auf Strava gelöscht',
-    'I’ve deleted these originals in Strava.':
-      'Ich habe diese Originalaktivitäten auf Strava gelöscht.',
     'I’ve reviewed the gaps. Keep the original times and leave unrecorded sections blank.':
       'Ich habe die Lücken geprüft. Die ursprünglichen Zeiten bleiben erhalten und nicht aufgezeichnete Abschnitte bleiben leer.',
     'Just a moment… We’ll update this page automatically.':
@@ -337,8 +334,8 @@ export default {
     'Sample ride': 'Beispielradfahrt',
     'Save and check in the gallery': 'Speichern und in der Galerie einchecken',
     'Save photos in this browser': 'Fotos in diesem Browser speichern',
-    'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch, tick':
-      'Sichern Sie Ihre Dateien und Fotos, bevor Sie die Originale selbst auf Strava löschen. Kommentare und Kudos gehen verloren. Gehen Sie zurück zu Stitch und markieren Sie',
+    'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch and choose':
+      'Sichern Sie Ihre Dateien und Fotos, bevor Sie die Originale selbst auf Strava löschen. Kommentare und Kudos gehen verloren. Kehren Sie zu Stitch zurück und wählen Sie',
     'Saved in browser · download next': 'Im Browser gespeichert · jetzt herunterladen',
     'Saved photo viewer': 'Gespeicherter Fotobetrachter',
     'Saved photo {0}': 'Gespeichertes Foto {0}',

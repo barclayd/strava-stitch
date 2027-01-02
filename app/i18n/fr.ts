@@ -4,7 +4,8 @@ export default {
     'Save a backup': 'Enregistrer une copie',
     Back: 'Retour',
     'Download backup': 'Télécharger la copie',
-    'Review upload': 'Vérifier l’envoi',
+    'Confirm originals removed': 'Confirmer la suppression',
+    'Confirm removal and upload to Strava': 'Confirmer la suppression et envoyer vers Strava',
     'Open ↗': 'Ouvrir ↗',
     'Save a copy before deleting the originals in Strava.':
       'Enregistrez une copie avant de supprimer les activités d’origine dans Strava.',
@@ -226,8 +227,6 @@ export default {
     'Inline skate': 'Patinage en ligne',
     'Invalid image': 'Image non valide',
     'Invalid photo list': 'Liste de photos non valide',
-    'I’ve deleted these originals in Strava': 'J’ai supprimé ces activités d’origine sur Strava',
-    'I’ve deleted these originals in Strava.': 'J’ai supprimé ces activités d’origine sur Strava.',
     'I’ve reviewed the gaps. Keep the original times and leave unrecorded sections blank.':
       'J’ai vérifié les interruptions. Je souhaite conserver les horaires d’origine et laisser les portions non enregistrées vides.',
     'Just a moment… We’ll update this page automatically.':
@@ -333,8 +332,8 @@ export default {
     'Sample ride': 'Exemple à vélo',
     'Save and check in the gallery': 'Enregistrer et vérifier dans la galerie',
     'Save photos in this browser': 'Enregistrer des photos dans ce navigateur',
-    'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch, tick':
-      'Sauvegardez vos fichiers et photos avant de supprimer vous-même les originaux sur Strava. Leurs commentaires et kudos seront perdus. Revenez dans Stitch, cochez',
+    'Save your files and photos before deleting the originals yourself in Strava. Their comments and kudos will be lost. Return to Stitch and choose':
+      'Sauvegardez vos fichiers et photos avant de supprimer vous-même les originaux sur Strava. Les commentaires et les kudos seront perdus. Revenez dans Stitch et choisissez',
     'Saved in browser · download next': 'Sauvé dans le navigateur · télécharger suivant',
     'Saved photo viewer': 'Visionneuse de photos sauvegardée',
     'Saved photo {0}': 'Enregistré la photo {0}',
